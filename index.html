@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE Minervini AI Scanner & SEPA Mentor</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">SEPA</div>
+        <div>
+          <h1>NSE Minervini AI Scanner</h1>
+          <p class="subtitle">Trend Template · VCP Detector · Rule-Based Mentor</p>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            id="stockSearchInput"
+            type="text"
+            placeholder="Search any NSE stock name or ticker (e.g. Trent, HAL, Tata Elxsi, RELIANCE)..."
+            autocomplete="off"
+          />
+          <button id="analyzeBtn" class="btn-primary">Analyze</button>
+        </div>
+        <div id="searchDropdown" class="search-dropdown hidden"></div>
+      </div>
+
+      <div class="header-status-group">
+        <button id="shareLinkBtn" class="chip-btn share-btn" title="Copy or share stock chart link">🔗 Share</button>
+        <div class="regime-pill" id="marketRegimePill" title="Minervini Rule #1: Trade aggressively only when Nifty 50 is in Stage 2">
+          <span>NIFTY 50: --</span>
+        </div>
+        <div class="status-pill" id="serverStatus">
+          <span class="dot"></span>
+          <span>NSE Live Feed</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick Picks -->
+    <div class="quick-bar">
+      <span class="quick-label">NSE Leaders Watchlist:</span>
+      <div class="quick-chips" id="quickChips"></div>
+      <div class="radar-launch-group">
+        <select id="radarUniverseSelect" class="radar-select" title="Choose NSE market segment to scan">
+          <option value="NIFTY500">Nifty 500 (Large + Mid + Small)</option>
+          <option value="ALL_NSE" selected>All NSE Stocks (Large + Mid + Small + IPO)</option>
+          <option value="IPO">Recent NSE IPOs (≤ 18 Months)</option>
+          <option value="LARGE">Large Caps (Nifty 100)</option>
+          <option value="MID">Mid Caps (Nifty Midcap 150)</option>
+          <option value="SMALL">Small Caps (Nifty Smallcap 250)</option>
+          <option value="MICRO">Small & Micro Caps (Beyond Nifty 500)</option>
+        </select>
+        <button id="scanRadarBtn" class="btn-radar">⚡ Scan All NSE (Minervini Buy/Sell)</button>
+      </div>
+    </div>
+
+    <!-- Minervini-Only Buy/Sell Radar Drawer -->
+    <section id="radarSection" class="card radar-section hidden">
+      <div class="card-header">
+        <div>
+          <h3>Minervini Stocks Only — Full NSE Buy / Sell Radar</h3>
+          <span class="muted-note" id="radarStatusText">Loading NSE equity universe...</span>
+        </div>
+        <div class="radar-controls">
+          <select id="radarPatternFilter" class="radar-select" title="Filter by Chart Base Pattern">
+            <option value="ALL">All Base Patterns</option>
+            <option value="CUP">Cup & Handle</option>
+            <option value="FLAG">Bull Flag / High Tight Flag</option>
+            <option value="VCP">Valid / Textbook VCP</option>
+            <option value="VDU">VDU (Volume Dry-Up) Present</option>
+            <option value="SHAKEOUT">Shakeout Undercut Present</option>
+            <option value="EARLY_BASE">Early Stage 2 (Base #1 / #2)</option>
+          </select>
+          <select id="radarSignalFilter" class="radar-select">
+            <option value="ALL">All Minervini Signals</option>
+            <option value="ACTIONABLE">BUY / STALK PIVOT Only</option>
+            <option value="HOLD">HOLD / WATCH Only</option>
+          </select>
+          <label class="toggle-chip">
+            <input type="checkbox" id="radarQualifiedOnly" checked />
+            <span>Minervini Qualified Only (Stage 2 / IPO Base)</span>
+          </label>
+          <button id="stopRadarBtn" class="chip-btn hidden">Stop Scan</button>
+          <button id="closeRadarBtn" class="chip-btn">Hide</button>
+        </div>
+      </div>
+      <div id="radarProgressWrap" class="radar-progress-wrap hidden">
+        <div id="radarProgressBar" class="radar-progress-bar"></div>
+      </div>
+      <div id="radarTableWrap" class="vcp-table-wrap radar-table-scroll"></div>
+    </section>
+
+    <!-- Error / Notice Banner -->
+    <div id="alertBanner" class="alert-banner hidden"></div>
+
+    <!-- Stock Summary Header -->
+    <section id="heroStrip" class="hero-strip hidden">
+      <div class="hero-left">
+        <div class="ticker-row">
+          <span id="heroSymbol" class="hero-symbol">TRENT.NS</span>
+          <span id="heroSector" class="tag-pill">Retail</span>
+          <span id="heroStageBadge" class="stage-badge">Stage 2</span>
+          <span id="heroBaseBadge" class="tag-pill">Base #1</span>
+        </div>
+        <h2 id="heroName" class="hero-name">Trent Limited</h2>
+      </div>
+
+      <div class="hero-price-block">
+        <div class="price-main">
+          <span id="heroPrice">₹0.00</span>
+          <span id="heroChange" class="price-change">+0.00%</span>
+        </div>
+        <div class="price-meta" id="heroDate">As of --</div>
+      </div>
+
+      <div class="hero-scores">
+        <div class="score-box">
+          <span class="score-label">Trend Template</span>
+          <span id="heroTrendScore" class="score-value">0 / 8</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">RS vs Nifty 50</span>
+          <span id="heroRsScore" class="score-value">--</span>
+        </div>
+        <div class="score-box">
+          <span class="score-label">VCP Setup</span>
+          <span id="heroVcpScore" class="score-value">--</span>
+        </div>
+        <div class="verdict-box" id="heroVerdictBox">
+          <span class="score-label">Minervini Verdict</span>
+          <span id="heroVerdict" class="verdict-text">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left: Chart + Metrics -->
+      <div class="chart-column">
+        <div class="card chart-card">
+          <div class="chart-toolbar">
+            <div class="toolbar-group">
+              <button class="tf-btn" data-tf="D" data-days="130">6M</button>
+              <button class="tf-btn active" data-tf="D" data-days="252">1Y</button>
+              <button class="tf-btn" data-tf="D" data-days="520">2Y</button>
+              <button class="tf-btn" data-tf="D" data-days="1260">5Y</button>
+              <button class="tf-btn" data-tf="D" data-days="2600">10Y</button>
+              <button class="tf-btn" data-tf="W" data-days="2600">Weekly (10Y)</button>
+            </div>
+            <div class="toolbar-group toggles">
+              <label class="toggle-chip clean-toggle"><input type="checkbox" id="togCleanChart" checked /> ✨ Clean Study</label>
+              <label class="toggle-chip"><input type="checkbox" id="togSma50" /> <span class="swatch c-50"></span>50 SMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togSma150" /> <span class="swatch c-150"></span>150 SMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togSma200" /> <span class="swatch c-200"></span>200 SMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togEma20" /> <span class="swatch c-20"></span>20 EMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togVcpLines" checked /> <span class="swatch c-pivot"></span>Base & Pivot</label>
+              <label class="toggle-chip"><input type="checkbox" id="togPatterns" checked /> 📐 Cup / Flag / Trendline</label>
+              <label class="toggle-chip"><input type="checkbox" id="togStageMarkers" /> <span class="swatch c-s2"></span>Stage 2/4 History</label>
+            </div>
+          </div>
+
+          <!-- Back-Data Study Replay Bar -->
+          <div class="study-bar">
+            <div class="study-left">
+              <span class="study-badge" id="studyModeBadge">LIVE</span>
+              <span class="study-label">Back-Data Study Date:</span>
+              <input type="date" id="studyDateInput" class="study-date-input" />
+              <input type="range" id="studySlider" class="study-slider" min="60" max="100" value="100" />
+            </div>
+            <div class="study-steps">
+              <button class="step-btn" data-step="-21">-1M</button>
+              <button class="step-btn" data-step="-5">-1W</button>
+              <button class="step-btn" data-step="-1">-1D</button>
+              <button class="step-btn" data-step="1">+1D</button>
+              <button class="step-btn" data-step="5">+1W</button>
+              <button class="step-btn" data-step="21">+1M</button>
+              <button class="step-btn live-btn" id="studyLiveBtn">Live</button>
+            </div>
+          </div>
+          <div id="studyOutcomeStrip" class="study-outcome-strip hidden"></div>
+
+          <div id="chartLoading" class="chart-loading">
+            <div class="spinner"></div>
+            <p>Loading 10Y NSE back-data & running Minervini SEPA analysis...</p>
+          </div>
+          <div class="chart-stage-wrap" id="chartStageWrap">
+            <div id="chartTopTicker" class="chart-top-ticker hidden"></div>
+            <div id="chartStudyBanner" class="chart-study-banner hidden"></div>
+            <div id="chartHud" class="chart-hud hidden"></div>
+            <svg id="chartOverlaySvg" class="chart-overlay-svg"></svg>
+            <div id="mainChart" class="main-chart"></div>
+          </div>
+          <div class="subchart-header">
+            <span>Relative Strength Line vs Nifty 50 (^NSEI)</span>
+            <span id="rsLineNote" class="subchart-note"></span>
+          </div>
+          <div id="rsChart" class="rs-chart"></div>
+        </div>
+
+        <!-- Clean Bullopedia-Style Chart Breakdown Section -->
+        <section id="cleanBreakdownSection" class="clean-breakdown-section">
+          <div class="clean-breakdown-grid">
+            <div class="study-panel">
+              <div class="study-pill-title">CHART BREAKDOWN</div>
+              <div id="studyStepsList" class="study-steps-list"></div>
+            </div>
+
+            <div class="study-right-col">
+              <div class="study-panel">
+                <div class="study-dark-title">KEY NUMBERS</div>
+                <div id="studyKeyNumbers" class="key-numbers-row"></div>
+              </div>
+
+              <div class="study-panel">
+                <div class="study-pill-title">🎯 WHAT WE LEARN?</div>
+                <ul id="studyLessonsList" class="study-lessons-list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="takeaway-banner">
+            <div class="takeaway-badge">💡 KEY TAKEAWAY</div>
+            <div id="studyTakeawayText" class="takeaway-text">--</div>
+          </div>
+        </section>
+
+        <!-- Technical Telemetry Grid -->
+        <div class="card metrics-card">
+          <div class="card-header">
+            <h3>Chart Telemetry & Institutional Footprint</h3>
+            <span class="muted-note">Daily OHLCV Diagnostics</span>
+          </div>
+          <div class="metrics-grid" id="metricsGrid"></div>
+        </div>
+
+        <!-- VCP Contractions Table -->
+        <div class="card">
+          <div class="card-header">
+            <h3>VCP Contraction Sequence (Left → Right)</h3>
+            <span id="vcpSummaryBadge" class="tag-pill">--</span>
+          </div>
+          <div id="vcpTableWrap" class="vcp-table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- Right: Mark Minervini AI Mentor & Checklist -->
+      <aside class="mentor-column">
+        <!-- Minervini Buy / Sell Analyst Section -->
+        <div class="card buysell-card">
+          <div class="card-header">
+            <div>
+              <h3>Buy / Sell Analyst (Minervini Stocks Only)</h3>
+              <p class="muted-note">Strict Stage 2 Entry & Capital Protection Rules</p>
+            </div>
+            <span id="buySellSignalBadge" class="signal-pill">--</span>
+          </div>
+
+          <div id="minerviniGateBanner" class="gate-banner"></div>
+
+          <div class="buysell-split">
+            <div class="bs-box bs-buy">
+              <div class="bs-box-head">
+                <span class="bs-tag buy-tag">BUY DESK</span>
+                <strong id="buyStatusText">--</strong>
+              </div>
+              <p id="buyReasonText" class="bs-reason"></p>
+              <ul id="buyRulesList" class="bs-list"></ul>
+            </div>
+
+            <div class="bs-box bs-sell">
+              <div class="bs-box-head">
+                <span class="bs-tag sell-tag">SELL / EXIT DESK</span>
+                <strong id="sellStatusText">--</strong>
+              </div>
+              <div id="sellRulesList" class="sell-rules-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mentor Card -->
+        <div class="card mentor-card">
+          <div class="mentor-header">
+            <div class="mentor-avatar">MM</div>
+            <div>
+              <h3>Mark Minervini SEPA Mentor</h3>
+              <p class="muted-note">Strict Stage 2 & Risk-First Discipline</p>
+            </div>
+          </div>
+
+          <div id="mentorHeadline" class="mentor-headline">
+            Search any NSE stock above to get a complete Minervini chart breakdown and trade plan.
+          </div>
+
+          <div id="mentorBullets" class="mentor-bullets"></div>
+
+          <div class="mentor-next-box">
+            <h4>Action Checklist</h4>
+            <ul id="mentorChecklist"></ul>
+          </div>
+        </div>
+
+        <!-- Trade Plan & Position Sizing -->
+        <div class="card trade-plan-card">
+          <div class="card-header">
+            <h3>Trade Plan & Position Sizer</h3>
+            <span id="planEligibility" class="tag-pill">--</span>
+          </div>
+
+          <div class="levels-grid" id="tradeLevelsGrid"></div>
+
+          <div class="sizer-form">
+            <div class="input-field">
+              <label for="capitalInput">Trading Capital (₹)</label>
+              <input id="capitalInput" type="number" value="500000" min="10000" step="10000" />
+            </div>
+            <div class="input-field">
+              <label for="riskInput">Risk Per Trade (%)</label>
+              <input id="riskInput" type="number" value="1.0" min="0.25" max="5" step="0.25" />
+            </div>
+          </div>
+          <div id="sizerOutput" class="sizer-output"></div>
+        </div>
+
+        <!-- 8-Point Trend Template -->
+        <div class="card">
+          <div class="card-header">
+            <h3>8-Point Trend Template</h3>
+            <span id="templateBadge" class="tag-pill">0/8</span>
+          </div>
+          <div id="trendTemplateList" class="template-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>Educational & Technical Analysis Tool only — not SEBI-registered investment advice. Verify corporate actions & earnings before trading.</span>
+    </footer>
+  </div>
+
+  <script src="nse-stocks.js"></script>
+  <script src="minervini.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

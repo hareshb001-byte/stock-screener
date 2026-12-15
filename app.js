@@ -1,0 +1,1846 @@
+// Frontend controller for NSE Minervini AI Scanner
+
+(function () {
+  const QUICK_PICKS = [
+    { symbol: "TRENT.NS", label: "TRENT" },
+    { symbol: "HAL.NS", label: "HAL" },
+    { symbol: "BEL.NS", label: "BEL" },
+    { symbol: "DIXON.NS", label: "DIXON" },
+    { symbol: "KAYNES.NS", label: "KAYNES" },
+    { symbol: "BSE.NS", label: "BSE" },
+    { symbol: "RELIANCE.NS", label: "RELIANCE" },
+    { symbol: "TCS.NS", label: "TCS" },
+    { symbol: "ICICIBANK.NS", label: "ICICIBANK" },
+    { symbol: "MCX.NS", label: "MCX" }
+  ];
+
+  const RADAR_SYMBOLS = [
+    "TRENT.NS", "HAL.NS", "BEL.NS", "MAZDOCK.NS", "COCHINSHIP.NS",
+    "SOLARINDS.NS", "DIXON.NS", "KAYNES.NS", "BSE.NS", "MCX.NS",
+    "CDSL.NS", "PERSISTENT.NS", "COFORGE.NS", "KPITTECH.NS", "POWERINDIA.NS",
+    "CGPOWER.NS", "ABB.NS", "SIEMENS.NS", "INDHOTEL.NS", "POLYCAB.NS",
+    "TVSMOTOR.NS", "RELIANCE.NS", "ICICIBANK.NS", "HDFCBANK.NS", "TCS.NS"
+  ];
+
+  const state = {
+    symbol: "TRENT.NS",
+    stockMeta: { symbol: "TRENT.NS", name: "Trent Ltd", sector: "Retail" },
+    fullDailyBars: [],
+    dailyBars: [],
+    niftyDailyBars: null,
+    nifty10yBars: null,
+    studyIndex: -1,
+    nseUniverse: null,
+    analysis: null,
+    radarResults: [],
+    radarScanning: false,
+    radarAbort: false,
+    radarTargetTotal: 0,
+    radarScannedCount: 0,
+    timeframe: "D",
+    visibleDays: 252,
+    mainChart: null,
+    rsChart: null,
+    searchDebounce: null,
+    activeDropdownIdx: -1,
+    dropdownItems: []
+  };
+
+  // DOM refs
+  const searchInput = document.getElementById("stockSearchInput");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  const searchDropdown = document.getElementById("searchDropdown");
+  const quickChips = document.getElementById("quickChips");
+  const alertBanner = document.getElementById("alertBanner");
+  const chartLoading = document.getElementById("chartLoading");
+  const serverStatus = document.getElementById("serverStatus");
+  const heroStrip = document.getElementById("heroStrip");
+  const scanRadarBtn = document.getElementById("scanRadarBtn");
+  const stopRadarBtn = document.getElementById("stopRadarBtn");
+  const radarUniverseSelect = document.getElementById("radarUniverseSelect");
+  const radarPatternFilter = document.getElementById("radarPatternFilter");
+  const radarSignalFilter = document.getElementById("radarSignalFilter");
+  const radarSection = document.getElementById("radarSection");
+  const radarQualifiedOnly = document.getElementById("radarQualifiedOnly");
+  const radarProgressWrap = document.getElementById("radarProgressWrap");
+  const radarProgressBar = document.getElementById("radarProgressBar");
+  const closeRadarBtn = document.getElementById("closeRadarBtn");
+  const studyDateInput = document.getElementById("studyDateInput");
+  const studySlider = document.getElementById("studySlider");
+  const studyModeBadge = document.getElementById("studyModeBadge");
+  const studyOutcomeStrip = document.getElementById("studyOutcomeStrip");
+  const studyLiveBtn = document.getElementById("studyLiveBtn");
+  const chartHud = document.getElementById("chartHud");
+
+  const capitalInput = document.getElementById("capitalInput");
+  const riskInput = document.getElementById("riskInput");
+
+  function fmtInr(num) {
+    if (num == null || !isFinite(num)) return "--";
+    return "₹" + Number(num).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function showAlert(msg) {
+    if (!msg) {
+      alertBanner.classList.add("hidden");
+      alertBanner.textContent = "";
+      return;
+    }
+    alertBanner.textContent = msg;
+    alertBanner.classList.remove("hidden");
+  }
+
+  function setLoading(isLoading) {
+    chartLoading.classList.toggle("hidden", !isLoading);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatMarkdownInline(str) {
+    return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  }
+
+  // Render Quick Pick Chips
+  function renderQuickChips() {
+    quickChips.innerHTML = "";
+    QUICK_PICKS.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.className = "chip-btn" + (state.symbol === item.symbol ? " active" : "");
+      btn.textContent = item.label;
+      btn.addEventListener("click", () => {
+        const match = (window.NSE_STOCKS || []).find((s) => s.symbol === item.symbol);
+        selectStock(match || { symbol: item.symbol, name: item.label, sector: "NSE Equity" });
+      });
+      quickChips.appendChild(btn);
+    });
+  }
+
+  // Search & Autocomplete
+  function localSearch(query) {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const list = window.NSE_STOCKS || [];
+    const scored = [];
+    for (const s of list) {
+      const sym = s.symbol.replace(".NS", "").toLowerCase();
+      const name = s.name.toLowerCase();
+      let score = 0;
+      if (sym === q) score = 100;
+      else if (sym.startsWith(q)) score = 80;
+      else if (name.startsWith(q)) score = 70;
+      else if (sym.includes(q)) score = 50;
+      else if (name.includes(q)) score = 40;
+      if (score > 0) scored.push({ ...s, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    return scored.slice(0, 10);
+  }
+
+  // Auto-detect Local Backend vs GitHub Pages Static Mode
+  state.staticMode = null;
+  state.chartMemCache = new Map();
+
+  async function detectBackendMode() {
+    if (state.staticMode !== null) return state.staticMode;
+    if (window.location.hostname.endsWith(".github.io")) {
+      state.staticMode = true;
+      return true;
+    }
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      state.staticMode = !res.ok;
+    } catch {
+      state.staticMode = true;
+    }
+    if (state.staticMode) {
+      const sp = serverStatus?.querySelector("span:last-child");
+      if (sp) sp.textContent = "GitHub Pages Live";
+    }
+    return state.staticMode;
+  }
+
+  async function fetchYahooViaRelay(yahooUrl) {
+    const relays = [
+      (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+      (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+      (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+    ];
+    let lastErr = null;
+    for (const mk of relays) {
+      try {
+        const res = await fetch(mk(yahooUrl));
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json?.chart || json?.quotes) return json;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("Public CORS relay unavailable for live NSE quote.");
+  }
+
+  async function remoteSearch(query) {
+    try {
+      const isStatic = await detectBackendMode();
+      let data;
+      if (isStatic) {
+        const yUrl = `https://query2.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=15&newsCount=0&enableFuzzyQuery=true&region=IN&lang=en-IN`;
+        data = await fetchYahooViaRelay(yUrl);
+      } else {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+        if (!res.ok) return [];
+        data = await res.json();
+      }
+      const quotes = data?.quotes || [];
+      return quotes
+        .filter((q) => q.symbol && (q.symbol.endsWith(".NS") || q.exchange === "NSI") && q.quoteType === "EQUITY")
+        .map((q) => ({
+          symbol: q.symbol.endsWith(".NS") ? q.symbol : `${q.symbol}.NS`,
+          name: q.longname || q.shortname || q.symbol,
+          sector: q.sector || q.industry || "NSE Equity"
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  function renderDropdown(items) {
+    state.dropdownItems = items;
+    state.activeDropdownIdx = -1;
+    if (!items.length) {
+      searchDropdown.classList.add("hidden");
+      searchDropdown.innerHTML = "";
+      return;
+    }
+    searchDropdown.innerHTML = items
+      .map(
+        (item, idx) => `
+      <div class="dropdown-item" data-idx="${idx}">
+        <div>
+          <span class="dropdown-sym">${escapeHtml(item.symbol.replace(".NS", ""))}</span>
+          <span class="dropdown-name">${escapeHtml(item.name)}</span>
+        </div>
+        <span class="dropdown-sec">${escapeHtml(item.sector || "NSE")}</span>
+      </div>`
+      )
+      .join("");
+    searchDropdown.classList.remove("hidden");
+
+    searchDropdown.querySelectorAll(".dropdown-item").forEach((el) => {
+      el.addEventListener("click", () => {
+        const idx = Number(el.dataset.idx);
+        const picked = state.dropdownItems[idx];
+        if (picked) selectStock(picked);
+      });
+    });
+  }
+
+  async function handleSearchInput() {
+    const val = searchInput.value.trim();
+    if (!val) {
+      renderDropdown([]);
+      return;
+    }
+    const local = localSearch(val);
+    renderDropdown(local);
+
+    clearTimeout(state.searchDebounce);
+    state.searchDebounce = setTimeout(async () => {
+      const remote = await remoteSearch(val);
+      const merged = [...local];
+      const seen = new Set(local.map((x) => x.symbol));
+      for (const r of remote) {
+        if (!seen.has(r.symbol)) {
+          seen.add(r.symbol);
+          merged.push(r);
+        }
+      }
+      if (searchInput.value.trim() === val) {
+        renderDropdown(merged.slice(0, 12));
+      }
+    }, 240);
+  }
+
+  async function resolveAndAnalyzeQuery(rawQuery) {
+    const q = rawQuery.trim();
+    if (!q) return;
+    renderDropdown([]);
+
+    // Check exact ticker or local match first
+    const upper = q.toUpperCase();
+    const local = localSearch(q);
+    if (local.length && (local[0].symbol.replace(".NS", "") === upper || local[0].score >= 70)) {
+      selectStock(local[0]);
+      return;
+    }
+
+    // Try live Yahoo search if user typed a company name
+    if (q.includes(" ") || q.length > 3) {
+      const remote = await remoteSearch(q);
+      if (remote.length) {
+        selectStock(remote[0]);
+        return;
+      }
+    }
+
+    if (local.length) {
+      selectStock(local[0]);
+      return;
+    }
+
+    // Fallback: treat directly as NSE ticker
+    const cleanSym = upper.endsWith(".NS") ? upper : `${upper}.NS`;
+    selectStock({ symbol: cleanSym, name: cleanSym.replace(".NS", ""), sector: "NSE Equity" });
+  }
+
+  function selectStock(meta) {
+    state.symbol = meta.symbol;
+    state.stockMeta = meta;
+    searchInput.value = meta.symbol.replace(".NS", "");
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("symbol", meta.symbol.replace(".NS", ""));
+      window.history.replaceState({}, "", url.toString());
+    } catch {}
+    renderDropdown([]);
+    renderQuickChips();
+    loadAndAnalyze(meta.symbol);
+  }
+
+  // Fetch data from local server or GitHub Pages CORS relay
+  async function fetchChartBars(symbol, range = "2y") {
+    const cleanSym = symbol.trim().toUpperCase();
+    const key = `${cleanSym}|${range}`;
+    if (state.chartMemCache.has(key)) return state.chartMemCache.get(key);
+
+    const isStatic = await detectBackendMode();
+    let json;
+    if (isStatic) {
+      const enc = encodeURIComponent(cleanSym);
+      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${range}&interval=1d&includePrePost=false&events=div,splits`;
+      json = await fetchYahooViaRelay(yUrl);
+    } else {
+      const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=1d`);
+      json = await res.json();
+      if (!res.ok) throw new Error(json.error || `Failed to fetch ${symbol}`);
+    }
+    const parsed = window.MinerviniEngine.parseYahooChart(json);
+    state.chartMemCache.set(key, parsed);
+    return parsed;
+  }
+
+  async function ensureNiftyBars(range = "2y") {
+    if (range === "10y") {
+      if (state.nifty10yBars && state.nifty10yBars.length > 500) return state.nifty10yBars;
+      try {
+        const parsed = await fetchChartBars("^NSEI", "10y");
+        state.nifty10yBars = parsed.bars;
+        state.niftyDailyBars = parsed.bars.slice(-520);
+        return parsed.bars;
+      } catch {
+        return state.niftyDailyBars;
+      }
+    }
+    if (state.niftyDailyBars && state.niftyDailyBars.length > 100) return state.niftyDailyBars;
+    try {
+      const parsed = await fetchChartBars("^NSEI", "2y");
+      state.niftyDailyBars = parsed.bars;
+      return parsed.bars;
+    } catch {
+      return null;
+    }
+  }
+
+  function updateStudyControls() {
+    const total = state.fullDailyBars.length;
+    if (!total) return;
+    const minIdx = Math.min(total - 1, 25);
+    studySlider.min = String(minIdx);
+    studySlider.max = String(total - 1);
+    studySlider.value = String(state.studyIndex);
+
+    const curBar = state.fullDailyBars[state.studyIndex];
+    studyDateInput.min = state.fullDailyBars[minIdx].time;
+    studyDateInput.max = state.fullDailyBars[total - 1].time;
+    studyDateInput.value = curBar.time;
+
+    const isLive = state.studyIndex >= total - 1;
+    studyModeBadge.textContent = isLive ? "LIVE" : "STUDY REPLAY";
+    studyModeBadge.className = isLive ? "study-badge" : "study-badge replay";
+
+    if (isLive) {
+      studyOutcomeStrip.classList.add("hidden");
+      studyOutcomeStrip.innerHTML = "";
+    } else {
+      const out = window.MinerviniEngine.computeStudyOutcome(state.fullDailyBars, state.studyIndex);
+      if (out) {
+        const fmtRet = (v) =>
+          v == null
+            ? `<span class="outcome-pill">--</span>`
+            : `<span class="outcome-pill ${v >= 0 ? "outcome-up" : "outcome-down"}">${v >= 0 ? "+" : ""}${v.toFixed(1)}%</span>`;
+        studyOutcomeStrip.innerHTML = `
+          <span><strong>Study Date:</strong> ${escapeHtml(out.studyDate)} (${fmtInr(out.studyClose)}) · <em>What happened after this setup?</em></span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span>+1M: ${fmtRet(out.ret1M)}</span>
+            <span>+3M: ${fmtRet(out.ret3M)}</span>
+            <span>+6M: ${fmtRet(out.ret6M)}</span>
+            <span>+12M: ${fmtRet(out.ret12M)}</span>
+            <span>Max 6M Gain: ${fmtRet(out.maxGain6M)}</span>
+            <span>Max 6M DD: ${fmtRet(out.maxDd6M)}</span>
+          </div>
+        `;
+        studyOutcomeStrip.classList.remove("hidden");
+      }
+    }
+  }
+
+  function runStudySlice() {
+    if (!state.fullDailyBars.length) return;
+    const clampedIdx = Math.max(Math.min(25, state.fullDailyBars.length - 1), Math.min(state.fullDailyBars.length - 1, state.studyIndex));
+    state.studyIndex = clampedIdx;
+    const slicedBars = state.fullDailyBars.slice(0, clampedIdx + 1);
+    state.dailyBars = slicedBars;
+
+    const cutoffDate = slicedBars[slicedBars.length - 1].time;
+    const niftyAll = state.nifty10yBars || state.niftyDailyBars;
+    const slicedNifty = niftyAll ? niftyAll.filter((b) => b.time <= cutoffDate) : null;
+
+    state.analysis = window.MinerviniEngine.analyzeMinervini(slicedBars, slicedNifty, state.stockMeta);
+
+    const regimeEl = document.getElementById("marketRegimePill");
+    if (regimeEl && window.MinerviniEngine.computeNiftyRegime) {
+      const reg = window.MinerviniEngine.computeNiftyRegime(slicedNifty);
+      regimeEl.textContent = reg.status;
+      regimeEl.title = reg.detail || "Minervini Rule #1: General Market Trend";
+      regimeEl.className = `regime-pill regime-${reg.tone}`;
+    }
+
+    updateStudyControls();
+    renderAll();
+  }
+
+  async function loadAndAnalyze(symbol) {
+    showAlert("");
+    setLoading(true);
+
+    try {
+      if (window.location.protocol === "file:") {
+        throw new Error("Please open this scanner via start.bat (http://localhost:8765) so live NSE data can load without browser CORS blocks.");
+      }
+
+      const [stockRes, niftyBars] = await Promise.all([
+        fetchChartBars(symbol, "10y"),
+        ensureNiftyBars("10y")
+      ]);
+
+      state.fullDailyBars = stockRes.bars;
+      state.studyIndex = stockRes.bars.length - 1;
+
+      // Enrich metadata from Yahoo response + local NSE list
+      const localMatch = (window.NSE_STOCKS || []).find((s) => s.symbol === symbol);
+      const mergedMeta = {
+        symbol,
+        shortName: stockRes.meta.symbol || symbol,
+        longName: localMatch?.name || stockRes.meta.longName || stockRes.meta.shortName || state.stockMeta.name,
+        sector: localMatch?.sector || state.stockMeta.sector || "NSE Equity"
+      };
+      state.stockMeta = mergedMeta;
+
+      serverStatus.classList.remove("offline");
+      runStudySlice();
+    } catch (err) {
+      serverStatus.classList.add("offline");
+      showAlert(`Could not load "${symbol}": ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Render everything
+  function renderAll() {
+    const a = state.analysis;
+    if (!a) return;
+    heroStrip.classList.remove("hidden");
+
+    const studyBox = window.MinerviniEngine.detectCleanStudyBox(state.dailyBars, a);
+    const patterns = window.MinerviniEngine.detectChartPatterns(state.dailyBars, studyBox);
+    state.studyBox = studyBox;
+    state.patterns = patterns;
+
+    renderHero(a);
+    renderCharts(a, studyBox, patterns);
+    renderCleanBreakdown(a, studyBox, patterns);
+    renderMetrics(a);
+    renderVcpTable(a);
+    renderBuySell(a);
+    renderMentor(a);
+    renderTradePlan(a);
+    renderTrendTemplate(a);
+  }
+
+  function renderHero(a) {
+    document.getElementById("heroSymbol").textContent = a.symbol;
+    document.getElementById("heroName").textContent = a.name;
+    document.getElementById("heroSector").textContent = state.stockMeta.sector || "NSE Equity";
+
+    const stageEl = document.getElementById("heroStageBadge");
+    stageEl.textContent = a.stage.name;
+    stageEl.className = "stage-badge stage-" + (a.stage.code || 1);
+
+    const baseBadge = document.getElementById("heroBaseBadge");
+    if (baseBadge && a.baseCount) {
+      baseBadge.textContent = a.baseCount.label;
+      baseBadge.style.color = a.baseCount.number <= 2 ? "var(--green)" : a.baseCount.number === 3 ? "var(--amber)" : "var(--red)";
+    }
+
+    document.getElementById("heroPrice").textContent = fmtInr(a.lastBar.close);
+    const chEl = document.getElementById("heroChange");
+    chEl.textContent = `${a.changePct >= 0 ? "+" : ""}${a.changePct.toFixed(2)}%`;
+    chEl.className = "price-change " + (a.changePct >= 0 ? "up" : "down");
+
+    document.getElementById("heroDate").textContent = `NSE Close · ${a.lastBar.time}`;
+
+    const trendEl = document.getElementById("heroTrendScore");
+    trendEl.textContent = `${a.passedCount} / 8`;
+    trendEl.style.color = a.allTrendPass ? "var(--green)" : a.passedCount >= 6 ? "var(--amber)" : "var(--red)";
+
+    const rsEl = document.getElementById("heroRsScore");
+    rsEl.textContent = a.rs.rsScore != null ? `${a.rs.rsScore} / 99` : "N/A";
+    rsEl.style.color = a.rs.rsScore >= 80 ? "var(--green)" : a.rs.rsScore >= 70 ? "var(--accent)" : "var(--amber)";
+
+    const vcpEl = document.getElementById("heroVcpScore");
+    vcpEl.textContent = a.vcp.detected ? `${a.vcp.score}/100` : a.vcp.quality;
+    vcpEl.style.color = a.vcp.detected ? "var(--green)" : "var(--text-muted)";
+
+    const vBox = document.getElementById("heroVerdictBox");
+    vBox.className = `verdict-box tone-${a.mentor.verdictTone}`;
+    document.getElementById("heroVerdict").textContent = a.mentor.verdict;
+  }
+
+  function renderCleanBreakdown(a, studyBox, patterns = state.patterns) {
+    if (!studyBox) return;
+    const stepsEl = document.getElementById("studyStepsList");
+    const knEl = document.getElementById("studyKeyNumbers");
+    const lessonsEl = document.getElementById("studyLessonsList");
+    const takeawayEl = document.getElementById("studyTakeawayText");
+
+    const stepsToRender = [...studyBox.steps];
+    if (patterns?.cupHandle) {
+      stepsToRender[1] = {
+        title: "Cup & Handle Structure",
+        text: `Rounded -${patterns.cupHandle.cupDepthPct.toFixed(1)}% cup recovering to ₹${patterns.cupHandle.rimPrice.toFixed(0)}, followed by a tight -${patterns.cupHandle.handleDepthPct.toFixed(1)}% upper-half handle.`
+      };
+    } else if (patterns?.flagPattern) {
+      stepsToRender[1] = {
+        title: patterns.flagPattern.isHighTight ? "High Tight Flag (Power Play)" : "Bull Flag Consolidation",
+        text: `+${patterns.flagPattern.poleGainPct.toFixed(0)}% flagpole surge in ${patterns.flagPattern.poleDays} days, now consolidating inside a tight -${patterns.flagPattern.flagDepthPct.toFixed(1)}% flag channel.`
+      };
+    }
+
+    stepsEl.innerHTML = stepsToRender
+      .map(
+        (s, idx) => `
+      <div class="study-step-item">
+        <div class="study-step-num">${idx + 1}</div>
+        <div class="study-step-body">
+          <strong>${escapeHtml(s.title)}</strong>
+          <span>${escapeHtml(s.text)}</span>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    const kn = studyBox.keyNumbers;
+    knEl.innerHTML = `
+      <div class="kn-cell">
+        <div class="kn-label">Base Range</div>
+        <div class="kn-val">${escapeHtml(kn.baseRange)}</div>
+      </div>
+      <div class="kn-cell">
+        <div class="kn-label">${escapeHtml(kn.midLabel)}</div>
+        <div class="kn-val">${escapeHtml(kn.midValue)}</div>
+      </div>
+      <div class="kn-highlight">
+        <div class="kn-label">${escapeHtml(kn.rightLabel)}</div>
+        <div class="kn-val">${escapeHtml(kn.rightValue)}</div>
+        <small>${escapeHtml(kn.rightSub)}</small>
+      </div>
+    `;
+
+    lessonsEl.innerHTML = studyBox.lessons
+      .map((l) => `<li><span>✅</span><span>${escapeHtml(l)}</span></li>`)
+      .join("");
+
+    takeawayEl.textContent = studyBox.takeaway;
+  }
+
+  function renderCharts(a, studyBox = state.studyBox, patterns = state.patterns) {
+    const mainContainer = document.getElementById("mainChart");
+    const rsContainer = document.getElementById("rsChart");
+    const overlaySvg = document.getElementById("chartOverlaySvg");
+    const topTicker = document.getElementById("chartTopTicker");
+    const studyBanner = document.getElementById("chartStudyBanner");
+    const isClean = document.getElementById("togCleanChart").checked;
+    const showPatterns = document.getElementById("togPatterns").checked;
+
+    if (state.mainChart) {
+      state.mainChart.remove();
+      state.mainChart = null;
+    }
+    if (state.rsChart) {
+      state.rsChart.remove();
+      state.rsChart = null;
+    }
+    if (overlaySvg) overlaySvg.innerHTML = "";
+
+    const isWeekly = state.timeframe === "W";
+    const dailyBars = state.dailyBars;
+    const displayBars = isWeekly ? window.MinerviniEngine.toWeeklyBars(dailyBars) : dailyBars;
+
+    function calcSma(arr, p) {
+      const out = [];
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) {
+        sum += arr[i].close;
+        if (i >= p) sum -= arr[i - p].close;
+        if (i >= p - 1) out.push({ time: arr[i].time, value: sum / p });
+      }
+      return out;
+    }
+    function calcEma(arr, p) {
+      const out = [];
+      if (arr.length < p) return out;
+      const k = 2 / (p + 1);
+      let s = 0;
+      for (let i = 0; i < p; i++) s += arr[i].close;
+      let prev = s / p;
+      out.push({ time: arr[p - 1].time, value: prev });
+      for (let i = p; i < arr.length; i++) {
+        prev = arr[i].close * k + prev * (1 - k);
+        out.push({ time: arr[i].time, value: prev });
+      }
+      return out;
+    }
+
+    const chart = LightweightCharts.createChart(mainContainer, {
+      layout: {
+        background: { color: isClean ? "#05070b" : "#131c2e" },
+        textColor: isClean ? "#94a3b8" : "#9fb0cc"
+      },
+      grid: {
+        vertLines: { color: isClean ? "transparent" : "rgba(255,255,255,0.04)" },
+        horzLines: { color: isClean ? "transparent" : "rgba(255,255,255,0.04)" }
+      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: isClean ? "#1e293b" : "#23304c" },
+      timeScale: { borderColor: isClean ? "#1e293b" : "#23304c", timeVisible: false }
+    });
+    state.mainChart = chart;
+
+    const candleSeries = chart.addCandlestickSeries(
+      isClean
+        ? {
+            upColor: "#f8fafc",
+            downColor: "#f97316",
+            borderUpColor: "#f8fafc",
+            borderDownColor: "#f97316",
+            wickUpColor: "#f8fafc",
+            wickDownColor: "#f97316"
+          }
+        : {
+            upColor: "#10b981",
+            downColor: "#f43f5e",
+            borderUpColor: "#10b981",
+            borderDownColor: "#f43f5e",
+            wickUpColor: "#10b981",
+            wickDownColor: "#f43f5e"
+          }
+    );
+    candleSeries.setData(displayBars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
+
+    const volSeries = chart.addHistogramSeries({
+      priceFormat: { type: "volume" },
+      priceScaleId: "",
+      scaleMargins: { top: 0.84, bottom: 0 }
+    });
+    volSeries.setData(
+      displayBars.map((b) => ({
+        time: b.time,
+        value: b.volume,
+        color: isClean
+          ? b.close >= b.open
+            ? "rgba(248, 250, 252, 0.16)"
+            : "rgba(249, 115, 22, 0.22)"
+          : b.close >= b.open
+          ? "rgba(16, 185, 129, 0.35)"
+          : "rgba(244, 63, 94, 0.35)"
+      }))
+    );
+
+    const sma50Period = isWeekly ? 10 : 50;
+    const sma150Period = isWeekly ? 30 : 150;
+    const sma200Period = isWeekly ? 40 : 200;
+    const ema20Period = isWeekly ? 4 : 20;
+
+    if (document.getElementById("togSma50").checked) {
+      const s50 = chart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+      s50.setData(calcSma(displayBars, sma50Period));
+    }
+    if (document.getElementById("togSma150").checked) {
+      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+      s150.setData(calcSma(displayBars, sma150Period));
+    }
+    if (document.getElementById("togSma200").checked) {
+      const s200 = chart.addLineSeries({ color: "#c084fc", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      s200.setData(calcSma(displayBars, sma200Period));
+    }
+    if (document.getElementById("togEma20").checked) {
+      const e20 = chart.addLineSeries({ color: "#10b981", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+      e20.setData(calcEma(displayBars, ema20Period));
+    }
+
+    const showDrawings = document.getElementById("togVcpLines").checked;
+    const showStageHist = document.getElementById("togStageMarkers").checked;
+    const allMarkers = [];
+
+    if (showStageHist && !isWeekly && window.MinerviniEngine.computeHistoricalMarkers) {
+      const s50Arr = new Array(displayBars.length).fill(null);
+      const s150Arr = new Array(displayBars.length).fill(null);
+      const s200Arr = new Array(displayBars.length).fill(null);
+      calcSma(displayBars, 50).forEach((pt, idx) => { s50Arr[idx + 49] = pt.value; });
+      calcSma(displayBars, 150).forEach((pt, idx) => { s150Arr[idx + 149] = pt.value; });
+      calcSma(displayBars, 200).forEach((pt, idx) => { s200Arr[idx + 199] = pt.value; });
+      allMarkers.push(...window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr));
+    }
+
+    // In Pro mode draw full price lines & VCP ZigZag; in Clean Study mode keep chart ultra-clean with Base Box & Callout Arrows!
+    if (showDrawings && !isClean) {
+      if (a.vcp.pivotPrice) {
+        candleSeries.createPriceLine({
+          price: a.vcp.pivotPrice,
+          color: "#22c55e",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
+        });
+        candleSeries.createPriceLine({
+          price: a.vcp.pivotPrice * 1.05,
+          color: "rgba(56, 189, 248, 0.7)",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `BUY ZONE +5%`
+        });
+      }
+      if (a.buySell?.sell?.hardStop) {
+        candleSeries.createPriceLine({
+          price: a.buySell.sell.hardStop,
+          color: "#f43f5e",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `HARD STOP ₹${a.buySell.sell.hardStop.toFixed(1)}`
+        });
+      }
+      if (a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
+        candleSeries.createPriceLine({
+          price: a.mentor.tradePlan.target2R,
+          color: "rgba(168, 85, 247, 0.75)",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `2R TARGET`
+        });
+      }
+      if (a.indicators.current.high52) {
+        candleSeries.createPriceLine({
+          price: a.indicators.current.high52,
+          color: "rgba(148, 163, 184, 0.45)",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `52W HIGH`
+        });
+      }
+
+      if (!isWeekly && a.vcp.contractions.length) {
+        const dedupPts = (pts) => {
+          const out = [];
+          for (const p of pts) {
+            if (!p.time || !isFinite(p.value)) continue;
+            if (!out.length || p.time > out[out.length - 1].time) out.push(p);
+          }
+          return out;
+        };
+
+        const zigzagPts = [];
+        if (a.vcp.baseHighTime) zigzagPts.push({ time: a.vcp.baseHighTime, value: a.vcp.baseHigh });
+        a.vcp.contractions.forEach((c) => {
+          zigzagPts.push({ time: c.peakTime, value: c.peakPrice });
+          zigzagPts.push({ time: c.troughTime, value: c.troughPrice });
+        });
+        if (a.vcp.pivotPrice && displayBars.length) {
+          zigzagPts.push({ time: displayBars[displayBars.length - 1].time, value: a.vcp.pivotPrice });
+        }
+
+        const cleanZigzag = dedupPts(zigzagPts);
+        if (cleanZigzag.length >= 2) {
+          const zigSeries = chart.addLineSeries({
+            color: "#f59e0b",
+            lineWidth: 2,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false
+          });
+          zigSeries.setData(cleanZigzag);
+        }
+
+        const lastC = a.vcp.contractions[a.vcp.contractions.length - 1];
+        const firstC = a.vcp.contractions[0];
+        if (a.vcp.baseHighTime && lastC.peakTime > a.vcp.baseHighTime) {
+          const supplySeries = chart.addLineSeries({
+            color: "rgba(56, 189, 248, 0.85)",
+            lineWidth: 2,
+            lineStyle: LightweightCharts.LineStyle.Dashed,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false
+          });
+          supplySeries.setData(dedupPts([{ time: a.vcp.baseHighTime, value: a.vcp.baseHigh }, { time: lastC.peakTime, value: lastC.peakPrice }]));
+        }
+
+        if (a.vcp.contractions.length >= 2 && lastC.troughTime > firstC.troughTime) {
+          const demandSeries = chart.addLineSeries({
+            color: "rgba(16, 185, 129, 0.85)",
+            lineWidth: 2,
+            lineStyle: LightweightCharts.LineStyle.Dashed,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false
+          });
+          demandSeries.setData(dedupPts([{ time: firstC.troughTime, value: firstC.troughPrice }, { time: lastC.troughTime, value: lastC.troughPrice }]));
+        }
+
+        if (a.vcp.baseHighTime) {
+          allMarkers.push({ time: a.vcp.baseHighTime, position: "aboveBar", color: "#a855f7", shape: "arrowDown", text: "BASE" });
+        }
+        a.vcp.contractions.forEach((c, idx) => {
+          allMarkers.push({ time: c.peakTime, position: "aboveBar", color: "#38bdf8", shape: "arrowDown", text: `T${idx + 1}` });
+          allMarkers.push({ time: c.troughTime, position: "belowBar", color: "#f59e0b", shape: "arrowUp", text: `T${idx + 1} -${c.depthPct.toFixed(1)}%` });
+        });
+      }
+    } else if (showDrawings && isClean && studyBox && studyBox.mode === "ACTIVE_BASE") {
+      // Subtle single Pivot & Stop price line in Clean Study when actively stalking a base
+      if (a.vcp.pivotPrice) {
+        candleSeries.createPriceLine({
+          price: a.vcp.pivotPrice,
+          color: "rgba(56, 189, 248, 0.85)",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `PIVOT`
+        });
+      }
+    }
+
+    if (allMarkers.length) {
+      allMarkers.sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0));
+      const dedupMarkers = [];
+      const seenTimes = new Set();
+      for (const m of allMarkers) {
+        const key = `${m.time}|${m.position}`;
+        if (!seenTimes.has(key)) {
+          seenTimes.add(key);
+          dedupMarkers.push(m);
+        }
+      }
+      candleSeries.setMarkers(dedupMarkers);
+    }
+
+    // Top-left OHLCV ticker & Top-center Bullopedia Hero Callout vs Pro HUD
+    const lastDisp = displayBars[displayBars.length - 1];
+    if (isClean && lastDisp) {
+      chartHud.classList.add("hidden");
+      const volStr = lastDisp.volume >= 1e6 ? `${(lastDisp.volume / 1e6).toFixed(2)}M` : `${Math.round(lastDisp.volume / 1e3)}K`;
+      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> · ${isWeekly ? "W" : "D"} · NSE &nbsp; O ${lastDisp.open.toFixed(1)} &nbsp; H ${lastDisp.high.toFixed(1)} &nbsp; L ${lastDisp.low.toFixed(1)} &nbsp; C ${lastDisp.close.toFixed(1)} &nbsp; V ${volStr}`;
+      topTicker.classList.remove("hidden");
+
+      if (studyBox) {
+        const patTag = showPatterns && patterns?.primaryPatternName
+          ? `<div class="banner-pattern-pill">${escapeHtml(patterns.primaryPatternName)}</div>`
+          : "";
+        const baseTag = a.baseCount?.label ? ` · ${a.baseCount.label}` : "";
+        studyBanner.innerHTML = `
+          <div class="banner-sym-pill">${escapeHtml(a.symbol.replace(".NS", ""))} (${isWeekly ? "Weekly" : "Daily"})${escapeHtml(baseTag)}</div>
+          <div class="banner-stat-pill">${escapeHtml(studyBox.bannerStat)}</div>
+          ${patTag}
+        `;
+        studyBanner.classList.remove("hidden");
+      }
+    } else {
+      topTicker.classList.add("hidden");
+      studyBanner.classList.add("hidden");
+      if (chartHud) {
+        const legsText = a.vcp.contractions.length
+          ? a.vcp.contractions.map((c, idx) => `T${idx + 1}: -${c.depthPct.toFixed(1)}%`).join(" → ")
+          : "No multi-leg VCP yet";
+        chartHud.innerHTML = `
+          <div class="chart-hud-row">
+            <strong>${escapeHtml(a.symbol)}</strong>
+            <span>${escapeHtml(a.stage.name)}</span>
+            <span style="color:var(--amber)">${escapeHtml(legsText)}</span>
+          </div>
+          <div class="chart-hud-row" style="margin-top:3px;color:var(--text-muted);">
+            <span><span class="hud-dot" style="background:#f59e0b"></span>VCP ZigZag</span>
+            <span><span class="hud-dot" style="background:#38bdf8"></span>Supply Ceiling</span>
+            <span><span class="hud-dot" style="background:#10b981"></span>Rising Demand / S2</span>
+            <span><span class="hud-dot" style="background:#f43f5e"></span>Hard Stop / S4</span>
+            <span>Back-Data: ${displayBars.length} ${isWeekly ? "Weeks" : "Days"} (${displayBars[0]?.time} → ${displayBars[displayBars.length - 1]?.time})</span>
+          </div>
+        `;
+        chartHud.classList.remove("hidden");
+      }
+    }
+
+    // Visible range window
+    const barsToShow = isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
+    if (displayBars.length > barsToShow) {
+      chart.timeScale().setVisibleLogicalRange({
+        from: displayBars.length - barsToShow,
+        to: displayBars.length + 8
+      });
+    } else {
+      chart.timeScale().fitContent();
+    }
+
+    // Synced Clean SVG Base Box + Arrow Callout Renderer
+    function findNearestBarIdx(targetDate) {
+      let best = 0;
+      for (let i = 0; i < displayBars.length; i++) {
+        if (displayBars[i].time <= targetDate) best = i;
+        else break;
+      }
+      return best;
+    }
+
+    function drawCleanOverlay() {
+      if (!overlaySvg) return;
+      if ((!showDrawings && !showPatterns) || !displayBars.length) {
+        overlaySvg.innerHTML = "";
+        return;
+      }
+      const w = mainContainer.clientWidth;
+      const h = mainContainer.clientHeight;
+      if (!w || !h) return;
+
+      let svgParts = [];
+
+      // 1. Shaded Base Box + BIG BASE & BREAKOUT Callouts
+      if (showDrawings && studyBox) {
+        const idx1 = findNearestBarIdx(studyBox.startTime);
+        const idx2 = findNearestBarIdx(studyBox.endTime);
+        const idxBo = findNearestBarIdx(studyBox.breakoutTime);
+
+        const x1 = chart.timeScale().logicalToCoordinate(idx1);
+        const x2 = chart.timeScale().logicalToCoordinate(idx2);
+        const xBo = chart.timeScale().logicalToCoordinate(idxBo);
+        const yTop = candleSeries.priceToCoordinate(studyBox.boxHigh);
+        const yBot = candleSeries.priceToCoordinate(studyBox.boxLow);
+        const yBo = candleSeries.priceToCoordinate(studyBox.breakoutPrice);
+
+        if (x1 != null && x2 != null && yTop != null && yBot != null) {
+          const left = Math.min(x1, x2);
+          const boxW = Math.max(18, Math.abs(x2 - x1));
+          const top = Math.min(yTop, yBot);
+          const boxH = Math.max(14, Math.abs(yBot - yTop));
+
+          if (left + boxW >= 0 && left <= w - 55) {
+            const cx = Math.max(60, Math.min(w - 130, left + boxW * 0.35));
+            const labelY = Math.min(h - 34, top + boxH + 34);
+            const isPost = studyBox.mode === "POST_BREAKOUT";
+            const boText = isPost ? `${studyBox.breakoutTime.slice(5)} BREAKOUT FROM BASE` : `PIVOT ₹${studyBox.breakoutPrice.toFixed(0)}`;
+            const boBadgeW = boText.length * 7.2 + 24;
+            const boTargetX = Math.max(90, Math.min(w - 85, xBo ?? left + boxW));
+            const boTargetY = Math.max(85, Math.min(h - 70, yBo ?? top));
+            const boPillX = Math.min(w - boBadgeW - 65, Math.max(12, boTargetX + 12));
+            const boPillY = Math.min(h - 32, Math.max(top + boxH + 10, boTargetY + 46));
+
+            svgParts.push(`
+              <rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}"
+                    fill="rgba(244, 63, 94, 0.12)" stroke="#f43f5e" stroke-width="1.5" rx="3" />
+              <line x1="${cx.toFixed(1)}" y1="${(labelY - 10).toFixed(1)}" x2="${(left + boxW * 0.38).toFixed(1)}" y2="${(top + boxH + 4).toFixed(1)}"
+                    stroke="#fbbf24" stroke-width="2" marker-end="url(#arrAmber)" />
+              <rect x="${(cx - 54).toFixed(1)}" y="${(labelY - 8).toFixed(1)}" width="108" height="23" rx="6" fill="#f8fafc" />
+              <text x="${cx.toFixed(1)}" y="${(labelY + 7).toFixed(1)}" text-anchor="middle" fill="#0b0f17" font-size="11" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(studyBox.boxLabel)}</text>
+            `);
+            if (isClean) {
+              svgParts.push(`
+                <line x1="${(boPillX + boBadgeW * 0.22).toFixed(1)}" y1="${(boPillY - 2).toFixed(1)}" x2="${(boTargetX + 3).toFixed(1)}" y2="${(boTargetY + 6).toFixed(1)}"
+                      stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
+                <rect x="${boPillX.toFixed(1)}" y="${boPillY.toFixed(1)}" width="${boBadgeW.toFixed(1)}" height="23" rx="6" fill="#ea580c" />
+                <text x="${(boPillX + boBadgeW / 2).toFixed(1)}" y="${(boPillY + 15).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(boText)}</text>
+              `);
+            }
+          }
+        }
+      }
+
+      // 2. Cup & Handle Bezier Curve + Handle Zone
+      if (showPatterns && patterns?.cupHandle) {
+        const ch = patterns.cupHandle;
+        const xL = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.leftLipTime));
+        const xB = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.bottomTime));
+        const xR = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.rightLipTime));
+        const xH = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.handleEndTime));
+        const yL = candleSeries.priceToCoordinate(ch.leftLipPrice);
+        const yB = candleSeries.priceToCoordinate(ch.bottomPrice);
+        const yR = candleSeries.priceToCoordinate(ch.rightLipPrice);
+        const yHBot = candleSeries.priceToCoordinate(ch.handleLow);
+
+        if (xL != null && xB != null && xR != null && yL != null && yB != null && yR != null && xR > xL + 15) {
+          const cy = 2 * yB - 0.5 * (yL + yR);
+          const cupLabelX = Math.max(70, Math.min(w - 140, (xL + xR) / 2));
+          const cupLabelY = Math.min(h - 14, yB + 22);
+          svgParts.push(`
+            <path d="M ${xL.toFixed(1)} ${yL.toFixed(1)} Q ${xB.toFixed(1)} ${cy.toFixed(1)} ${xR.toFixed(1)} ${yR.toFixed(1)}"
+                  fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 3" />
+            <line x1="${xL.toFixed(1)}" y1="${Math.min(yL, yR).toFixed(1)}" x2="${(xH ?? xR).toFixed(1)}" y2="${Math.min(yL, yR).toFixed(1)}"
+                  stroke="rgba(56, 189, 248, 0.65)" stroke-width="1.5" stroke-dasharray="4 4" />
+            <rect x="${(cupLabelX - 66).toFixed(1)}" y="${(cupLabelY - 13).toFixed(1)}" width="132" height="20" rx="5" fill="rgba(14, 165, 233, 0.9)" />
+            <text x="${cupLabelX.toFixed(1)}" y="${(cupLabelY + 1).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">CUP -${ch.cupDepthPct.toFixed(0)}% / HANDLE -${ch.handleDepthPct.toFixed(0)}%</text>
+          `);
+          if (xH != null && yHBot != null && xH > xR + 4) {
+            const hTop = Math.min(yR, yHBot);
+            const hH = Math.max(10, Math.abs(yHBot - yR));
+            svgParts.push(`
+              <rect x="${xR.toFixed(1)}" y="${hTop.toFixed(1)}" width="${(xH - xR).toFixed(1)}" height="${hH.toFixed(1)}"
+                    fill="rgba(251, 191, 36, 0.14)" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 2" rx="2" />
+            `);
+          }
+        }
+      }
+
+      // 3. Bull Flag / High Tight Flag (Flagpole + Parallel Channel)
+      if (showPatterns && patterns?.flagPattern) {
+        const fl = patterns.flagPattern;
+        const xPS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.poleStartTime));
+        const xPP = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.polePeakTime));
+        const xFE = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.flagEndTime));
+        const yPS = candleSeries.priceToCoordinate(fl.poleStartPrice);
+        const yPP = candleSeries.priceToCoordinate(fl.polePeakPrice);
+        const yU1 = candleSeries.priceToCoordinate(fl.upperStartPrice);
+        const yU2 = candleSeries.priceToCoordinate(fl.upperEndPrice);
+        const yL1 = candleSeries.priceToCoordinate(fl.lowerStartPrice);
+        const yL2 = candleSeries.priceToCoordinate(fl.lowerEndPrice);
+
+        if (xPS != null && xPP != null && xFE != null && yPS != null && yPP != null) {
+          const tag = fl.isHighTight ? `HIGH TIGHT FLAG +${fl.poleGainPct.toFixed(0)}%` : `BULL FLAG +${fl.poleGainPct.toFixed(0)}%`;
+          const fLabelX = Math.max(80, Math.min(w - 160, xPP));
+          const fLabelY = Math.max(24, yPP - 18);
+          svgParts.push(`
+            <line x1="${xPS.toFixed(1)}" y1="${yPS.toFixed(1)}" x2="${xPP.toFixed(1)}" y2="${yPP.toFixed(1)}"
+                  stroke="#a855f7" stroke-width="3" />
+          `);
+          if (yU1 != null && yU2 != null && yL1 != null && yL2 != null) {
+            svgParts.push(`
+              <polygon points="${xPP.toFixed(1)},${yU1.toFixed(1)} ${xFE.toFixed(1)},${yU2.toFixed(1)} ${xFE.toFixed(1)},${yL2.toFixed(1)} ${xPP.toFixed(1)},${yL1.toFixed(1)}"
+                       fill="rgba(168, 85, 247, 0.14)" />
+              <line x1="${xPP.toFixed(1)}" y1="${yU1.toFixed(1)}" x2="${xFE.toFixed(1)}" y2="${yU2.toFixed(1)}" stroke="#c084fc" stroke-width="2" />
+              <line x1="${xPP.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${xFE.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#c084fc" stroke-width="2" />
+            `);
+          }
+          svgParts.push(`
+            <rect x="${(fLabelX - 72).toFixed(1)}" y="${(fLabelY - 12).toFixed(1)}" width="144" height="20" rx="5" fill="#9333ea" />
+            <text x="${fLabelX.toFixed(1)}" y="${(fLabelY + 2).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(tag)}</text>
+          `);
+        }
+      }
+
+      // 4. Clean Rising Support & Resistance Trendlines
+      if (showPatterns && patterns?.trendlines) {
+        const sup = patterns.trendlines.support;
+        if (sup) {
+          const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(sup.t1));
+          const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(sup.t2));
+          const y1 = candleSeries.priceToCoordinate(sup.p1);
+          const y2 = candleSeries.priceToCoordinate(sup.p2);
+          if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 10) {
+            // Extend gently forward by 25% of span
+            const extX = Math.min(w - 55, x2 + (x2 - x1) * 0.28);
+            const slope = (y2 - y1) / (x2 - x1);
+            const extY = y2 + slope * (extX - x2);
+            svgParts.push(`
+              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${extX.toFixed(1)}" y2="${extY.toFixed(1)}"
+                    stroke="#10b981" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.88" />
+            `);
+          }
+        }
+        const res = patterns.trendlines.resistance;
+        if (res && !patterns.cupHandle && !patterns.flagPattern) {
+          const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(res.t1));
+          const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(res.t2));
+          const y1 = candleSeries.priceToCoordinate(res.p1);
+          const y2 = candleSeries.priceToCoordinate(res.p2);
+          if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 10) {
+            const extX = Math.min(w - 55, x2 + (x2 - x1) * 0.25);
+            const slope = (y2 - y1) / (x2 - x1);
+            const extY = y2 + slope * (extX - x2);
+            svgParts.push(`
+              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${extX.toFixed(1)}" y2="${extY.toFixed(1)}"
+                    stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.75" />
+            `);
+          }
+        }
+      }
+
+      // 5. Minervini Footprints: VDU (Volume Dry-Up) & Shakeout Undercut
+      if (showDrawings && a.footprints && !isWeekly) {
+        const vdu = a.footprints.vdu;
+        if (vdu) {
+          const xV = chart.timeScale().logicalToCoordinate(findNearestBarIdx(vdu.time));
+          const yV = candleSeries.priceToCoordinate(vdu.price);
+          if (xV != null && yV != null && xV > 40 && xV < w - 70) {
+            const vy = Math.min(h - 24, yV + 22);
+            svgParts.push(`
+              <line x1="${xV.toFixed(1)}" y1="${(vy - 10).toFixed(1)}" x2="${xV.toFixed(1)}" y2="${(yV + 3).toFixed(1)}" stroke="#10b981" stroke-width="1.5" />
+              <rect x="${(xV - 34).toFixed(1)}" y="${(vy - 6).toFixed(1)}" width="68" height="18" rx="4" fill="#059669" />
+              <text x="${xV.toFixed(1)}" y="${(vy + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VDU ${vdu.volPct}%</text>
+            `);
+          }
+        }
+        const shk = a.footprints.shakeout;
+        if (shk) {
+          const xS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(shk.time));
+          const yS = candleSeries.priceToCoordinate(shk.price);
+          if (xS != null && yS != null && xS > 40 && xS < w - 75) {
+            const sy = Math.min(h - 24, yS + 26);
+            svgParts.push(`
+              <line x1="${xS.toFixed(1)}" y1="${(sy - 10).toFixed(1)}" x2="${xS.toFixed(1)}" y2="${(yS + 3).toFixed(1)}" stroke="#f43f5e" stroke-width="1.5" />
+              <rect x="${(xS - 36).toFixed(1)}" y="${(sy - 6).toFixed(1)}" width="72" height="18" rx="4" fill="#be123c" />
+              <text x="${xS.toFixed(1)}" y="${(sy + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">SHAKEOUT</text>
+            `);
+          }
+        }
+      }
+
+      overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      overlaySvg.innerHTML = `
+        <defs>
+          <marker id="arrAmber" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
+            <polygon points="0 0, 7 3.5, 0 7" fill="#fbbf24" />
+          </marker>
+          <marker id="arrCyan" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
+            <polygon points="0 0, 7 3.5, 0 7" fill="#38bdf8" />
+          </marker>
+        </defs>
+        ${svgParts.join("")}
+      `;
+    }
+
+    drawCleanOverlay();
+    state.redrawOverlay = drawCleanOverlay;
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+      requestAnimationFrame(drawCleanOverlay);
+    });
+
+    // RS Line Sub-Chart
+    const rsChart = LightweightCharts.createChart(rsContainer, {
+      layout: { background: { color: "#131c2e" }, textColor: "#9fb0cc" },
+      grid: { vertLines: { color: "rgba(255,255,255,0.03)" }, horzLines: { color: "rgba(255,255,255,0.03)" } },
+      rightPriceScale: { borderColor: "#23304c" },
+      timeScale: { borderColor: "#23304c", visible: false }
+    });
+    state.rsChart = rsChart;
+
+    const rsNoteEl = document.getElementById("rsLineNote");
+    if (a.rs.rsLine && a.rs.rsLine.length) {
+      const rsSeries = rsChart.addLineSeries({
+        color: a.rs.rsNewHigh ? "#10b981" : "#38bdf8",
+        lineWidth: 2,
+        priceLineVisible: false
+      });
+      rsSeries.setData(a.rs.rsLine);
+
+      rsNoteEl.textContent = a.rs.rsNewHigh
+        ? `RS New 52W High! (12M Excess: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}% vs Nifty)`
+        : `12M vs Nifty 50: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}%`;
+
+      // Sync RS chart with main chart visible range
+      const initRange = chart.timeScale().getVisibleLogicalRange();
+      if (initRange && !isWeekly) {
+        rsChart.timeScale().setVisibleLogicalRange(initRange);
+      } else {
+        rsChart.timeScale().fitContent();
+      }
+
+      if (!isWeekly) {
+        let syncing = false;
+        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+          if (syncing || !range) return;
+          syncing = true;
+          rsChart.timeScale().setVisibleLogicalRange(range);
+          syncing = false;
+        });
+      }
+    } else {
+      rsNoteEl.textContent = "Nifty 50 benchmark unavailable";
+    }
+  }
+
+  function renderMetrics(a) {
+    const c = a.indicators.current;
+    const metrics = [
+      { k: "52-Week High", v: fmtInr(c.high52), cls: "" },
+      { k: "52-Week Low", v: fmtInr(c.low52), cls: "" },
+      {
+        k: "From 52W High",
+        v: `-${c.pctBelowHigh52.toFixed(1)}%`,
+        cls: c.pctBelowHigh52 <= 15 ? "good" : c.pctBelowHigh52 <= 25 ? "warn" : "bad"
+      },
+      {
+        k: "Above 52W Low",
+        v: `+${c.pctAboveLow52.toFixed(1)}%`,
+        cls: c.pctAboveLow52 >= 30 ? "good" : "warn"
+      },
+      {
+        k: "Ext. vs 50-SMA",
+        v: `${c.ext50Pct >= 0 ? "+" : ""}${c.ext50Pct.toFixed(1)}%`,
+        cls: c.ext50Pct >= 0 && c.ext50Pct <= 15 ? "good" : c.ext50Pct > 20 ? "bad" : "warn"
+      },
+      {
+        k: "Today Volume",
+        v: `${c.volRatio.toFixed(2)}x 50D Avg`,
+        cls: c.volRatio >= 1.4 && a.changePct > 0 ? "good" : ""
+      },
+      { k: "20-Day ADR %", v: `${c.adr20Pct.toFixed(2)}%`, cls: c.adr20Pct <= 5 ? "good" : "warn" },
+      {
+        k: "Accum / Dist (25D)",
+        v: `${c.accumDays} Accum / ${c.distDays} Dist`,
+        cls: c.accumDays >= c.distDays ? "good" : "bad"
+      },
+      { k: "Pocket Pivots (25D)", v: `${c.pocketPivots}`, cls: c.pocketPivots > 0 ? "good" : "" },
+      {
+        k: "10D Vol Dry-Up",
+        v: `${a.vcp.dryUpPct.toFixed(0)}% of 50D`,
+        cls: a.vcp.dryUpPct <= 75 ? "good" : "warn"
+      }
+    ];
+
+    document.getElementById("metricsGrid").innerHTML = metrics
+      .map(
+        (m) => `
+      <div class="metric-item">
+        <div class="metric-k">${escapeHtml(m.k)}</div>
+        <div class="metric-v ${m.cls}">${escapeHtml(m.v)}</div>
+      </div>`
+      )
+      .join("");
+  }
+
+  function renderVcpTable(a) {
+    const vcp = a.vcp;
+    const badge = document.getElementById("vcpSummaryBadge");
+    badge.textContent = vcp.isHighTightFlag ? "High Tight Flag Candidate!" : `${vcp.quality} · Base ${vcp.baseDepthPct.toFixed(1)}% / ${vcp.baseWeeks}W`;
+
+    const wrap = document.getElementById("vcpTableWrap");
+    if (!vcp.contractions.length) {
+      wrap.innerHTML = `<p class="muted-note">No clear multi-leg pullback contractions detected in the recent consolidation window. Right-side 5D range: ${vcp.last5RangePct.toFixed(1)}%.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="vcp-table">
+        <thead>
+          <tr>
+            <th>Leg</th>
+            <th>Peak → Trough</th>
+            <th>Depth %</th>
+            <th>Duration</th>
+            <th>Avg Vol vs 50D</th>
+            <th>Dates</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${vcp.contractions
+            .map(
+              (c, i) => `
+            <tr>
+              <td><strong>T${i + 1}</strong></td>
+              <td>${fmtInr(c.peakPrice)} → ${fmtInr(c.troughPrice)}</td>
+              <td style="color:${c.depthPct <= 8 ? "var(--green)" : c.depthPct <= 16 ? "var(--amber)" : "var(--red)"}; font-weight:700;">-${c.depthPct.toFixed(1)}%</td>
+              <td>${c.days} days</td>
+              <td style="color:${c.volVs50Pct <= 80 ? "var(--green)" : "var(--text-muted)"}">${c.volVs50Pct.toFixed(0)}%</td>
+              <td class="muted-note">${c.peakTime} → ${c.troughTime}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function renderBuySell(a) {
+    const bs = a.buySell;
+    if (!bs) return;
+
+    const pill = document.getElementById("buySellSignalBadge");
+    pill.textContent = bs.actionSignal;
+    pill.className = `signal-pill signal-${bs.actionTone}`;
+
+    const gate = document.getElementById("minerviniGateBanner");
+    if (bs.minerviniQualified) {
+      gate.className = "gate-banner gate-pass";
+      gate.textContent = a.isIpoMode
+        ? `MINERVINI IPO PRIMARY BASE QUALIFIED (${a.barsCount} trading days): Holding post-IPO Stage 2 structure — eligible for SEPA Buy/Sell tracking.`
+        : `MINERVINI QUALIFIED STOCK: Passes ${a.passedCount}/8 Trend Template rules in Stage 2 — eligible for SEPA Buy/Sell tracking.`;
+    } else {
+      gate.className = "gate-banner gate-fail";
+      gate.textContent = a.isIpoMode
+        ? `REJECTED BY MINERVINI IPO FILTER (${a.barsCount} trading days): ${a.stage.name}. Wait for post-IPO reclaim of 20-EMA/50-SMA.`
+        : `REJECTED BY MINERVINI FILTER: Only ${a.passedCount}/8 Trend Template rules passed (${a.stage.name}). Strict rule: Do NOT buy non-Stage-2 stocks.`;
+    }
+
+    document.getElementById("buyStatusText").textContent = bs.buy.status;
+    document.getElementById("buyReasonText").textContent = bs.buy.reason;
+    document.getElementById("buyRulesList").innerHTML = bs.buy.rules
+      .map((r) => `<li>${escapeHtml(r)}</li>`)
+      .join("");
+
+    document.getElementById("sellStatusText").textContent = bs.sell.status;
+    document.getElementById("sellRulesList").innerHTML = bs.sell.rules
+      .map(
+        (rule) => `
+      <div class="sell-rule-row">
+        <div class="sell-rule-top">
+          <span>${escapeHtml(rule.label)}</span>
+          <span class="sell-rule-price">${escapeHtml(rule.price)}</span>
+        </div>
+        <div class="sell-rule-note">${escapeHtml(rule.note)}</div>
+      </div>`
+      )
+      .join("");
+  }
+
+  function renderMentor(a) {
+    document.getElementById("mentorHeadline").innerHTML = formatMarkdownInline(a.mentor.headline);
+    document.getElementById("mentorBullets").innerHTML = a.mentor.bullets
+      .map((b) => `<div class="mentor-bullet">${formatMarkdownInline(b)}</div>`)
+      .join("");
+    document.getElementById("mentorChecklist").innerHTML = a.mentor.checklistNext
+      .map((item) => `<li>${escapeHtml(item)}</li>`)
+      .join("");
+  }
+
+  function renderTradePlan(a) {
+    const p = a.mentor.tradePlan;
+    const eligEl = document.getElementById("planEligibility");
+    eligEl.textContent = p.eligible ? "Setup Active / Stalkable" : "Wait / Reference Only";
+    eligEl.style.color = p.eligible ? "var(--green)" : "var(--amber)";
+
+    const cells = [
+      { k: a.vcp.pivotType || "Pivot Entry", v: fmtInr(p.pivot), c: "var(--green)" },
+      { k: "Max Buy Zone (+5%)", v: fmtInr(p.buyZoneMax), c: "var(--accent)" },
+      { k: "Hard Stop-Loss", v: fmtInr(p.stop), c: "var(--red)" },
+      { k: "Technical Risk %", v: `${p.riskPct.toFixed(2)}%`, c: p.riskPct <= 8 ? "var(--green)" : "var(--amber)" },
+      { k: "2R Target", v: fmtInr(p.target2R), c: "var(--text)" },
+      { k: "3R Target", v: fmtInr(p.target3R), c: "var(--text)" }
+    ];
+
+    document.getElementById("tradeLevelsGrid").innerHTML = cells
+      .map(
+        (c) => `
+      <div class="level-cell">
+        <span>${escapeHtml(c.k)}</span>
+        <strong style="color:${c.c}">${escapeHtml(c.v)}</strong>
+      </div>`
+      )
+      .join("");
+
+    updateSizer();
+  }
+
+  function updateSizer() {
+    if (!state.analysis) return;
+    const p = state.analysis.mentor.tradePlan;
+    const cap = Math.max(0, Number(capitalInput.value) || 0);
+    const riskPct = Math.max(0.1, Number(riskInput.value) || 1);
+
+    const maxRupeeRisk = cap * (riskPct / 100);
+    const riskPerShare = Math.max(0.05, p.pivot - p.stop);
+    const shares = Math.floor(maxRupeeRisk / riskPerShare);
+    const posValue = shares * p.pivot;
+    const allocPct = cap > 0 ? (posValue / cap) * 100 : 0;
+
+    document.getElementById("sizerOutput").innerHTML = `
+      <div class="sizer-stat">
+        <span>NSE Qty (Shares)</span>
+        <strong>${shares.toLocaleString("en-IN")}</strong>
+      </div>
+      <div class="sizer-stat">
+        <span>Position Size</span>
+        <strong>${fmtInr(posValue)} (${allocPct.toFixed(1)}%)</strong>
+      </div>
+      <div class="sizer-stat">
+        <span>Max Loss @ Stop</span>
+        <strong style="color:var(--red)">-${fmtInr(shares * riskPerShare)}</strong>
+      </div>
+    `;
+  }
+
+  function renderTrendTemplate(a) {
+    document.getElementById("templateBadge").textContent = `${a.passedCount} / 8 PASS`;
+    document.getElementById("trendTemplateList").innerHTML = a.trendTemplate
+      .map(
+        (t) => `
+      <div class="tpl-row">
+        <div class="tpl-left">
+          <span class="tpl-icon">${t.pass ? "✅" : "❌"}</span>
+          <div>
+            <div class="tpl-title">${t.id}. ${escapeHtml(t.title)}</div>
+            <div class="tpl-actual">${escapeHtml(t.actual)}</div>
+          </div>
+        </div>
+        <span class="tpl-badge ${t.pass ? "tpl-pass" : "tpl-fail"}">${t.pass ? "PASS" : "FAIL"}</span>
+      </div>`
+      )
+      .join("");
+  }
+
+  // Event listeners
+  searchInput.addEventListener("input", handleSearchInput);
+  searchInput.addEventListener("keydown", (e) => {
+    const items = state.dropdownItems;
+    if (e.key === "ArrowDown" && items.length) {
+      e.preventDefault();
+      state.activeDropdownIdx = Math.min(items.length - 1, state.activeDropdownIdx + 1);
+      updateDropdownHighlight();
+    } else if (e.key === "ArrowUp" && items.length) {
+      e.preventDefault();
+      state.activeDropdownIdx = Math.max(0, state.activeDropdownIdx - 1);
+      updateDropdownHighlight();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (state.activeDropdownIdx >= 0 && items[state.activeDropdownIdx]) {
+        selectStock(items[state.activeDropdownIdx]);
+      } else {
+        resolveAndAnalyzeQuery(searchInput.value);
+      }
+    } else if (e.key === "Escape") {
+      renderDropdown([]);
+    }
+  });
+
+  function updateDropdownHighlight() {
+    searchDropdown.querySelectorAll(".dropdown-item").forEach((el, idx) => {
+      el.classList.toggle("active", idx === state.activeDropdownIdx);
+    });
+  }
+
+  analyzeBtn.addEventListener("click", () => resolveAndAnalyzeQuery(searchInput.value));
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".search-wrap")) {
+      renderDropdown([]);
+    }
+  });
+
+  document.querySelectorAll(".tf-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tf-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.timeframe = btn.dataset.tf;
+      state.visibleDays = Number(btn.dataset.days);
+      if (state.analysis) renderCharts(state.analysis);
+    });
+  });
+
+  document.getElementById("togCleanChart").addEventListener("change", (e) => {
+    const clean = e.target.checked;
+    document.getElementById("togSma50").checked = !clean;
+    document.getElementById("togSma150").checked = !clean;
+    document.getElementById("togSma200").checked = !clean;
+    document.getElementById("togStageMarkers").checked = !clean;
+    if (state.analysis) renderCharts(state.analysis);
+  });
+
+  ["togSma50", "togSma150", "togSma200", "togEma20", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", () => {
+      if (state.analysis) renderCharts(state.analysis);
+    });
+  });
+
+  // Back-Data Study Replay Listeners
+  studySlider.addEventListener("input", () => {
+    state.studyIndex = Number(studySlider.value);
+    runStudySlice();
+  });
+
+  studyDateInput.addEventListener("change", () => {
+    const target = studyDateInput.value;
+    if (!target || !state.fullDailyBars.length) return;
+    let idx = state.fullDailyBars.findIndex((b) => b.time >= target);
+    if (idx === -1) idx = state.fullDailyBars.length - 1;
+    state.studyIndex = idx;
+    runStudySlice();
+  });
+
+  document.querySelectorAll(".step-btn[data-step]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!state.fullDailyBars.length) return;
+      const delta = Number(btn.dataset.step);
+      state.studyIndex = state.studyIndex + delta;
+      runStudySlice();
+    });
+  });
+
+  studyLiveBtn.addEventListener("click", () => {
+    if (!state.fullDailyBars.length) return;
+    state.studyIndex = state.fullDailyBars.length - 1;
+    runStudySlice();
+  });
+
+  capitalInput.addEventListener("input", updateSizer);
+  riskInput.addEventListener("input", updateSizer);
+
+  // Minervini Stocks Only Radar Scanner
+  const SIGNAL_PRIORITY = {
+    "BUY NOW": 1,
+    "BUY ON VOLUME": 2,
+    "STALK PIVOT": 3,
+    "WATCH (WAIT VCP)": 4,
+    "HOLD / TRAIL": 5,
+    "NO BUY (WAIT)": 6,
+    "SELL / AVOID": 7,
+    "NO BUY (NON-MINERVINI)": 8
+  };
+
+  async function ensureNseUniverse() {
+    if (state.nseUniverse && state.nseUniverse.length > 0) return state.nseUniverse;
+    try {
+      const isStatic = await detectBackendMode();
+      let res = null;
+      if (!isStatic) {
+        res = await fetch("/api/nse-universe");
+      }
+      if (!res || !res.ok) {
+        res = await fetch("./nse-universe.json");
+      }
+      if (!res.ok) throw new Error("Failed to fetch full NSE equity universe");
+      const data = await res.json();
+      const stocks = data?.stocks || [];
+      if (stocks.length) {
+        state.nseUniverse = stocks;
+        // Merge into window.NSE_STOCKS so search autocomplete covers all 2,000+ NSE stocks
+        const existingMap = new Map((window.NSE_STOCKS || []).map((s) => [s.symbol, s]));
+        for (const s of stocks) {
+          existingMap.set(s.symbol, {
+            symbol: s.symbol,
+            ticker: s.ticker,
+            name: s.name,
+            sector: s.isIpo ? `IPO · ${s.capSegment}` : `${s.capSegment} · ${s.sector}`,
+            capSegment: s.capSegment,
+            isIpo: s.isIpo,
+            listingDate: s.listingDate
+          });
+        }
+        window.NSE_STOCKS = Array.from(existingMap.values());
+      }
+      return state.nseUniverse || [];
+    } catch {
+      return [];
+    }
+  }
+
+  function getFilteredRadarUniverse() {
+    const mode = radarUniverseSelect.value;
+    const all = state.nseUniverse && state.nseUniverse.length
+      ? state.nseUniverse
+      : RADAR_SYMBOLS.map((sym) => ({ symbol: sym, name: sym.replace(".NS", ""), capSegment: "Leader", isIpo: false, sector: "NSE" }));
+
+    if (mode === "ALL_NSE") {
+      // Prioritize Large -> Mid -> Small -> IPOs -> remaining Small/Micro
+      const order = { "Large Cap": 1, "Mid Cap": 2, "Small Cap": 3, "Small / Micro Cap": 4 };
+      return [...all].sort((a, b) => {
+        if (a.isIpo !== b.isIpo) return a.isIpo ? -1 : 1;
+        return (order[a.capSegment] || 9) - (order[b.capSegment] || 9);
+      });
+    }
+    if (mode === "NIFTY500") return all.filter((s) => s.capSegment === "Large Cap" || s.capSegment === "Mid Cap" || s.capSegment === "Small Cap");
+    if (mode === "IPO") return all.filter((s) => s.isIpo);
+    if (mode === "LARGE") return all.filter((s) => s.capSegment === "Large Cap");
+    if (mode === "MID") return all.filter((s) => s.capSegment === "Mid Cap");
+    if (mode === "SMALL") return all.filter((s) => s.capSegment === "Small Cap");
+    if (mode === "MICRO") return all.filter((s) => s.capSegment === "Small / Micro Cap");
+    return all;
+  }
+
+  function renderRadarTable() {
+    const wrap = document.getElementById("radarTableWrap");
+    const statusEl = document.getElementById("radarStatusText");
+    const onlyMinervini = radarQualifiedOnly.checked;
+    const sigFilter = radarSignalFilter.value;
+    const patFilter = radarPatternFilter.value;
+
+    let filtered = onlyMinervini
+      ? state.radarResults.filter((r) => r.buySell.minerviniQualified)
+      : state.radarResults;
+
+    if (patFilter === "CUP") {
+      filtered = filtered.filter((r) => Boolean(r.patterns?.cupHandle));
+    } else if (patFilter === "FLAG") {
+      filtered = filtered.filter((r) => Boolean(r.patterns?.flagPattern));
+    } else if (patFilter === "VCP") {
+      filtered = filtered.filter((r) => Boolean(r.vcp?.detected));
+    } else if (patFilter === "VDU") {
+      filtered = filtered.filter((r) => Boolean(r.footprints?.vdu));
+    } else if (patFilter === "SHAKEOUT") {
+      filtered = filtered.filter((r) => Boolean(r.footprints?.shakeout));
+    } else if (patFilter === "EARLY_BASE") {
+      filtered = filtered.filter((r) => r.baseCount && r.baseCount.number <= 2);
+    }
+
+    if (sigFilter === "ACTIONABLE") {
+      filtered = filtered.filter((r) => ["BUY NOW", "BUY ON VOLUME", "STALK PIVOT"].includes(r.buySell.actionSignal));
+    } else if (sigFilter === "HOLD") {
+      filtered = filtered.filter((r) => ["WATCH (WAIT VCP)", "HOLD / TRAIL"].includes(r.buySell.actionSignal));
+    }
+
+    const qualifiedCount = state.radarResults.filter((r) => r.buySell.minerviniQualified).length;
+    const pct = state.radarTargetTotal > 0 ? Math.min(100, Math.round((state.radarScannedCount / state.radarTargetTotal) * 100)) : 0;
+    radarProgressBar.style.width = `${pct}%`;
+
+    statusEl.textContent = state.radarScanning
+      ? `Scanning ${state.radarScannedCount} / ${state.radarTargetTotal} NSE stocks (${pct}%) · ${qualifiedCount} Minervini Stage 2 / IPO Qualified`
+      : `Completed ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Showing ${filtered.length} rows. Click any stock to open chart.`;
+
+    if (!filtered.length) {
+      wrap.innerHTML = `<p class="muted-note">${
+        state.radarScanning
+          ? "Scanning NSE Large, Mid, Small & IPO stocks in parallel..."
+          : "No stocks match the current filters yet. Try unchecking 'Minervini Qualified Only' or switching Signal Filter."
+      }</p>`;
+      return;
+    }
+
+    const sorted = [...filtered].sort((x, y) => {
+      const px = SIGNAL_PRIORITY[x.buySell.actionSignal] || 99;
+      const py = SIGNAL_PRIORITY[y.buySell.actionSignal] || 99;
+      if (px !== py) return px - py;
+      return y.passedCount - x.passedCount || (y.rs.rsScore || 0) - (x.rs.rsScore || 0);
+    });
+
+    wrap.innerHTML = `
+      <table class="vcp-table">
+        <thead>
+          <tr>
+            <th>Stock & Cap</th>
+            <th>Close</th>
+            <th>Trend / Base #</th>
+            <th>RS</th>
+            <th>Base Patterns & Footprints</th>
+            <th>Signal</th>
+            <th>Buy Trigger</th>
+            <th>Hard Stop (Sell)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sorted
+            .slice(0, 300)
+            .map((r) => {
+              const patTags = [];
+              if (r.patterns?.cupHandle) patTags.push(`<span class="pat-badge pat-cup">CUP & HANDLE</span>`);
+              if (r.patterns?.flagPattern) {
+                patTags.push(`<span class="pat-badge pat-flag">${r.patterns.flagPattern.isHighTight ? "HIGH TIGHT FLAG" : "BULL FLAG"}</span>`);
+              }
+              if (r.footprints?.vdu) patTags.push(`<span class="pat-badge pat-vdu">VDU ${r.footprints.vdu.volPct}%</span>`);
+              if (r.footprints?.shakeout) patTags.push(`<span class="pat-badge pat-shk">SHAKEOUT</span>`);
+              return `
+            <tr class="radar-row" data-sym="${escapeHtml(r.symbol)}">
+              <td>
+                <strong>${escapeHtml(r.symbol.replace(".NS", ""))}</strong>
+                ${r.metaExtra?.isIpo ? `<span class="seg-badge seg-ipo">IPO</span>` : ""}
+                <span class="seg-badge">${escapeHtml(r.metaExtra?.capSegment || "NSE")}</span>
+                <br><span class="muted-note">${escapeHtml(r.name)}</span>
+              </td>
+              <td>${fmtInr(r.lastBar.close)}<br><span class="${r.changePct >= 0 ? "price-change up" : "price-change down"}" style="font-size:11px;">${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(1)}%</span></td>
+              <td style="color:${r.isIpoMode ? "var(--accent)" : r.passedCount === 8 ? "var(--green)" : r.passedCount >= 7 ? "var(--accent)" : "var(--red)"};font-weight:700;">${r.isIpoMode ? "IPO Base" : `${r.passedCount}/8`}<br><span class="muted-note">Base #${r.baseCount?.number || 1}</span></td>
+              <td>${r.rs.rsScore ?? "--"}</td>
+              <td><div>${escapeHtml(r.vcp.quality)}</div><div>${patTags.join("")}</div></td>
+              <td><span class="signal-pill signal-${r.buySell.actionTone}">${escapeHtml(r.buySell.actionSignal)}</span></td>
+              <td>${r.buySell.buy.allowed ? fmtInr(r.buySell.buy.triggerPrice) : `<span class="muted-note">${escapeHtml(r.buySell.buy.status)}</span>`}</td>
+              <td style="color:var(--red);font-weight:600;">${fmtInr(r.buySell.sell.hardStop)}</td>
+            </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+
+    wrap.querySelectorAll(".radar-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        const sym = row.dataset.sym;
+        const match = (window.NSE_STOCKS || []).find((s) => s.symbol === sym);
+        selectStock(match || { symbol: sym, name: sym.replace(".NS", ""), sector: "NSE Equity" });
+      });
+    });
+  }
+
+  async function runMinerviniRadar() {
+    radarSection.classList.remove("hidden");
+    if (state.radarScanning) return;
+
+    state.radarScanning = true;
+    state.radarAbort = false;
+    state.radarResults = [];
+    state.radarScannedCount = 0;
+    scanRadarBtn.disabled = true;
+    scanRadarBtn.textContent = "Scanning NSE...";
+    stopRadarBtn.classList.remove("hidden");
+    radarProgressWrap.classList.remove("hidden");
+    radarProgressBar.style.width = "2%";
+    document.getElementById("radarStatusText").textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
+
+    try {
+      const [universe, niftyBars] = await Promise.all([
+        ensureNseUniverse(),
+        ensureNiftyBars()
+      ]);
+      const targets = getFilteredRadarUniverse();
+      state.radarTargetTotal = targets.length;
+      renderRadarTable();
+
+      const isStatic = await detectBackendMode();
+      if (isStatic) {
+        const batchSize = 5;
+        for (let i = 0; i < targets.length; i += batchSize) {
+          if (state.radarAbort) break;
+          const chunk = targets.slice(i, i + batchSize);
+          const settled = await Promise.allSettled(
+            chunk.map(async (item) => {
+              const parsed = await fetchChartBars(item.symbol, "2y");
+              if (!parsed.bars || parsed.bars.length < 25) return null;
+              const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
+                symbol: item.symbol,
+                shortName: item.symbol,
+                longName: item.name,
+                sector: item.sector
+              });
+              analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
+              analysis.metaExtra = item;
+              return analysis;
+            })
+          );
+          for (const s of settled) {
+            state.radarScannedCount++;
+            if (s.status === "fulfilled" && s.value) state.radarResults.push(s.value);
+          }
+          renderRadarTable();
+        }
+      } else {
+        const batchSize = 40;
+        for (let i = 0; i < targets.length; i += batchSize) {
+          if (state.radarAbort) break;
+          const chunk = targets.slice(i, i + batchSize);
+          try {
+            const res = await fetch("/api/batch-charts", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ symbols: chunk.map((c) => c.symbol), range: "2y", interval: "1d" })
+            });
+            const payload = await res.json();
+            const map = payload?.results || {};
+
+            for (const item of chunk) {
+              state.radarScannedCount++;
+              const raw = map[item.symbol];
+              if (!raw || raw.error || !raw.chart?.result?.[0]) continue;
+              try {
+                const parsed = window.MinerviniEngine.parseYahooChart(raw);
+                if (!parsed.bars || parsed.bars.length < 25) continue;
+                const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
+                  symbol: item.symbol,
+                  shortName: item.symbol,
+                  longName: item.name,
+                  sector: item.sector
+                });
+                analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
+                analysis.metaExtra = item;
+                state.radarResults.push(analysis);
+              } catch {
+                // Skip thinly traded / insufficient history stocks silently
+              }
+            }
+          } catch {
+            state.radarScannedCount += chunk.length;
+          }
+          renderRadarTable();
+        }
+      }
+    } finally {
+      state.radarScanning = false;
+      scanRadarBtn.disabled = false;
+      scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
+      stopRadarBtn.classList.add("hidden");
+      renderRadarTable();
+    }
+  }
+
+  scanRadarBtn.addEventListener("click", runMinerviniRadar);
+  stopRadarBtn.addEventListener("click", () => { state.radarAbort = true; });
+  radarQualifiedOnly.addEventListener("change", renderRadarTable);
+  radarPatternFilter.addEventListener("change", renderRadarTable);
+  radarSignalFilter.addEventListener("change", renderRadarTable);
+  closeRadarBtn.addEventListener("click", () => radarSection.classList.add("hidden"));
+
+  window.addEventListener("resize", () => {
+    if (state.mainChart) {
+      const mc = document.getElementById("mainChart");
+      state.mainChart.applyOptions({ width: mc.clientWidth });
+      if (state.redrawOverlay) requestAnimationFrame(state.redrawOverlay);
+    }
+    if (state.rsChart) {
+      const rc = document.getElementById("rsChart");
+      state.rsChart.applyOptions({ width: rc.clientWidth });
+    }
+  });
+
+  const shareBtn = document.getElementById("shareLinkBtn");
+  if (shareBtn) {
+    shareBtn.addEventListener("click", async () => {
+      const shareUrl = new URL(window.location.href);
+      shareUrl.searchParams.set("symbol", state.symbol.replace(".NS", ""));
+      const urlStr = shareUrl.toString();
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: `${state.symbol.replace(".NS", "")} — NSE Minervini Scanner`, url: urlStr });
+          return;
+        } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(urlStr);
+        const orig = shareBtn.textContent;
+        shareBtn.textContent = "✅ Copied!";
+        setTimeout(() => { shareBtn.textContent = orig; }, 1800);
+      } catch {
+        prompt("Copy this shareable link:", urlStr);
+      }
+    });
+  }
+
+  // Boot
+  const initParams = new URLSearchParams(window.location.search);
+  const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
+  const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
+  state.symbol = bootSym;
+  renderQuickChips();
+  searchInput.value = bootSym.replace(".NS", "");
+  ensureNseUniverse();
+  loadAndAnalyze(bootSym);
+})();
