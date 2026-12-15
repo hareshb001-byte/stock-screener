@@ -150,13 +150,13 @@
     if (state.staticMode !== null) return state.staticMode;
     if (window.location.hostname.endsWith(".github.io")) {
       state.staticMode = true;
-      return true;
-    }
-    try {
-      const res = await fetch("/api/health", { cache: "no-store" });
-      state.staticMode = !res.ok;
-    } catch {
-      state.staticMode = true;
+    } else {
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        state.staticMode = !res.ok;
+      } catch {
+        state.staticMode = true;
+      }
     }
     if (state.staticMode) {
       const sp = serverStatus?.querySelector("span:last-child");
@@ -167,22 +167,32 @@
 
   async function fetchYahooViaRelay(yahooUrl) {
     const relays = [
-      (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
-      (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-      (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+      {
+        mk: (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        unwrap: (j) => j
+      },
+      {
+        mk: (u) => `https://api.allorigins.win/get?url=${encodeURIComponent(u)}`,
+        unwrap: (j) => (j && typeof j.contents === "string" ? JSON.parse(j.contents) : j)
+      }
     ];
     let lastErr = null;
-    for (const mk of relays) {
+    for (const r of relays) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
       try {
-        const res = await fetch(mk(yahooUrl));
+        const res = await fetch(r.mk(yahooUrl), { signal: ctrl.signal });
+        clearTimeout(timer);
         if (!res.ok) continue;
-        const json = await res.json();
+        const raw = await res.json();
+        const json = r.unwrap(raw);
         if (json?.chart || json?.quotes) return json;
       } catch (e) {
+        clearTimeout(timer);
         lastErr = e;
       }
     }
-    throw lastErr || new Error("Public CORS relay unavailable for live NSE quote.");
+    throw lastErr || new Error("Live quote relay busy; try one of the 35 pre-synced NSE Leaders or retry.");
   }
 
   async function remoteSearch(query) {
@@ -313,18 +323,32 @@
     loadAndAnalyze(meta.symbol);
   }
 
-  // Fetch data from local server or GitHub Pages CORS relay
+  // Fetch data from local server or GitHub Pages static bundle + live CORS relay
   async function fetchChartBars(symbol, range = "2y") {
     const cleanSym = symbol.trim().toUpperCase();
     const key = `${cleanSym}|${range}`;
     if (state.chartMemCache.has(key)) return state.chartMemCache.get(key);
 
     const isStatic = await detectBackendMode();
-    let json;
+    let json = null;
     if (isStatic) {
-      const enc = encodeURIComponent(cleanSym);
-      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${range}&interval=1d&includePrePost=false&events=div,splits`;
-      json = await fetchYahooViaRelay(yUrl);
+      // 1. Try pre-bundled daily-updated repo snapshot first (zero CORS, instant 5Y/10Y back-data)
+      try {
+        const snapUrl = cleanSym === "^NSEI" ? "./data/NSEI.json" : `./data/leaders/${encodeURIComponent(cleanSym)}.json`;
+        const snapRes = await fetch(snapUrl);
+        if (snapRes.ok) {
+          const snapJson = await snapRes.json();
+          if (snapJson?.chart?.result?.[0]) json = snapJson;
+        }
+      } catch {}
+
+      // 2. Otherwise fetch live via AllOrigins relay (1y fast window for reliable mobile speed)
+      if (!json) {
+        const enc = encodeURIComponent(cleanSym);
+        const relayRange = range === "10y" || range === "5y" ? "1y" : range;
+        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${relayRange}&interval=1d&includePrePost=false&events=div,splits`;
+        json = await fetchYahooViaRelay(yUrl);
+      }
     } else {
       const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=1d`);
       json = await res.json();
@@ -1718,13 +1742,26 @@
 
       const isStatic = await detectBackendMode();
       if (isStatic) {
+        // In static GitHub Pages mode, prioritize pre-synced leader snapshots first, then live 1y relay
+        const staticLeaders = new Set([
+          "TRENT.NS","HAL.NS","BEL.NS","DIXON.NS","KAYNES.NS","BSE.NS","MCX.NS","CDSL.NS",
+          "RELIANCE.NS","TCS.NS","ICICIBANK.NS","HDFCBANK.NS","INFY.NS","BAJFINANCE.NS",
+          "ZYDUSLIFE.NS","SOLARINDS.NS","TORNTPHARM.NS","TECHM.NS","DLF.NS","COFORGE.NS",
+          "PERSISTENT.NS","INDHOTEL.NS","MAZDOCK.NS","COCHINSHIP.NS","POLYCAB.NS","TVSMOTOR.NS",
+          "CORONA.NS","GROWW.NS","CPPLUS.NS","LENSKART.NS","DHOOTTRANS.NS","ETERNAL.NS",
+          "ADANIPORTS.NS","INDIGO.NS","MOTHERSON.NS"
+        ]);
+        const orderedTargets = [
+          ...targets.filter((t) => staticLeaders.has(t.symbol)),
+          ...targets.filter((t) => !staticLeaders.has(t.symbol))
+        ];
         const batchSize = 5;
-        for (let i = 0; i < targets.length; i += batchSize) {
+        for (let i = 0; i < orderedTargets.length; i += batchSize) {
           if (state.radarAbort) break;
-          const chunk = targets.slice(i, i + batchSize);
+          const chunk = orderedTargets.slice(i, i + batchSize);
           const settled = await Promise.allSettled(
             chunk.map(async (item) => {
-              const parsed = await fetchChartBars(item.symbol, "2y");
+              const parsed = await fetchChartBars(item.symbol, "1y");
               if (!parsed.bars || parsed.bars.length < 25) return null;
               const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
                 symbol: item.symbol,
