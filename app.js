@@ -145,6 +145,42 @@
   // Auto-detect Local Backend vs GitHub Pages Static Mode
   state.staticMode = null;
   state.chartMemCache = new Map();
+  state.shardMap = null;
+  state.shardCache = new Map();
+
+  async function ensureShardMap() {
+    if (state.shardMap) return state.shardMap;
+    try {
+      const res = await fetch("./data/shard-map.json");
+      if (res.ok) {
+        state.shardMap = await res.json();
+        return state.shardMap;
+      }
+    } catch {}
+    return {};
+  }
+
+  async function fetchShard(shardName) {
+    if (state.shardCache.has(shardName)) return state.shardCache.get(shardName);
+    const res = await fetch(`./data/shards/${shardName}`);
+    if (!res.ok) throw new Error(`Shard ${shardName} unavailable`);
+    const data = await res.json();
+    state.shardCache.set(shardName, data);
+    return data;
+  }
+
+  function compactBarsToParsed(symbol, arr) {
+    const bars = arr.map((row) => ({
+      time: row[0],
+      open: Number(row[1]),
+      high: Number(row[2]),
+      low: Number(row[3]),
+      close: Number(row[4]),
+      adjClose: Number(row[4]),
+      volume: Number(row[5] || 0)
+    }));
+    return { meta: { symbol }, bars };
+  }
 
   async function detectBackendMode() {
     if (state.staticMode !== null) return state.staticMode;
@@ -323,37 +359,70 @@
     loadAndAnalyze(meta.symbol);
   }
 
-  // Fetch data from local server or GitHub Pages static bundle + live CORS relay
+  // Fetch data from local server or GitHub Pages full-NSE static shards (+ live relay fallback)
   async function fetchChartBars(symbol, range = "2y") {
     const cleanSym = symbol.trim().toUpperCase();
     const key = `${cleanSym}|${range}`;
     if (state.chartMemCache.has(key)) return state.chartMemCache.get(key);
 
     const isStatic = await detectBackendMode();
-    let json = null;
     if (isStatic) {
-      // 1. Try pre-bundled daily-updated repo snapshot first (zero CORS, instant 5Y/10Y back-data)
+      // 1. Nifty 50 10Y snapshot
+      if (cleanSym === "^NSEI") {
+        try {
+          const snapRes = await fetch("./data/NSEI.json");
+          if (snapRes.ok) {
+            const snapJson = await snapRes.json();
+            if (snapJson?.chart?.result?.[0]) {
+              const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              state.chartMemCache.set(key, parsed);
+              return parsed;
+            }
+          }
+        } catch {}
+      }
+
+      // 2. 5Y leader snapshot if requested for deep study (5Y/10Y)
+      if (range === "10y" || range === "5y") {
+        try {
+          const snapRes = await fetch(`./data/leaders/${encodeURIComponent(cleanSym)}.json`);
+          if (snapRes.ok) {
+            const snapJson = await snapRes.json();
+            if (snapJson?.chart?.result?.[0]) {
+              const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              state.chartMemCache.set(key, parsed);
+              return parsed;
+            }
+          }
+        } catch {}
+      }
+
+      // 3. Full-NSE 2,597-stock compact shard lookup (instant, zero CORS)
       try {
-        const snapUrl = cleanSym === "^NSEI" ? "./data/NSEI.json" : `./data/leaders/${encodeURIComponent(cleanSym)}.json`;
-        const snapRes = await fetch(snapUrl);
-        if (snapRes.ok) {
-          const snapJson = await snapRes.json();
-          if (snapJson?.chart?.result?.[0]) json = snapJson;
+        const sMap = await ensureShardMap();
+        const shardName = sMap[cleanSym];
+        if (shardName) {
+          const shard = await fetchShard(shardName);
+          if (Array.isArray(shard[cleanSym]) && shard[cleanSym].length >= 25) {
+            const parsed = compactBarsToParsed(cleanSym, shard[cleanSym]);
+            state.chartMemCache.set(key, parsed);
+            return parsed;
+          }
         }
       } catch {}
 
-      // 2. Otherwise fetch live via AllOrigins relay (1y fast window for reliable mobile speed)
-      if (!json) {
-        const enc = encodeURIComponent(cleanSym);
-        const relayRange = range === "10y" || range === "5y" ? "1y" : range;
-        const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${relayRange}&interval=1d&includePrePost=false&events=div,splits`;
-        json = await fetchYahooViaRelay(yUrl);
-      }
-    } else {
-      const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=1d`);
-      json = await res.json();
-      if (!res.ok) throw new Error(json.error || `Failed to fetch ${symbol}`);
+      // 4. Live AllOrigins fallback only for unlisted/brand-new symbols
+      const enc = encodeURIComponent(cleanSym);
+      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=1y&interval=1d&includePrePost=false&events=div,splits`;
+      const json = await fetchYahooViaRelay(yUrl);
+      const parsed = window.MinerviniEngine.parseYahooChart(json);
+      state.chartMemCache.set(key, parsed);
+      return parsed;
     }
+
+    const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=1d`);
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || `Failed to fetch ${symbol}`);
     const parsed = window.MinerviniEngine.parseYahooChart(json);
     state.chartMemCache.set(key, parsed);
     return parsed;
@@ -654,12 +723,12 @@
 
     const chart = LightweightCharts.createChart(mainContainer, {
       layout: {
-        background: { color: isClean ? "#05070b" : "#131c2e" },
-        textColor: isClean ? "#94a3b8" : "#9fb0cc"
+        background: { color: isClean ? "#0b0f17" : "#131c2e" },
+        textColor: isClean ? "#9fb0cc" : "#9fb0cc"
       },
       grid: {
         vertLines: { color: isClean ? "transparent" : "rgba(255,255,255,0.04)" },
-        horzLines: { color: isClean ? "transparent" : "rgba(255,255,255,0.04)" }
+        horzLines: { color: isClean ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.04)" }
       },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
       rightPriceScale: { borderColor: isClean ? "#1e293b" : "#23304c" },
@@ -670,12 +739,12 @@
     const candleSeries = chart.addCandlestickSeries(
       isClean
         ? {
-            upColor: "#f8fafc",
-            downColor: "#f97316",
-            borderUpColor: "#f8fafc",
-            borderDownColor: "#f97316",
-            wickUpColor: "#f8fafc",
-            wickDownColor: "#f97316"
+            upColor: "#26a69a",
+            downColor: "#ef5350",
+            borderUpColor: "#26a69a",
+            borderDownColor: "#ef5350",
+            wickUpColor: "#26a69a",
+            wickDownColor: "#ef5350"
           }
         : {
             upColor: "#10b981",
@@ -691,19 +760,13 @@
     const volSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
       priceScaleId: "",
-      scaleMargins: { top: 0.84, bottom: 0 }
+      scaleMargins: { top: 0.80, bottom: 0 }
     });
     volSeries.setData(
       displayBars.map((b) => ({
         time: b.time,
         value: b.volume,
-        color: isClean
-          ? b.close >= b.open
-            ? "rgba(248, 250, 252, 0.16)"
-            : "rgba(249, 115, 22, 0.22)"
-          : b.close >= b.open
-          ? "rgba(16, 185, 129, 0.35)"
-          : "rgba(244, 63, 94, 0.35)"
+        color: b.close >= b.open ? "rgba(38, 166, 154, 0.38)" : "rgba(239, 83, 80, 0.38)"
       }))
     );
 
@@ -712,16 +775,36 @@
     const sma200Period = isWeekly ? 40 : 200;
     const ema20Period = isWeekly ? 4 : 20;
 
+    if (document.getElementById("togVolAvg")?.checked) {
+      const volAvgOut = [];
+      let vSum = 0;
+      const vp = isWeekly ? 10 : 50;
+      for (let i = 0; i < displayBars.length; i++) {
+        vSum += displayBars[i].volume;
+        if (i >= vp) vSum -= displayBars[i - vp].volume;
+        if (i >= vp - 1) volAvgOut.push({ time: displayBars[i].time, value: vSum / vp });
+      }
+      const volLine = chart.addLineSeries({
+        priceScaleId: "",
+        scaleMargins: { top: 0.80, bottom: 0 },
+        color: "#e2e8f0",
+        lineWidth: 1.2,
+        priceLineVisible: false,
+        lastValueVisible: false
+      });
+      volLine.setData(volAvgOut);
+    }
+
     if (document.getElementById("togSma50").checked) {
       const s50 = chart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150").checked) {
-      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200").checked) {
-      const s200 = chart.addLineSeries({ color: "#c084fc", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s200 = chart.addLineSeries({ color: "#e879f9", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s200.setData(calcSma(displayBars, sma200Period));
     }
     if (document.getElementById("togEma20").checked) {
@@ -860,16 +943,26 @@
           allMarkers.push({ time: c.troughTime, position: "belowBar", color: "#f59e0b", shape: "arrowUp", text: `T${idx + 1} -${c.depthPct.toFixed(1)}%` });
         });
       }
-    } else if (showDrawings && isClean && studyBox && studyBox.mode === "ACTIVE_BASE") {
-      // Subtle single Pivot & Stop price line in Clean Study when actively stalking a base
+    } else if (showDrawings && isClean) {
+      // Authentic Mark Minervini Clean Chart: crisp Pivot & Hard Stop lines (no giant promo boxes)
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
-          color: "rgba(56, 189, 248, 0.85)",
-          lineWidth: 1,
+          color: "#22c55e",
+          lineWidth: 1.5,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `PIVOT`
+          title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
+        });
+      }
+      if (a.buySell?.sell?.hardStop) {
+        candleSeries.createPriceLine({
+          price: a.buySell.sell.hardStop,
+          color: "#ef5350",
+          lineWidth: 1.5,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `STOP ₹${a.buySell.sell.hardStop.toFixed(1)}`
         });
       }
     }
@@ -888,29 +981,20 @@
       candleSeries.setMarkers(dedupMarkers);
     }
 
-    // Top-left OHLCV ticker & Top-center Bullopedia Hero Callout vs Pro HUD
+    // Minimalist Real-Life Minervini Single-Line Top-Left Strip (never covers candles!)
     const lastDisp = displayBars[displayBars.length - 1];
+    studyBanner.classList.add("hidden");
     if (isClean && lastDisp) {
       chartHud.classList.add("hidden");
       const volStr = lastDisp.volume >= 1e6 ? `${(lastDisp.volume / 1e6).toFixed(2)}M` : `${Math.round(lastDisp.volume / 1e3)}K`;
-      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> · ${isWeekly ? "W" : "D"} · NSE &nbsp; O ${lastDisp.open.toFixed(1)} &nbsp; H ${lastDisp.high.toFixed(1)} &nbsp; L ${lastDisp.low.toFixed(1)} &nbsp; C ${lastDisp.close.toFixed(1)} &nbsp; V ${volStr}`;
+      const vcpSeq = a.vcp.contractions.length
+        ? ` · VCP: ${a.vcp.contractions.map((c) => `-${c.depthPct.toFixed(1)}%`).join(" → ")}`
+        : "";
+      const baseLbl = a.baseCount?.label ? ` · ${a.baseCount.label}` : "";
+      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${isWeekly ? "W" : "D"}) · Stage ${a.stage.code}${escapeHtml(baseLbl)}${escapeHtml(vcpSeq)} &nbsp;|&nbsp; O ${lastDisp.open.toFixed(1)} H ${lastDisp.high.toFixed(1)} L ${lastDisp.low.toFixed(1)} C ${lastDisp.close.toFixed(1)} V ${volStr}`;
       topTicker.classList.remove("hidden");
-
-      if (studyBox) {
-        const patTag = showPatterns && patterns?.primaryPatternName
-          ? `<div class="banner-pattern-pill">${escapeHtml(patterns.primaryPatternName)}</div>`
-          : "";
-        const baseTag = a.baseCount?.label ? ` · ${a.baseCount.label}` : "";
-        studyBanner.innerHTML = `
-          <div class="banner-sym-pill">${escapeHtml(a.symbol.replace(".NS", ""))} (${isWeekly ? "Weekly" : "Daily"})${escapeHtml(baseTag)}</div>
-          <div class="banner-stat-pill">${escapeHtml(studyBox.bannerStat)}</div>
-          ${patTag}
-        `;
-        studyBanner.classList.remove("hidden");
-      }
     } else {
       topTicker.classList.add("hidden");
-      studyBanner.classList.add("hidden");
       if (chartHud) {
         const legsText = a.vcp.contractions.length
           ? a.vcp.contractions.map((c, idx) => `T${idx + 1}: -${c.depthPct.toFixed(1)}%`).join(" → ")
@@ -966,54 +1050,30 @@
 
       let svgParts = [];
 
-      // 1. Shaded Base Box + BIG BASE & BREAKOUT Callouts
-      if (showDrawings && studyBox) {
-        const idx1 = findNearestBarIdx(studyBox.startTime);
-        const idx2 = findNearestBarIdx(studyBox.endTime);
-        const idxBo = findNearestBarIdx(studyBox.breakoutTime);
+      // 1. Authentic Mark Minervini Clean VCP Contraction Scallops (T1 -> T2 -> T3...)
+      if (showDrawings && !isWeekly && a.vcp.contractions && a.vcp.contractions.length) {
+        a.vcp.contractions.forEach((c, idx) => {
+          const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(c.peakTime));
+          const xLow = chart.timeScale().logicalToCoordinate(findNearestBarIdx(c.troughTime));
+          const nextPeakTime = a.vcp.contractions[idx + 1]?.peakTime || displayBars[displayBars.length - 1]?.time;
+          const xEnd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(nextPeakTime));
+          const yPeak = candleSeries.priceToCoordinate(c.peakPrice);
+          const yLow = candleSeries.priceToCoordinate(c.troughPrice);
+          const nextPeakPrice = a.vcp.contractions[idx + 1]?.peakPrice || a.vcp.pivotPrice || c.peakPrice;
+          const yEnd = candleSeries.priceToCoordinate(nextPeakPrice);
 
-        const x1 = chart.timeScale().logicalToCoordinate(idx1);
-        const x2 = chart.timeScale().logicalToCoordinate(idx2);
-        const xBo = chart.timeScale().logicalToCoordinate(idxBo);
-        const yTop = candleSeries.priceToCoordinate(studyBox.boxHigh);
-        const yBot = candleSeries.priceToCoordinate(studyBox.boxLow);
-        const yBo = candleSeries.priceToCoordinate(studyBox.breakoutPrice);
-
-        if (x1 != null && x2 != null && yTop != null && yBot != null) {
-          const left = Math.min(x1, x2);
-          const boxW = Math.max(18, Math.abs(x2 - x1));
-          const top = Math.min(yTop, yBot);
-          const boxH = Math.max(14, Math.abs(yBot - yTop));
-
-          if (left + boxW >= 0 && left <= w - 55) {
-            const cx = Math.max(60, Math.min(w - 130, left + boxW * 0.35));
-            const labelY = Math.min(h - 34, top + boxH + 34);
-            const isPost = studyBox.mode === "POST_BREAKOUT";
-            const boText = isPost ? `${studyBox.breakoutTime.slice(5)} BREAKOUT FROM BASE` : `PIVOT ₹${studyBox.breakoutPrice.toFixed(0)}`;
-            const boBadgeW = boText.length * 7.2 + 24;
-            const boTargetX = Math.max(90, Math.min(w - 85, xBo ?? left + boxW));
-            const boTargetY = Math.max(85, Math.min(h - 70, yBo ?? top));
-            const boPillX = Math.min(w - boBadgeW - 65, Math.max(12, boTargetX + 12));
-            const boPillY = Math.min(h - 32, Math.max(top + boxH + 10, boTargetY + 46));
-
+          if (xStart != null && xLow != null && xEnd != null && yPeak != null && yLow != null && yEnd != null && xEnd > xStart + 6) {
+            const cy = 2 * yLow - 0.5 * (yPeak + yEnd);
+            const lx = Math.max(40, Math.min(w - 90, xLow));
+            const ly = Math.min(h - 22, yLow + 18);
             svgParts.push(`
-              <rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}"
-                    fill="rgba(244, 63, 94, 0.12)" stroke="#f43f5e" stroke-width="1.5" rx="3" />
-              <line x1="${cx.toFixed(1)}" y1="${(labelY - 10).toFixed(1)}" x2="${(left + boxW * 0.38).toFixed(1)}" y2="${(top + boxH + 4).toFixed(1)}"
-                    stroke="#fbbf24" stroke-width="2" marker-end="url(#arrAmber)" />
-              <rect x="${(cx - 54).toFixed(1)}" y="${(labelY - 8).toFixed(1)}" width="108" height="23" rx="6" fill="#f8fafc" />
-              <text x="${cx.toFixed(1)}" y="${(labelY + 7).toFixed(1)}" text-anchor="middle" fill="#0b0f17" font-size="11" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(studyBox.boxLabel)}</text>
+              <path d="M ${xStart.toFixed(1)} ${yPeak.toFixed(1)} Q ${xLow.toFixed(1)} ${cy.toFixed(1)} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}"
+                    fill="none" stroke="rgba(245, 158, 11, 0.85)" stroke-width="1.8" stroke-dasharray="5 3" />
+              <rect x="${(lx - 26).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="52" height="16" rx="4" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(245, 158, 11, 0.65)" stroke-width="1" />
+              <text x="${lx.toFixed(1)}" y="${(ly + 1.5).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">-${c.depthPct.toFixed(1)}%</text>
             `);
-            if (isClean) {
-              svgParts.push(`
-                <line x1="${(boPillX + boBadgeW * 0.22).toFixed(1)}" y1="${(boPillY - 2).toFixed(1)}" x2="${(boTargetX + 3).toFixed(1)}" y2="${(boTargetY + 6).toFixed(1)}"
-                      stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
-                <rect x="${boPillX.toFixed(1)}" y="${boPillY.toFixed(1)}" width="${boBadgeW.toFixed(1)}" height="23" rx="6" fill="#ea580c" />
-                <text x="${(boPillX + boBadgeW / 2).toFixed(1)}" y="${(boPillY + 15).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(boText)}</text>
-              `);
-            }
           }
-        }
+        });
       }
 
       // 2. Cup & Handle Bezier Curve + Handle Zone
@@ -1485,19 +1545,17 @@
     });
   });
 
-  document.getElementById("togCleanChart").addEventListener("change", (e) => {
-    const clean = e.target.checked;
-    document.getElementById("togSma50").checked = !clean;
-    document.getElementById("togSma150").checked = !clean;
-    document.getElementById("togSma200").checked = !clean;
-    document.getElementById("togStageMarkers").checked = !clean;
+  document.getElementById("togCleanChart").addEventListener("change", () => {
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togSma50", "togSma150", "togSma200", "togEma20", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
-    document.getElementById(id).addEventListener("change", () => {
-      if (state.analysis) renderCharts(state.analysis);
-    });
+  ["togSma50", "togSma150", "togSma200", "togVolAvg", "togEma20", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("change", () => {
+        if (state.analysis) renderCharts(state.analysis);
+      });
+    }
   });
 
   // Back-Data Study Replay Listeners
@@ -1742,44 +1800,50 @@
 
       const isStatic = await detectBackendMode();
       if (isStatic) {
-        // In static GitHub Pages mode, prioritize pre-synced leader snapshots first, then live 1y relay
-        const staticLeaders = new Set([
-          "TRENT.NS","HAL.NS","BEL.NS","DIXON.NS","KAYNES.NS","BSE.NS","MCX.NS","CDSL.NS",
-          "RELIANCE.NS","TCS.NS","ICICIBANK.NS","HDFCBANK.NS","INFY.NS","BAJFINANCE.NS",
-          "ZYDUSLIFE.NS","SOLARINDS.NS","TORNTPHARM.NS","TECHM.NS","DLF.NS","COFORGE.NS",
-          "PERSISTENT.NS","INDHOTEL.NS","MAZDOCK.NS","COCHINSHIP.NS","POLYCAB.NS","TVSMOTOR.NS",
-          "CORONA.NS","GROWW.NS","CPPLUS.NS","LENSKART.NS","DHOOTTRANS.NS","ETERNAL.NS",
-          "ADANIPORTS.NS","INDIGO.NS","MOTHERSON.NS"
-        ]);
-        const orderedTargets = [
-          ...targets.filter((t) => staticLeaders.has(t.symbol)),
-          ...targets.filter((t) => !staticLeaders.has(t.symbol))
-        ];
-        const batchSize = 5;
-        for (let i = 0; i < orderedTargets.length; i += batchSize) {
+        // Fast full-NSE shard scanner on GitHub Pages (zero CORS timeouts across all 2,597 stocks!)
+        const sMap = await ensureShardMap();
+        const shardGroups = new Map();
+        const unsharded = [];
+        for (const item of targets) {
+          const sn = sMap[item.symbol];
+          if (sn) {
+            if (!shardGroups.has(sn)) shardGroups.set(sn, []);
+            shardGroups.get(sn).push(item);
+          } else {
+            unsharded.push(item);
+          }
+        }
+
+        const shardNames = Array.from(shardGroups.keys());
+        for (let i = 0; i < shardNames.length; i += 4) {
           if (state.radarAbort) break;
-          const chunk = orderedTargets.slice(i, i + batchSize);
-          const settled = await Promise.allSettled(
-            chunk.map(async (item) => {
-              const parsed = await fetchChartBars(item.symbol, "1y");
-              if (!parsed.bars || parsed.bars.length < 25) return null;
-              const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
-                symbol: item.symbol,
-                shortName: item.symbol,
-                longName: item.name,
-                sector: item.sector
-              });
-              analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
-              analysis.metaExtra = item;
-              return analysis;
+          const batchShards = shardNames.slice(i, i + 4);
+          await Promise.allSettled(
+            batchShards.map(async (sn) => {
+              const shard = await fetchShard(sn);
+              const items = shardGroups.get(sn) || [];
+              for (const item of items) {
+                state.radarScannedCount++;
+                const rawArr = shard[item.symbol];
+                if (!Array.isArray(rawArr) || rawArr.length < 25) continue;
+                try {
+                  const parsed = compactBarsToParsed(item.symbol, rawArr);
+                  const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
+                    symbol: item.symbol,
+                    shortName: item.symbol,
+                    longName: item.name,
+                    sector: item.sector
+                  });
+                  analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
+                  analysis.metaExtra = item;
+                  state.radarResults.push(analysis);
+                } catch {}
+              }
             })
           );
-          for (const s of settled) {
-            state.radarScannedCount++;
-            if (s.status === "fulfilled" && s.value) state.radarResults.push(s.value);
-          }
           renderRadarTable();
         }
+        state.radarScannedCount += unsharded.length;
       } else {
         const batchSize = 40;
         for (let i = 0; i < targets.length; i += batchSize) {
