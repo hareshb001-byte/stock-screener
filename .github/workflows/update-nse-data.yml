@@ -36,8 +36,11 @@ jobs:
               return r.read().decode("utf-8")
 
           try:
-            with open("data/NSEI.json", "w", encoding="utf-8") as f:
-              f.write(fetch_chart("^NSEI", "10y"))
+            nsei_raw = fetch_chart("^NSEI", "10y")
+            nsei_j = json.loads(nsei_raw)
+            if len(nsei_j.get("chart", {}).get("result", [{}])[0].get("timestamp", [])) > 200:
+              with open("data/NSEI.json", "w", encoding="utf-8") as f:
+                f.write(nsei_raw)
           except Exception as e:
             print("NSEI skip:", e)
 
@@ -46,8 +49,11 @@ jobs:
               continue
             sym = fn[:-5]
             try:
-              with open(os.path.join("data/leaders", fn), "w", encoding="utf-8") as f:
-                f.write(fetch_chart(sym, "5y"))
+              raw = fetch_chart(sym, "5y")
+              rj = json.loads(raw)
+              if len(rj.get("chart", {}).get("result", [{}])[0].get("timestamp", [])) > 25:
+                with open(os.path.join("data/leaders", fn), "w", encoding="utf-8") as f:
+                  f.write(raw)
             except Exception as e:
               print("Skip leader", sym, e)
 
