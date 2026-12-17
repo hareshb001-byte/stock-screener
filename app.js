@@ -439,18 +439,19 @@
 
     const sectorMap = new Map();
     for (const s of Array.isArray(sectors) ? sectors : []) {
-      const key = s._baseName || s.name;
-      if (key) sectorMap.set(key, s);
+      const baseKey = String(s._baseName || s.name || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+      if (baseKey) sectorMap.set(baseKey.toLowerCase(), s);
+      if (s.name) sectorMap.set(String(s.name).toLowerCase(), s);
     }
 
-    return results
-      .filter((r) => r.buySell?.minerviniQualified && (r.passedCount >= 7 || r.isIpoMode))
+    const scoredAll = results
+      .filter((r) => r && r.lastBar && r.lastBar.close > 0)
       .map((r) => {
         const p = r.mentor?.tradePlan || {};
-        const pivot = p.pivot || r.vcp?.pivotPrice || r.lastBar?.close;
-        const stop = p.stop || r.buySell?.sell?.hardStop;
+        const close = r.lastBar.close;
+        const pivot = p.pivot || r.vcp?.pivotPrice || close;
+        const stop = p.stop || r.buySell?.sell?.hardStop || close * 0.93;
         const riskPct = pivot && stop && pivot > stop ? Number((((pivot - stop) / pivot) * 100).toFixed(1)) : null;
-        const close = r.lastBar?.close;
         const extFromPivotPct = pivot && close ? ((close - pivot) / pivot) * 100 : 0;
 
         const capCategory = r.metaExtra?.capSegment || "Smallcap";
@@ -462,7 +463,7 @@
             : "Nifty Smallcap 100";
 
         const secName = extractSectorName(r);
-        const secInfo = sectorMap.get(secName);
+        const secInfo = sectorMap.get(String(secName).toLowerCase());
         const sectorRank = secInfo?.rank ?? null;
         const sectorQuadrant = secInfo?.quadrant || "NEUTRAL";
         const rsScore = typeof r.rs?.rsScore === "number" ? r.rs.rsScore : null;
@@ -476,17 +477,19 @@
         const sectorBonus =
           sectorRank === 1 ? 25 : sectorRank === 2 ? 18 : sectorRank === 3 ? 12 : 0;
         const quadrantBonus =
-          sectorQuadrant === "LEADING" ? 12 : sectorQuadrant === "IMPROVING" ? 8 : -10;
-        const rsBonus = rsScore != null ? Math.min(20, Math.max(0, (rsScore - 65) * 0.6)) : 5;
+          sectorQuadrant === "LEADING" ? 12 : sectorQuadrant === "IMPROVING" ? 8 : -5;
+        const rsBonus = rsScore != null ? Math.min(20, Math.max(0, (rsScore - 60) * 0.5)) : 5;
+        const qualBonus = r.buySell?.minerviniQualified ? 20 : 0;
 
         const rankScore =
+          qualBonus +
           (metrics.tightnessScore ?? 50) * 0.35 +
-          (r.passedCount / 8) * 20 +
+          ((r.passedCount || 0) / 8) * 20 +
           sectorBonus +
           quadrantBonus +
           rsBonus +
-          (riskPct != null && riskPct <= 6 ? 15 : 5) +
-          (extFromPivotPct <= 4 ? 10 : -15);
+          (riskPct != null && riskPct <= 7 ? 15 : 5) +
+          (extFromPivotPct <= 5 ? 10 : -15);
 
         return {
           symbol: r.symbol.replace(".NS", ""),
@@ -495,18 +498,23 @@
           sectorQuadrant,
           rsBenchmark,
           rsScore,
-          priorTrendScore: Math.round((r.passedCount / 8) * 100),
+          priorTrendScore: typeof r.passedCount === "number" ? Math.round((r.passedCount / 8) * 100) : null,
           tightnessScore: metrics.tightnessScore,
           riskPct,
           buyZoneText: pivot ? `₹${Number(pivot).toFixed(1)} – ₹${(Number(pivot) * 1.04).toFixed(1)}` : "Near Pivot",
           stopText: stop ? `₹${Number(stop).toFixed(1)}` : "Tight Base Low",
           buyAction,
-          whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · ${rsBenchmark} RS ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct.toFixed(1)}%`,
+          whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · ${rsBenchmark} RS ${rsScore ?? "--"} · Trend ${r.passedCount ?? 0}/8`,
+          _qualified: Boolean(r.buySell?.minerviniQualified && (r.passedCount >= 6 || r.isIpoMode)),
           _rankScore: rankScore
         };
       })
-      .sort((a, b) => b._rankScore - a._rankScore)
-      .slice(0, 6);
+      .sort((a, b) => b._rankScore - a._rankScore);
+
+    const strictlyQualified = scoredAll.filter((x) => x._qualified);
+    return strictlyQualified.length >= 3
+      ? strictlyQualified.slice(0, 6)
+      : scoredAll.slice(0, 6);
   }
 
   function toBullopediaRow(analysis, bars, metaExtra = {}, sectorRankMap = null) {
