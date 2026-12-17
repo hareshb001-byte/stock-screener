@@ -53,7 +53,11 @@
     dropdownItems: [],
     studyBox: null,
     patterns: null,
-    redrawOverlay: null
+    redrawOverlay: null,
+    staticMode: null,
+    chartMemCache: new Map(),
+    shardMap: null,
+    shardCache: new Map()
   };
 
   const searchInput = document.getElementById("stockSearchInput");
@@ -80,7 +84,6 @@
   const studyOutcomeStrip = document.getElementById("studyOutcomeStrip");
   const studyLiveBtn = document.getElementById("studyLiveBtn");
   const chartHud = document.getElementById("chartHud");
-
   const capitalInput = document.getElementById("capitalInput");
   const riskInput = document.getElementById("riskInput");
 
@@ -90,6 +93,7 @@
   }
 
   function showAlert(msg) {
+    if (!alertBanner) return;
     if (!msg) {
       alertBanner.classList.add("hidden");
       alertBanner.textContent = "";
@@ -100,11 +104,11 @@
   }
 
   function setLoading(isLoading) {
-    chartLoading.classList.toggle("hidden", !isLoading);
+    if (chartLoading) chartLoading.classList.toggle("hidden", !isLoading);
   }
 
   function escapeHtml(str) {
-    return String(str)
+    return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -750,6 +754,7 @@
   }
 
   function renderQuickChips() {
+    if (!quickChips) return;
     quickChips.innerHTML = "";
     QUICK_PICKS.forEach((item) => {
       const btn = document.createElement("button");
@@ -782,11 +787,6 @@
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, 10);
   }
-
-  state.staticMode = null;
-  state.chartMemCache = new Map();
-  state.shardMap = null;
-  state.shardCache = new Map();
 
   async function ensureShardMap() {
     if (state.shardMap) return state.shardMap;
@@ -897,6 +897,7 @@
   }
 
   function renderDropdown(items) {
+    if (!searchDropdown) return;
     state.dropdownItems = items;
     state.activeDropdownIdx = -1;
     if (!items.length) {
@@ -928,6 +929,7 @@
   }
 
   async function handleSearchInput() {
+    if (!searchInput) return;
     const val = searchInput.value.trim();
     if (!val) {
       renderDropdown([]);
@@ -954,7 +956,7 @@
   }
 
   async function resolveAndAnalyzeQuery(rawQuery) {
-    const q = rawQuery.trim();
+    const q = String(rawQuery || "").trim();
     if (!q) return;
     renderDropdown([]);
 
@@ -986,7 +988,7 @@
     state.symbol = meta.symbol;
     state.stockMeta = meta;
     state.draftTrendStart = null;
-    searchInput.value = meta.symbol.replace(".NS", "");
+    if (searchInput) searchInput.value = meta.symbol.replace(".NS", "");
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("symbol", meta.symbol.replace(".NS", ""));
@@ -1110,7 +1112,7 @@
 
   function updateStudyControls() {
     const total = state.fullDailyBars.length;
-    if (!total) return;
+    if (!total || !studySlider || !studyDateInput || !studyModeBadge || !studyOutcomeStrip) return;
     const minIdx = Math.min(total - 1, 25);
     studySlider.min = String(minIdx);
     studySlider.max = String(total - 1);
@@ -1208,10 +1210,10 @@
       };
       state.stockMeta = mergedMeta;
 
-      serverStatus.classList.remove("offline");
+      serverStatus?.classList.remove("offline");
       runStudySlice();
     } catch (err) {
-      serverStatus.classList.add("offline");
+      serverStatus?.classList.add("offline");
       showAlert(`Could not load "${symbol}": ${err.message}`);
     } finally {
       setLoading(false);
@@ -1221,7 +1223,7 @@
   function renderAll() {
     const a = state.analysis;
     if (!a) return;
-    heroStrip.classList.remove("hidden");
+    heroStrip?.classList.remove("hidden");
 
     const studyBox = window.MinerviniEngine.detectCleanStudyBox(state.dailyBars, a);
     const patterns = window.MinerviniEngine.detectChartPatterns(state.dailyBars, studyBox);
@@ -1287,6 +1289,7 @@
     const knEl = document.getElementById("studyKeyNumbers");
     const lessonsEl = document.getElementById("studyLessonsList");
     const takeawayEl = document.getElementById("studyTakeawayText");
+    if (!stepsEl || !knEl || !lessonsEl || !takeawayEl) return;
 
     const stepsToRender = [...studyBox.steps];
     if (patterns?.cupHandle) {
@@ -1344,8 +1347,10 @@
     const overlaySvg = document.getElementById("chartOverlaySvg");
     const topTicker = document.getElementById("chartTopTicker");
     const studyBanner = document.getElementById("chartStudyBanner");
-    const isClean = document.getElementById("togCleanChart").checked;
-    const showPatterns = document.getElementById("togPatterns").checked;
+    if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
+
+    const isClean = Boolean(document.getElementById("togCleanChart")?.checked);
+    const showPatterns = Boolean(document.getElementById("togPatterns")?.checked);
 
     if (state.mainChart) {
       state.mainChart.remove();
@@ -1366,6 +1371,7 @@
       : isWeekly
       ? window.MinerviniEngine.toWeeklyBars(dailyBars)
       : dailyBars;
+    if (!displayBars.length) return;
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
@@ -1487,15 +1493,15 @@
       const e20 = chart.addLineSeries({ color: "#10b981", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
       e20.setData(calcEma(displayBars, ema20Period));
     }
-    if (document.getElementById("togSma50").checked) {
+    if (document.getElementById("togSma50")?.checked) {
       const s50 = chart.addLineSeries({ color: "#2962ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s50.setData(calcSma(displayBars, sma50Period));
     }
-    if (document.getElementById("togSma150").checked) {
+    if (document.getElementById("togSma150")?.checked) {
       const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.3, priceLineVisible: false, lastValueVisible: false });
       s150.setData(calcSma(displayBars, sma150Period));
     }
-    if (document.getElementById("togSma200").checked) {
+    if (document.getElementById("togSma200")?.checked) {
       const s200 = chart.addLineSeries({ color: "#e879f9", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s200.setData(calcSma(displayBars, sma200Period));
     }
@@ -1513,8 +1519,8 @@
       }
     }
 
-    const showDrawings = document.getElementById("togVcpLines").checked;
-    const showStageHist = document.getElementById("togStageMarkers").checked;
+    const showDrawings = Boolean(document.getElementById("togVcpLines")?.checked);
+    const showStageHist = Boolean(document.getElementById("togStageMarkers")?.checked);
     const allMarkers = [];
 
     if (showStageHist && !isWeekly && !isMonthly && window.MinerviniEngine.computeHistoricalMarkers) {
@@ -1598,18 +1604,20 @@
 
     const tfTag = isMonthly ? "M" : isWeekly ? "W" : "D";
     const lastDisp = displayBars[displayBars.length - 1];
-    studyBanner.classList.add("hidden");
+    studyBanner?.classList.add("hidden");
     if (isClean && lastDisp) {
-      chartHud.classList.add("hidden");
+      chartHud?.classList.add("hidden");
       const volStr = lastDisp.volume >= 1e6 ? `${(lastDisp.volume / 1e6).toFixed(2)}M` : `${Math.round(lastDisp.volume / 1e3)}K`;
       const vcpSeq = a.vcp.contractions.length
         ? ` · VCP: ${a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(0)}%`).join(" → ")}`
         : "";
       const tightLbl = tightMetrics.tightnessScore != null ? ` · Tightness ${tightMetrics.tightnessScore}/100` : "";
-      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${tfTag}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
-      topTicker.classList.remove("hidden");
+      if (topTicker) {
+        topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${tfTag}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
+        topTicker.classList.remove("hidden");
+      }
     } else {
-      topTicker.classList.add("hidden");
+      topTicker?.classList.add("hidden");
       if (chartHud) {
         const legsText = a.vcp.contractions.length
           ? a.vcp.contractions.map((c, idx) => `T${idx + 1}: -${c.depthPct.toFixed(1)}%`).join(" → ")
@@ -1805,9 +1813,11 @@
       const exText = capRs.excess12M != null
         ? `12M Excess (${capRs.excess12M >= 0 ? "+" : ""}${capRs.excess12M.toFixed(1)}%)`
         : "Cap RS";
-      rsNoteEl.textContent = capRs.rsNewHigh
-        ? `RS New 52W High vs ${bench.label}! · ${exText}`
-        : `vs ${bench.label} · ${exText}`;
+      if (rsNoteEl) {
+        rsNoteEl.textContent = capRs.rsNewHigh
+          ? `RS New 52W High vs ${bench.label}! · ${exText}`
+          : `vs ${bench.label} · ${exText}`;
+      }
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
       if (initRange && !isWeekly && !isMonthly) {
@@ -1825,12 +1835,14 @@
           syncing = false;
         });
       }
-    } else {
+    } else if (rsNoteEl) {
       rsNoteEl.textContent = `Benchmark (${bench.label}) unavailable`;
     }
   }
 
   function renderMetrics(a) {
+    const grid = document.getElementById("metricsGrid");
+    if (!grid) return;
     const c = a.indicators.current;
     const tight = computeTightnessAndEntry(state.dailyBars, a);
     const metrics = [
@@ -1870,7 +1882,7 @@
       }
     ];
 
-    document.getElementById("metricsGrid").innerHTML = metrics
+    grid.innerHTML = metrics
       .map(
         (m) => `
       <div class="metric-item">
@@ -1884,9 +1896,12 @@
   function renderVcpTable(a) {
     const vcp = a.vcp;
     const badge = document.getElementById("vcpSummaryBadge");
-    badge.textContent = vcp.isHighTightFlag ? "High Tight Flag Candidate!" : `${vcp.quality} · Base ${vcp.baseDepthPct.toFixed(1)}% / ${vcp.baseWeeks}W`;
+    if (badge) {
+      badge.textContent = vcp.isHighTightFlag ? "High Tight Flag Candidate!" : `${vcp.quality} · Base ${vcp.baseDepthPct.toFixed(1)}% / ${vcp.baseWeeks}W`;
+    }
 
     const wrap = document.getElementById("vcpTableWrap");
+    if (!wrap) return;
     if (!vcp.contractions.length) {
       wrap.innerHTML = `<p class="muted-note">No clear multi-leg pullback contractions detected in the recent consolidation window. Right-side 5D range: ${vcp.last5RangePct.toFixed(1)}%.</p>`;
       return;
@@ -1928,20 +1943,24 @@
     if (!bs) return;
 
     const pill = document.getElementById("buySellSignalBadge");
-    pill.textContent = bs.actionSignal;
-    pill.className = `signal-pill signal-${bs.actionTone}`;
+    if (pill) {
+      pill.textContent = bs.actionSignal;
+      pill.className = `signal-pill signal-${bs.actionTone}`;
+    }
 
     const gate = document.getElementById("minerviniGateBanner");
-    if (bs.minerviniQualified) {
-      gate.className = "gate-banner gate-pass";
-      gate.textContent = a.isIpoMode
-        ? `MINERVINI IPO PRIMARY BASE QUALIFIED (${a.barsCount} trading days): Holding post-IPO Stage 2 structure — eligible for SEPA Buy/Sell tracking.`
-        : `MINERVINI QUALIFIED STOCK: Passes ${a.passedCount}/8 Trend Template rules in Stage 2 — eligible for SEPA Buy/Sell tracking.`;
-    } else {
-      gate.className = "gate-banner gate-fail";
-      gate.textContent = a.isIpoMode
-        ? `REJECTED BY MINERVINI IPO FILTER (${a.barsCount} trading days): ${a.stage.name}. Wait for post-IPO reclaim of 20-EMA/50-SMA.`
-        : `REJECTED BY MINERVINI FILTER: Only ${a.passedCount}/8 Trend Template rules passed (${a.stage.name}). Strict rule: Do NOT buy non-Stage-2 stocks.`;
+    if (gate) {
+      if (bs.minerviniQualified) {
+        gate.className = "gate-banner gate-pass";
+        gate.textContent = a.isIpoMode
+          ? `MINERVINI IPO PRIMARY BASE QUALIFIED (${a.barsCount} trading days): Holding post-IPO Stage 2 structure — eligible for SEPA Buy/Sell tracking.`
+          : `MINERVINI QUALIFIED STOCK: Passes ${a.passedCount}/8 Trend Template rules in Stage 2 — eligible for SEPA Buy/Sell tracking.`;
+      } else {
+        gate.className = "gate-banner gate-fail";
+        gate.textContent = a.isIpoMode
+          ? `REJECTED BY MINERVINI IPO FILTER (${a.barsCount} trading days): ${a.stage.name}. Wait for post-IPO reclaim of 20-EMA/50-SMA.`
+          : `REJECTED BY MINERVINI FILTER: Only ${a.passedCount}/8 Trend Template rules passed (${a.stage.name}). Strict rule: Do NOT buy non-Stage-2 stocks.`;
+      }
     }
 
     document.getElementById("buyStatusText").textContent = bs.buy.status;
@@ -1978,8 +1997,10 @@
   function renderTradePlan(a) {
     const p = a.mentor.tradePlan;
     const eligEl = document.getElementById("planEligibility");
-    eligEl.textContent = p.eligible ? "Setup Active / Stalkable" : "Wait / Reference Only";
-    eligEl.style.color = p.eligible ? "var(--green)" : "var(--amber)";
+    if (eligEl) {
+      eligEl.textContent = p.eligible ? "Setup Active / Stalkable" : "Wait / Reference Only";
+      eligEl.style.color = p.eligible ? "var(--green)" : "var(--amber)";
+    }
 
     const cells = [
       { k: a.vcp.pivotType || "Pivot Entry", v: fmtInr(p.pivot), c: "var(--green)" },
@@ -2004,7 +2025,7 @@
   }
 
   function updateSizer() {
-    if (!state.analysis) return;
+    if (!state.analysis || !capitalInput || !riskInput) return;
     const p = state.analysis.mentor.tradePlan;
     const cap = Math.max(0, Number(capitalInput.value) || 0);
     const riskPct = Math.max(0.1, Number(riskInput.value) || 1);
@@ -2050,8 +2071,8 @@
       .join("");
   }
 
-  searchInput.addEventListener("input", handleSearchInput);
-  searchInput.addEventListener("keydown", (e) => {
+  searchInput?.addEventListener("input", handleSearchInput);
+  searchInput?.addEventListener("keydown", (e) => {
     const items = state.dropdownItems;
     if (e.key === "ArrowDown" && items.length) {
       e.preventDefault();
@@ -2074,12 +2095,12 @@
   });
 
   function updateDropdownHighlight() {
-    searchDropdown.querySelectorAll(".dropdown-item").forEach((el, idx) => {
+    searchDropdown?.querySelectorAll(".dropdown-item").forEach((el, idx) => {
       el.classList.toggle("active", idx === state.activeDropdownIdx);
     });
   }
 
-  analyzeBtn.addEventListener("click", () => resolveAndAnalyzeQuery(searchInput.value));
+  analyzeBtn?.addEventListener("click", () => resolveAndAnalyzeQuery(searchInput?.value));
 
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".search-wrap")) {
@@ -2127,7 +2148,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  document.getElementById("togCleanChart").addEventListener("change", () => {
+  document.getElementById("togCleanChart")?.addEventListener("change", () => {
     if (state.analysis) renderCharts(state.analysis);
   });
 
@@ -2140,12 +2161,12 @@
     }
   });
 
-  studySlider.addEventListener("input", () => {
+  studySlider?.addEventListener("input", () => {
     state.studyIndex = Number(studySlider.value);
     runStudySlice();
   });
 
-  studyDateInput.addEventListener("change", () => {
+  studyDateInput?.addEventListener("change", () => {
     const target = studyDateInput.value;
     if (!target || !state.fullDailyBars.length) return;
     let idx = state.fullDailyBars.findIndex((b) => b.time >= target);
@@ -2163,14 +2184,14 @@
     });
   });
 
-  studyLiveBtn.addEventListener("click", () => {
+  studyLiveBtn?.addEventListener("click", () => {
     if (!state.fullDailyBars.length) return;
     state.studyIndex = state.fullDailyBars.length - 1;
     runStudySlice();
   });
 
-  capitalInput.addEventListener("input", updateSizer);
-  riskInput.addEventListener("input", updateSizer);
+  capitalInput?.addEventListener("input", updateSizer);
+  riskInput?.addEventListener("input", updateSizer);
 
   const SIGNAL_PRIORITY = {
     "BUY NOW": 1,
@@ -2220,7 +2241,7 @@
   }
 
   function getFilteredRadarUniverse() {
-    const mode = radarUniverseSelect.value;
+    const mode = radarUniverseSelect?.value || "ALL_NSE";
     const all = state.nseUniverse && state.nseUniverse.length
       ? state.nseUniverse
       : RADAR_SYMBOLS.map((sym) => ({ symbol: sym, name: sym.replace(".NS", ""), capSegment: "Leader", isIpo: false, sector: "NSE" }));
@@ -2244,9 +2265,10 @@
   function renderRadarTable() {
     const wrap = document.getElementById("radarTableWrap");
     const statusEl = document.getElementById("radarStatusText");
-    const onlyMinervini = radarQualifiedOnly.checked;
-    const sigFilter = radarSignalFilter.value;
-    const patFilter = radarPatternFilter.value;
+    if (!wrap || !statusEl) return;
+    const onlyMinervini = Boolean(radarQualifiedOnly?.checked);
+    const sigFilter = radarSignalFilter?.value || "ALL";
+    const patFilter = radarPatternFilter?.value || "ALL";
 
     let filtered = onlyMinervini
       ? state.radarResults.filter((r) => r.buySell.minerviniQualified)
@@ -2274,7 +2296,7 @@
 
     const qualifiedCount = state.radarResults.filter((r) => r.buySell.minerviniQualified).length;
     const pct = state.radarTargetTotal > 0 ? Math.min(100, Math.round((state.radarScannedCount / state.radarTargetTotal) * 100)) : 0;
-    radarProgressBar.style.width = `${pct}%`;
+    if (radarProgressBar) radarProgressBar.style.width = `${pct}%`;
 
     statusEl.textContent = state.radarScanning
       ? `Scanning ${state.radarScannedCount} / ${state.radarTargetTotal} NSE stocks (${pct}%) · ${qualifiedCount} Minervini Stage 2 / IPO Qualified`
@@ -2353,19 +2375,22 @@
   }
 
   async function runMinerviniRadar() {
-    radarSection.classList.remove("hidden");
+    radarSection?.classList.remove("hidden");
     if (state.radarScanning) return;
 
     state.radarScanning = true;
     state.radarAbort = false;
     state.radarResults = [];
     state.radarScannedCount = 0;
-    scanRadarBtn.disabled = true;
-    scanRadarBtn.textContent = "Scanning NSE...";
-    stopRadarBtn.classList.remove("hidden");
-    radarProgressWrap.classList.remove("hidden");
-    radarProgressBar.style.width = "2%";
-    document.getElementById("radarStatusText").textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
+    if (scanRadarBtn) {
+      scanRadarBtn.disabled = true;
+      scanRadarBtn.textContent = "Scanning NSE...";
+    }
+    stopRadarBtn?.classList.remove("hidden");
+    radarProgressWrap?.classList.remove("hidden");
+    if (radarProgressBar) radarProgressBar.style.width = "2%";
+    const statusTextEl = document.getElementById("radarStatusText");
+    if (statusTextEl) statusTextEl.textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
 
     try {
       const [, niftyBars] = await Promise.all([
@@ -2470,20 +2495,22 @@
       }
     } finally {
       state.radarScanning = false;
-      scanRadarBtn.disabled = false;
-      scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
-      stopRadarBtn.classList.add("hidden");
+      if (scanRadarBtn) {
+        scanRadarBtn.disabled = false;
+        scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
+      }
+      stopRadarBtn?.classList.add("hidden");
       renderRadarTable();
       syncBullopediaIntelligence();
     }
   }
 
-  scanRadarBtn.addEventListener("click", runMinerviniRadar);
-  stopRadarBtn.addEventListener("click", () => { state.radarAbort = true; });
-  radarQualifiedOnly.addEventListener("change", renderRadarTable);
-  radarPatternFilter.addEventListener("change", renderRadarTable);
-  radarSignalFilter.addEventListener("change", renderRadarTable);
-  closeRadarBtn.addEventListener("click", () => radarSection.classList.add("hidden"));
+  scanRadarBtn?.addEventListener("click", runMinerviniRadar);
+  stopRadarBtn?.addEventListener("click", () => { state.radarAbort = true; });
+  radarQualifiedOnly?.addEventListener("change", renderRadarTable);
+  radarPatternFilter?.addEventListener("change", renderRadarTable);
+  radarSignalFilter?.addEventListener("change", renderRadarTable);
+  closeRadarBtn?.addEventListener("click", () => radarSection?.classList.add("hidden"));
 
   const fullscreenBtn = document.getElementById("fullscreenChartBtn");
   const chartCardEl = document.querySelector(".chart-card");
@@ -2579,7 +2606,7 @@
   const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
   state.symbol = bootSym;
   renderQuickChips();
-  searchInput.value = bootSym.replace(".NS", "");
+  if (searchInput) searchInput.value = bootSym.replace(".NS", "");
   ensureNseUniverse();
   loadAndAnalyze(bootSym);
 })();
