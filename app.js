@@ -159,7 +159,9 @@
   }
 
   function buildSectorsFromRadar(results, niftyBars) {
-    const list = Array.isArray(results) && results.length ? results : (state.analysis && state.dailyBars.length ? [{ ...state.analysis, _bars: state.dailyBars }] : []);
+    const list = Array.isArray(results) && results.length
+      ? results
+      : (state.analysis && state.dailyBars.length ? [{ ...state.analysis, _bars: state.dailyBars }] : []);
     if (!list.length) return [];
 
     const n1m = calcReturnPct(niftyBars, 21) ?? 0;
@@ -423,23 +425,88 @@
       }
     }
 
-    if (!smallcapRegime) {
-      if (above10EmaPct != null) {
-        smallcapRegime = above10EmaPct >= 55
-          ? `FAVOURABLE BREADTH (${above10EmaPct}% > 10 EMA)`
-          : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
-      } else if (Array.isArray(state.dailyBars) && state.dailyBars.length >= 11) {
-        const closes = state.dailyBars.map((b) => b.close);
-        const e10 = calcEmaLast(closes, 10);
-        if (e10 != null) {
-          smallcapRegime = closes[closes.length - 1] > e10
-            ? `STOCK PROXY: ABOVE 10 EMA (${state.symbol.replace(".NS", "")})`
-            : `STOCK PROXY: BELOW 10 EMA (${state.symbol.replace(".NS", "")})`;
-        }
-      }
+    if (!smallcapRegime && above10EmaPct != null) {
+      smallcapRegime = above10EmaPct >= 55
+        ? `FAVOURABLE BREADTH (${above10EmaPct}% > 10 EMA)`
+        : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
     }
 
     return { smallcapRegime, midcapTrend, above10EmaPct };
+  }
+
+  function buildLimitedMinerviniBuyList(results, sectors = []) {
+    if (!Array.isArray(results) || !results.length) return [];
+
+    const sectorMap = new Map();
+    for (const s of Array.isArray(sectors) ? sectors : []) {
+      const key = s._baseName || s.name;
+      if (key) sectorMap.set(key, s);
+    }
+
+    return results
+      .filter((r) => r.buySell?.minerviniQualified && (r.passedCount >= 7 || r.isIpoMode))
+      .map((r) => {
+        const p = r.mentor?.tradePlan || {};
+        const pivot = p.pivot || r.vcp?.pivotPrice || r.lastBar?.close;
+        const stop = p.stop || r.buySell?.sell?.hardStop;
+        const riskPct = pivot && stop && pivot > stop ? Number((((pivot - stop) / pivot) * 100).toFixed(1)) : null;
+        const close = r.lastBar?.close;
+        const extFromPivotPct = pivot && close ? ((close - pivot) / pivot) * 100 : 0;
+
+        const capCategory = r.metaExtra?.capSegment || "Smallcap";
+        const rsBenchmark =
+          capCategory.toUpperCase().includes("LARGE")
+            ? "Nifty 50"
+            : capCategory.toUpperCase().includes("MID")
+            ? "Nifty Midcap 100"
+            : "Nifty Smallcap 100";
+
+        const secName = extractSectorName(r);
+        const secInfo = sectorMap.get(secName);
+        const sectorRank = secInfo?.rank ?? null;
+        const sectorQuadrant = secInfo?.quadrant || "NEUTRAL";
+        const rsScore = typeof r.rs?.rsScore === "number" ? r.rs.rsScore : null;
+
+        let buyAction = r.buySell?.actionSignal || "STALK PIVOT";
+        if (extFromPivotPct > 5) {
+          buyAction = "EXTENDED (DO NOT CHASE)";
+        }
+
+        const metrics = computeTightnessAndEntry(r._bars || [], r);
+        const sectorBonus =
+          sectorRank === 1 ? 25 : sectorRank === 2 ? 18 : sectorRank === 3 ? 12 : 0;
+        const quadrantBonus =
+          sectorQuadrant === "LEADING" ? 12 : sectorQuadrant === "IMPROVING" ? 8 : -10;
+        const rsBonus = rsScore != null ? Math.min(20, Math.max(0, (rsScore - 65) * 0.6)) : 5;
+
+        const rankScore =
+          (metrics.tightnessScore ?? 50) * 0.35 +
+          (r.passedCount / 8) * 20 +
+          sectorBonus +
+          quadrantBonus +
+          rsBonus +
+          (riskPct != null && riskPct <= 6 ? 15 : 5) +
+          (extFromPivotPct <= 4 ? 10 : -15);
+
+        return {
+          symbol: r.symbol.replace(".NS", ""),
+          sector: secName,
+          sectorRank,
+          sectorQuadrant,
+          rsBenchmark,
+          rsScore,
+          priorTrendScore: Math.round((r.passedCount / 8) * 100),
+          tightnessScore: metrics.tightnessScore,
+          riskPct,
+          buyZoneText: pivot ? `₹${Number(pivot).toFixed(1)} – ₹${(Number(pivot) * 1.04).toFixed(1)}` : "Near Pivot",
+          stopText: stop ? `₹${Number(stop).toFixed(1)}` : "Tight Base Low",
+          buyAction,
+          whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · ${rsBenchmark} RS ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct.toFixed(1)}%`,
+          _rankScore: rankScore
+        };
+      })
+      .sort((a, b) => b._rankScore - a._rankScore)
+      .slice(0, 6);
   }
 
   function toBullopediaRow(analysis, bars, metaExtra = {}, sectorRankMap = null) {
@@ -514,7 +581,8 @@
     window.BullopediaIntelligence.setData({
       stocks: rows,
       sectors,
-      regime: buildRegimeSnapshot()
+      regime: buildRegimeSnapshot(),
+      buyCandidates: buildLimitedMinerviniBuyList(state.radarResults, sectors)
     });
   }
 
