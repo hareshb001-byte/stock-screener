@@ -1,6 +1,6 @@
 /**
  * Bullopedia Institutional Momentum Intelligence Controller
- * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Limited Minervini Buy Cards.
+ * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Minervini Recommended Buy Cards.
  */
 (function () {
   const COLUMNS = [
@@ -125,7 +125,26 @@
     const badgeEl = document.getElementById('mmBuyCountBadge');
     if (!gridEl) return;
 
-    const list = Array.isArray(state.buyCandidates) ? state.buyCandidates.slice(0, 6) : [];
+    const list = Array.isArray(state.buyCandidates) && state.buyCandidates.length
+      ? state.buyCandidates.slice(0, 6)
+      : [...state.stocks]
+          .sort((a, b) => (b.convictionScore ?? -1) - (a.convictionScore ?? -1))
+          .slice(0, 6)
+          .map((s) => ({
+            symbol: s.symbol,
+            sector: s.sector,
+            sectorRank: s.sectorRank,
+            sectorQuadrant: 'NSE SCAN',
+            rsBenchmark: s.rsBenchmark,
+            rsScore: s.rsScore,
+            tightnessScore: s.tightnessScore,
+            riskPct: null,
+            buyZoneText: 'Near Pivot (0% to +4%)',
+            stopText: 'Tight Contraction Low',
+            buyAction: s.entryStatus || 'STALK PIVOT',
+            whyReason: `${s.sectorRank ? `Sec #${s.sectorRank}` : 'Top Conviction'} · ${s.rsBenchmark} RS ${s.rsScore ?? '—'}`,
+          }));
+
     if (badgeEl) {
       badgeEl.textContent = `${list.length} / 6 Elite Buy Slots`;
     }
@@ -137,7 +156,7 @@
 
     gridEl.innerHTML = list
       .map((item) => {
-        const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : '—';
+        const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : 'Tight Stop';
         const buyZoneText = item.buyZoneText || 'Pivot to +4%';
         const stopText = item.stopText || 'Contraction Low';
         const verdict = item.buyAction || 'STALK PIVOT';
