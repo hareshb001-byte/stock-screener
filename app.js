@@ -147,6 +147,96 @@
     return ((cur - past) / past) * 100;
   }
 
+  function getBenchmarkForStock(metaOrRow) {
+    const cap = String(
+      metaOrRow?.capSegment ||
+      metaOrRow?.capCategory ||
+      metaOrRow?.sector ||
+      ""
+    ).toUpperCase();
+
+    const niftyFallback = state.nifty10yBars || state.niftyDailyBars || null;
+
+    if (cap.includes("LARGE") || cap.includes("NIFTY 50")) {
+      return {
+        label: "Nifty 50",
+        bars: niftyFallback
+      };
+    }
+    if (cap.includes("MID")) {
+      return {
+        label: state.midcapBars?.length ? "Nifty Midcap 100" : "Nifty 50 (Midcap Fallback)",
+        bars: state.midcapBars?.length ? state.midcapBars : niftyFallback
+      };
+    }
+    return {
+      label: state.smallcapBars?.length ? "Nifty Smallcap 100" : "Nifty 50 (Smallcap Fallback)",
+      bars: state.smallcapBars?.length ? state.smallcapBars : niftyFallback
+    };
+  }
+
+  function computeBenchmarkRsSeries(stockBars, benchBars, fallbackRs) {
+    if (!Array.isArray(stockBars) || stockBars.length < 20 || !Array.isArray(benchBars) || benchBars.length < 20) {
+      return {
+        rsLine: fallbackRs?.rsLine || [],
+        excess12M: fallbackRs?.excess12M ?? null,
+        rsScore: fallbackRs?.rsScore ?? null,
+        rsNewHigh: Boolean(fallbackRs?.rsNewHigh)
+      };
+    }
+
+    const benchMap = new Map();
+    for (const b of benchBars) {
+      if (b?.time && Number.isFinite(b.close) && b.close > 0) {
+        benchMap.set(b.time, Number(b.close));
+      }
+    }
+
+    let lastBench = benchBars[benchBars.length - 1].close;
+    const rawLine = [];
+    for (const sb of stockBars) {
+      if (benchMap.has(sb.time)) lastBench = benchMap.get(sb.time);
+      if (lastBench > 0 && sb.close > 0) {
+        rawLine.push({ time: sb.time, ratio: sb.close / lastBench });
+      }
+    }
+
+    if (!rawLine.length) {
+      return {
+        rsLine: fallbackRs?.rsLine || [],
+        excess12M: fallbackRs?.excess12M ?? null,
+        rsScore: fallbackRs?.rsScore ?? null,
+        rsNewHigh: Boolean(fallbackRs?.rsNewHigh)
+      };
+    }
+
+    const baseRatio = rawLine[0].ratio || 1;
+    const rsLine = rawLine.map((pt) => ({
+      time: pt.time,
+      value: Number(((pt.ratio / baseRatio) * 100).toFixed(2))
+    }));
+
+    const lookback = Math.min(252, stockBars.length - 1);
+    const sNow = stockBars[stockBars.length - 1].close;
+    const sPast = stockBars[stockBars.length - 1 - lookback].close;
+    const bNow = lastBench;
+    const bPast = benchMap.get(stockBars[stockBars.length - 1 - lookback].time) || benchBars[Math.max(0, benchBars.length - 1 - lookback)].close;
+
+    const sRet = sPast > 0 ? ((sNow - sPast) / sPast) * 100 : 0;
+    const bRet = bPast > 0 ? ((bNow - bPast) / bPast) * 100 : 0;
+    const excess12M = Number((sRet - bRet).toFixed(1));
+
+    const win = rsLine.slice(-252);
+    const maxRs = Math.max(...win.map((x) => x.value));
+    const curRs = rsLine[rsLine.length - 1].value;
+    const rsNewHigh = curRs >= maxRs * 0.995;
+    const rsScore = typeof fallbackRs?.rsScore === "number"
+      ? Math.max(1, Math.min(99, Math.round(fallbackRs.rsScore + Math.max(-12, Math.min(12, excess12M * 0.25)))))
+      : Math.max(1, Math.min(99, Math.round(50 + excess12M * 0.8)));
+
+    return { rsLine, excess12M, rsScore, rsNewHigh };
+  }
+
   function extractSectorName(r) {
     const rawSec = r?.metaExtra?.sector || r?.sector || "";
     const cleaned = String(rawSec).split("·").pop().trim();
@@ -458,19 +548,15 @@
         const riskPct = Number((((pivot - stop) / pivot) * 100).toFixed(1));
         const extFromPivotPct = Number((((close - pivot) / pivot) * 100).toFixed(1));
 
-        const capCategory = String(r.metaExtra?.capSegment || r.capCategory || "Smallcap");
-        const rsBenchmark =
-          capCategory.toUpperCase().includes("LARGE")
-            ? "Nifty 50"
-            : capCategory.toUpperCase().includes("MID")
-            ? "Nifty Midcap 100"
-            : "Nifty Smallcap 100";
+        const bench = getBenchmarkForStock(r.metaExtra || r);
+        const rsBenchmark = bench.label;
+        const capRs = computeBenchmarkRsSeries(r._bars || [], bench.bars, r.rs);
 
         const secName = extractSectorName(r);
         const secInfo = sectorMap.get(String(secName).toLowerCase());
         const sectorRank = secInfo?.rank ?? r.sectorRank ?? null;
         const sectorQuadrant = secInfo?.quadrant || r.sectorQuadrant || "NEUTRAL";
-        const rsScore = typeof r.rs?.rsScore === "number" ? r.rs.rsScore : (typeof r.rsScore === "number" ? r.rsScore : null);
+        const rsScore = typeof capRs.rsScore === "number" ? capRs.rsScore : (typeof r.rs?.rsScore === "number" ? r.rs.rsScore : null);
         const passed = typeof r.passedCount === "number" ? r.passedCount : null;
 
         let buyAction = r.buySell?.actionSignal || r.entryStatus || "STALK PIVOT";
@@ -517,12 +603,9 @@
 
   function toBullopediaRow(analysis, bars, metaExtra = {}, sectorRankMap = null) {
     const capCategory = metaExtra.capSegment || "Smallcap";
-    const rsBenchmark =
-      capCategory.toUpperCase().includes("LARGE")
-        ? "Nifty 50"
-        : capCategory.toUpperCase().includes("MID")
-        ? "Nifty Midcap 100"
-        : "Nifty Smallcap 100";
+    const bench = getBenchmarkForStock({ ...metaExtra, capCategory });
+    const rsBenchmark = bench.label;
+    const capRs = computeBenchmarkRsSeries(bars, bench.bars, analysis.rs);
     const metrics = computeTightnessAndEntry(bars, analysis);
     const rawSec = metaExtra.sector || state.stockMeta.sector || "NSE Equity";
     const secName = extractSectorName({ ...analysis, metaExtra: { ...metaExtra, sector: rawSec } });
@@ -534,7 +617,7 @@
       sector: rawSec,
       sectorRank,
       rsBenchmark,
-      rsScore: analysis.rs?.rsScore ?? null,
+      rsScore: capRs.rsScore ?? analysis.rs?.rsScore ?? null,
       priorTrendScore: typeof analysis.passedCount === "number" ? Math.round((analysis.passedCount / 8) * 100) : null,
       smoothnessScore: computeSmoothnessScore(bars, analysis),
       fiiChange: null,
@@ -1032,7 +1115,10 @@
         fetchChartBars(symbol, "10y"),
         ensureNiftyBars("10y")
       ]);
-      ensureCapBenchmarkBars().then(() => syncBullopediaIntelligence());
+      ensureCapBenchmarkBars().then(() => {
+        if (state.analysis) renderCharts(state.analysis);
+        syncBullopediaIntelligence();
+      });
 
       state.fullDailyBars = stockRes.bars;
       state.studyIndex = stockRes.bars.length - 1;
@@ -1042,7 +1128,8 @@
         symbol,
         shortName: stockRes.meta.symbol || symbol,
         longName: localMatch?.name || stockRes.meta.longName || stockRes.meta.shortName || state.stockMeta.name,
-        sector: localMatch?.sector || state.stockMeta.sector || "NSE Equity"
+        sector: localMatch?.sector || state.stockMeta.sector || "NSE Equity",
+        capSegment: localMatch?.capSegment || state.stockMeta.capSegment || ""
       };
       state.stockMeta = mergedMeta;
 
@@ -1103,13 +1190,16 @@
     trendEl.textContent = `${a.passedCount} / 8`;
     trendEl.style.color = a.allTrendPass ? "var(--green)" : a.passedCount >= 6 ? "var(--amber)" : "var(--red)";
 
+    const bench = getBenchmarkForStock(state.stockMeta);
+    const capRs = computeBenchmarkRsSeries(state.dailyBars, bench.bars, a.rs);
     const rsEl = document.getElementById("heroRsScore");
-    rsEl.textContent = a.rs.rsScore != null ? `${a.rs.rsScore} / 99` : "N/A";
-    rsEl.style.color = a.rs.rsScore >= 80 ? "var(--green)" : a.rs.rsScore >= 70 ? "var(--accent)" : "var(--amber)";
+    rsEl.textContent = capRs.rsScore != null ? `${capRs.rsScore} / 99` : "N/A";
+    rsEl.style.color = capRs.rsScore >= 80 ? "var(--green)" : capRs.rsScore >= 70 ? "var(--accent)" : "var(--amber)";
 
+    const tight = computeTightnessAndEntry(state.dailyBars, a);
     const vcpEl = document.getElementById("heroVcpScore");
-    vcpEl.textContent = a.vcp.detected ? `${a.vcp.score}/100` : a.vcp.quality;
-    vcpEl.style.color = a.vcp.detected ? "var(--green)" : "var(--text-muted)";
+    vcpEl.textContent = tight.tightnessScore != null ? `${tight.tightnessScore}/100` : a.vcp.quality;
+    vcpEl.style.color = (tight.tightnessScore ?? 0) >= 70 ? "var(--green)" : "var(--text-muted)";
 
     const vBox = document.getElementById("heroVerdictBox");
     vBox.className = `verdict-box tone-${a.mentor.verdictTone}`;
@@ -1196,6 +1286,15 @@
     const dailyBars = state.dailyBars;
     const displayBars = isWeekly ? window.MinerviniEngine.toWeeklyBars(dailyBars) : dailyBars;
 
+    const tightMetrics = computeTightnessAndEntry(dailyBars, a);
+    const tightnessPillEl = document.getElementById("vcpTightnessPill");
+    if (tightnessPillEl) {
+      const legsStr = a.vcp?.contractions?.length
+        ? a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(0)}%`).join(" → ")
+        : "No multi-leg VCP";
+      tightnessPillEl.textContent = `VCP Tightness: ${tightMetrics.tightnessScore != null ? `${tightMetrics.tightnessScore}/100` : "--"} (${legsStr})`;
+    }
+
     function calcSma(arr, p) {
       const out = [];
       let sum = 0;
@@ -1223,38 +1322,27 @@
 
     const chart = LightweightCharts.createChart(mainContainer, {
       layout: {
-        background: { color: isClean ? "#0b0f17" : "#131c2e" },
-        textColor: isClean ? "#9fb0cc" : "#9fb0cc"
+        background: { color: "#0b0f17" },
+        textColor: "#9fb0cc"
       },
       grid: {
-        vertLines: { color: isClean ? "transparent" : "rgba(255,255,255,0.04)" },
-        horzLines: { color: isClean ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.04)" }
+        vertLines: { color: isClean ? "rgba(148, 163, 184, 0.045)" : "rgba(255,255,255,0.04)" },
+        horzLines: { color: isClean ? "rgba(148, 163, 184, 0.06)" : "rgba(255,255,255,0.04)" }
       },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: isClean ? "#1e293b" : "#23304c" },
-      timeScale: { borderColor: isClean ? "#1e293b" : "#23304c", timeVisible: false }
+      rightPriceScale: { borderColor: "#1e293b" },
+      timeScale: { borderColor: "#1e293b", timeVisible: false }
     });
     state.mainChart = chart;
 
-    const candleSeries = chart.addCandlestickSeries(
-      isClean
-        ? {
-            upColor: "#26a69a",
-            downColor: "#ef5350",
-            borderUpColor: "#26a69a",
-            borderDownColor: "#ef5350",
-            wickUpColor: "#26a69a",
-            wickDownColor: "#ef5350"
-          }
-        : {
-            upColor: "#10b981",
-            downColor: "#f43f5e",
-            borderUpColor: "#10b981",
-            borderDownColor: "#f43f5e",
-            wickUpColor: "#10b981",
-            wickDownColor: "#f43f5e"
-          }
-    );
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: "#22c55e",
+      downColor: "#ef4444",
+      borderUpColor: "#22c55e",
+      borderDownColor: "#ef4444",
+      wickUpColor: "#22c55e",
+      wickDownColor: "#ef4444"
+    });
     candleSeries.setData(displayBars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
 
     const volSeries = chart.addHistogramSeries({
@@ -1266,14 +1354,15 @@
       displayBars.map((b) => ({
         time: b.time,
         value: b.volume,
-        color: b.close >= b.open ? "rgba(38, 166, 154, 0.38)" : "rgba(239, 83, 80, 0.38)"
+        color: b.close >= b.open ? "rgba(34, 197, 94, 0.42)" : "rgba(239, 68, 68, 0.42)"
       }))
     );
 
+    const ema10Period = isWeekly ? 2 : 10;
+    const ema20Period = isWeekly ? 4 : 20;
     const sma50Period = isWeekly ? 10 : 50;
     const sma150Period = isWeekly ? 30 : 150;
     const sma200Period = isWeekly ? 40 : 200;
-    const ema20Period = isWeekly ? 4 : 20;
 
     if (document.getElementById("togVolAvg")?.checked) {
       const volAvgOut = [];
@@ -1295,21 +1384,25 @@
       volLine.setData(volAvgOut);
     }
 
+    if (document.getElementById("togEma10")?.checked) {
+      const e10 = chart.addLineSeries({ color: "#a3e635", lineWidth: 1.35, priceLineVisible: false, lastValueVisible: false });
+      e10.setData(calcEma(displayBars, ema10Period));
+    }
+    if (document.getElementById("togEma20")?.checked) {
+      const e20 = chart.addLineSeries({ color: "#10b981", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
+      e20.setData(calcEma(displayBars, ema20Period));
+    }
     if (document.getElementById("togSma50").checked) {
-      const s50 = chart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+      const s50 = chart.addLineSeries({ color: "#22c55e", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150").checked) {
-      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
+      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.3, priceLineVisible: false, lastValueVisible: false });
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200").checked) {
-      const s200 = chart.addLineSeries({ color: "#e879f9", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s200 = chart.addLineSeries({ color: "#3b82f6", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s200.setData(calcSma(displayBars, sma200Period));
-    }
-    if (document.getElementById("togEma20").checked) {
-      const e20 = chart.addLineSeries({ color: "#10b981", lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
-      e20.setData(calcEma(displayBars, ema20Period));
     }
 
     const showDrawings = document.getElementById("togVcpLines").checked;
@@ -1326,141 +1419,57 @@
       allMarkers.push(...window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr));
     }
 
-    if (showDrawings && !isClean) {
+    if (showDrawings) {
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
-          color: "#22c55e",
-          lineWidth: 2,
+          color: "#f8fafc",
+          lineWidth: 1.8,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
-        });
-        candleSeries.createPriceLine({
-          price: a.vcp.pivotPrice * 1.05,
-          color: "rgba(56, 189, 248, 0.7)",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dotted,
-          axisLabelVisible: true,
-          title: `BUY ZONE +5%`
         });
       }
       if (a.buySell?.sell?.hardStop) {
         candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
-          color: "#f43f5e",
-          lineWidth: 2,
+          color: "#ef4444",
+          lineWidth: 1.8,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `HARD STOP ₹${a.buySell.sell.hardStop.toFixed(1)}`
+          title: `STOP LOSS ₹${a.buySell.sell.hardStop.toFixed(1)}`
         });
       }
       if (a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
           price: a.mentor.tradePlan.target2R,
-          color: "rgba(168, 85, 247, 0.75)",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dotted,
+          color: "#22c55e",
+          lineWidth: 1.4,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `2R TARGET`
+          title: `TARGET 2R ₹${a.mentor.tradePlan.target2R.toFixed(1)}`
         });
       }
-      if (a.indicators.current.high52) {
+      if (!isClean && a.mentor?.tradePlan?.target3R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
-          price: a.indicators.current.high52,
-          color: "rgba(148, 163, 184, 0.45)",
-          lineWidth: 1,
+          price: a.mentor.tradePlan.target3R,
+          color: "#4ade80",
+          lineWidth: 1.2,
           lineStyle: LightweightCharts.LineStyle.Dotted,
           axisLabelVisible: true,
-          title: `52W HIGH`
+          title: `TARGET 3R ₹${a.mentor.tradePlan.target3R.toFixed(1)}`
         });
       }
 
       if (!isWeekly && a.vcp.contractions.length) {
-        const dedupPts = (pts) => {
-          const out = [];
-          for (const p of pts) {
-            if (!p.time || !isFinite(p.value)) continue;
-            if (!out.length || p.time > out[out.length - 1].time) out.push(p);
-          }
-          return out;
-        };
-
-        const zigzagPts = [];
-        if (a.vcp.baseHighTime) zigzagPts.push({ time: a.vcp.baseHighTime, value: a.vcp.baseHigh });
-        a.vcp.contractions.forEach((c) => {
-          zigzagPts.push({ time: c.peakTime, value: c.peakPrice });
-          zigzagPts.push({ time: c.troughTime, value: c.troughPrice });
-        });
-        if (a.vcp.pivotPrice && displayBars.length) {
-          zigzagPts.push({ time: displayBars[displayBars.length - 1].time, value: a.vcp.pivotPrice });
-        }
-
-        const cleanZigzag = dedupPts(zigzagPts);
-        if (cleanZigzag.length >= 2) {
-          const zigSeries = chart.addLineSeries({
-            color: "#f59e0b",
-            lineWidth: 2,
-            priceLineVisible: false,
-            lastValueVisible: false,
-            crosshairMarkerVisible: false
-          });
-          zigSeries.setData(cleanZigzag);
-        }
-
-        const lastC = a.vcp.contractions[a.vcp.contractions.length - 1];
-        const firstC = a.vcp.contractions[0];
-        if (a.vcp.baseHighTime && lastC.peakTime > a.vcp.baseHighTime) {
-          const supplySeries = chart.addLineSeries({
-            color: "rgba(56, 189, 248, 0.85)",
-            lineWidth: 2,
-            lineStyle: LightweightCharts.LineStyle.Dashed,
-            priceLineVisible: false,
-            lastValueVisible: false,
-            crosshairMarkerVisible: false
-          });
-          supplySeries.setData(dedupPts([{ time: a.vcp.baseHighTime, value: a.vcp.baseHigh }, { time: lastC.peakTime, value: lastC.peakPrice }]));
-        }
-
-        if (a.vcp.contractions.length >= 2 && lastC.troughTime > firstC.troughTime) {
-          const demandSeries = chart.addLineSeries({
-            color: "rgba(16, 185, 129, 0.85)",
-            lineWidth: 2,
-            lineStyle: LightweightCharts.LineStyle.Dashed,
-            priceLineVisible: false,
-            lastValueVisible: false,
-            crosshairMarkerVisible: false
-          });
-          demandSeries.setData(dedupPts([{ time: firstC.troughTime, value: firstC.troughPrice }, { time: lastC.troughTime, value: lastC.troughPrice }]));
-        }
-
-        if (a.vcp.baseHighTime) {
-          allMarkers.push({ time: a.vcp.baseHighTime, position: "aboveBar", color: "#a855f7", shape: "arrowDown", text: "BASE" });
-        }
         a.vcp.contractions.forEach((c, idx) => {
-          allMarkers.push({ time: c.peakTime, position: "aboveBar", color: "#38bdf8", shape: "arrowDown", text: `T${idx + 1}` });
-          allMarkers.push({ time: c.troughTime, position: "belowBar", color: "#f59e0b", shape: "arrowUp", text: `T${idx + 1} -${c.depthPct.toFixed(1)}%` });
-        });
-      }
-    } else if (showDrawings && isClean) {
-      if (a.vcp.pivotPrice) {
-        candleSeries.createPriceLine({
-          price: a.vcp.pivotPrice,
-          color: "#22c55e",
-          lineWidth: 1.5,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
-        });
-      }
-      if (a.buySell?.sell?.hardStop) {
-        candleSeries.createPriceLine({
-          price: a.buySell.sell.hardStop,
-          color: "#ef5350",
-          lineWidth: 1.5,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: `STOP ₹${a.buySell.sell.hardStop.toFixed(1)}`
+          allMarkers.push({
+            time: c.troughTime,
+            position: "belowBar",
+            color: "#38bdf8",
+            shape: "arrowUp",
+            text: `T${idx + 1} -${c.depthPct.toFixed(0)}%`
+          });
         });
       }
     }
@@ -1485,10 +1494,10 @@
       chartHud.classList.add("hidden");
       const volStr = lastDisp.volume >= 1e6 ? `${(lastDisp.volume / 1e6).toFixed(2)}M` : `${Math.round(lastDisp.volume / 1e3)}K`;
       const vcpSeq = a.vcp.contractions.length
-        ? ` · VCP: ${a.vcp.contractions.map((c) => `-${c.depthPct.toFixed(1)}%`).join(" → ")}`
+        ? ` · VCP: ${a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(0)}%`).join(" → ")}`
         : "";
-      const baseLbl = a.baseCount?.label ? ` · ${a.baseCount.label}` : "";
-      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${isWeekly ? "W" : "D"}) · Stage ${a.stage.code}${escapeHtml(baseLbl)}${escapeHtml(vcpSeq)} &nbsp;|&nbsp; O ${lastDisp.open.toFixed(1)} H ${lastDisp.high.toFixed(1)} L ${lastDisp.low.toFixed(1)} C ${lastDisp.close.toFixed(1)} V ${volStr}`;
+      const tightLbl = tightMetrics.tightnessScore != null ? ` · Tightness ${tightMetrics.tightnessScore}/100` : "";
+      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${isWeekly ? "W" : "D"}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
       topTicker.classList.remove("hidden");
     } else {
       topTicker.classList.add("hidden");
@@ -1501,13 +1510,7 @@
             <strong>${escapeHtml(a.symbol)}</strong>
             <span>${escapeHtml(a.stage.name)}</span>
             <span style="color:var(--amber)">${escapeHtml(legsText)}</span>
-          </div>
-          <div class="chart-hud-row" style="margin-top:3px;color:var(--text-muted);">
-            <span><span class="hud-dot" style="background:#f59e0b"></span>VCP ZigZag</span>
-            <span><span class="hud-dot" style="background:#38bdf8"></span>Supply Ceiling</span>
-            <span><span class="hud-dot" style="background:#10b981"></span>Rising Demand / S2</span>
-            <span><span class="hud-dot" style="background:#f43f5e"></span>Hard Stop / S4</span>
-            <span>Back-Data: ${displayBars.length} ${isWeekly ? "Weeks" : "Days"} (${displayBars[0]?.time} → ${displayBars[displayBars.length - 1]?.time})</span>
+            <span style="color:var(--green)">Tightness: ${tightMetrics.tightnessScore ?? "--"}/100</span>
           </div>
         `;
         chartHud.classList.remove("hidden");
@@ -1546,28 +1549,21 @@
       let svgParts = [];
 
       if (showDrawings && !isWeekly && a.vcp.contractions && a.vcp.contractions.length) {
-        a.vcp.contractions.forEach((c, idx) => {
-          const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(c.peakTime));
-          const xLow = chart.timeScale().logicalToCoordinate(findNearestBarIdx(c.troughTime));
-          const nextPeakTime = a.vcp.contractions[idx + 1]?.peakTime || displayBars[displayBars.length - 1]?.time;
-          const xEnd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(nextPeakTime));
-          const yPeak = candleSeries.priceToCoordinate(c.peakPrice);
-          const yLow = candleSeries.priceToCoordinate(c.troughPrice);
-          const nextPeakPrice = a.vcp.contractions[idx + 1]?.peakPrice || a.vcp.pivotPrice || c.peakPrice;
-          const yEnd = candleSeries.priceToCoordinate(nextPeakPrice);
-
-          if (xStart != null && xLow != null && xEnd != null && yPeak != null && yLow != null && yEnd != null && xEnd > xStart + 6) {
-            const cy = 2 * yLow - 0.5 * (yPeak + yEnd);
-            const lx = Math.max(40, Math.min(w - 90, xLow));
-            const ly = Math.min(h - 22, yLow + 18);
-            svgParts.push(`
-              <path d="M ${xStart.toFixed(1)} ${yPeak.toFixed(1)} Q ${xLow.toFixed(1)} ${cy.toFixed(1)} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}"
-                    fill="none" stroke="rgba(245, 158, 11, 0.85)" stroke-width="1.8" stroke-dasharray="5 3" />
-              <rect x="${(lx - 26).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="52" height="16" rx="4" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(245, 158, 11, 0.65)" stroke-width="1" />
-              <text x="${lx.toFixed(1)}" y="${(ly + 1.5).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">-${c.depthPct.toFixed(1)}%</text>
-            `);
-          }
-        });
+        const firstTrough = a.vcp.contractions[0];
+        const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
+        const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
+        const xBaseEnd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(lastTrough.troughTime));
+        const yBase = candleSeries.priceToCoordinate(Math.min(...a.vcp.contractions.map((c) => c.troughPrice)));
+        if (xBaseStart != null && xBaseEnd != null && yBase != null && xBaseEnd > xBaseStart + 24) {
+          const by = Math.min(h - 24, yBase + 22);
+          const midX = (xBaseStart + xBaseEnd) / 2;
+          svgParts.push(`
+            <line x1="${xBaseStart.toFixed(1)}" y1="${by.toFixed(1)}" x2="${xBaseEnd.toFixed(1)}" y2="${by.toFixed(1)}"
+                  stroke="#e2e8f0" stroke-width="1.4" />
+            <rect x="${(midX - 66).toFixed(1)}" y="${(by + 5).toFixed(1)}" width="132" height="18" rx="5" fill="#0284c7" />
+            <text x="${midX.toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VCP BASE (${tightMetrics.tightnessScore ?? "--"}/100)</text>
+          `);
+        }
       }
 
       if (showPatterns && patterns?.cupHandle) {
@@ -1575,32 +1571,15 @@
         const xL = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.leftLipTime));
         const xB = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.bottomTime));
         const xR = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.rightLipTime));
-        const xH = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.handleEndTime));
         const yL = candleSeries.priceToCoordinate(ch.leftLipPrice);
         const yB = candleSeries.priceToCoordinate(ch.bottomPrice);
         const yR = candleSeries.priceToCoordinate(ch.rightLipPrice);
-        const yHBot = candleSeries.priceToCoordinate(ch.handleLow);
-
         if (xL != null && xB != null && xR != null && yL != null && yB != null && yR != null && xR > xL + 15) {
           const cy = 2 * yB - 0.5 * (yL + yR);
-          const cupLabelX = Math.max(70, Math.min(w - 140, (xL + xR) / 2));
-          const cupLabelY = Math.min(h - 14, yB + 22);
           svgParts.push(`
             <path d="M ${xL.toFixed(1)} ${yL.toFixed(1)} Q ${xB.toFixed(1)} ${cy.toFixed(1)} ${xR.toFixed(1)} ${yR.toFixed(1)}"
-                  fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 3" />
-            <line x1="${xL.toFixed(1)}" y1="${Math.min(yL, yR).toFixed(1)}" x2="${(xH ?? xR).toFixed(1)}" y2="${Math.min(yL, yR).toFixed(1)}"
-                  stroke="rgba(56, 189, 248, 0.65)" stroke-width="1.5" stroke-dasharray="4 4" />
-            <rect x="${(cupLabelX - 66).toFixed(1)}" y="${(cupLabelY - 13).toFixed(1)}" width="132" height="20" rx="5" fill="rgba(14, 165, 233, 0.9)" />
-            <text x="${cupLabelX.toFixed(1)}" y="${(cupLabelY + 1).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">CUP -${ch.cupDepthPct.toFixed(0)}% / HANDLE -${ch.handleDepthPct.toFixed(0)}%</text>
+                  fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 3" />
           `);
-          if (xH != null && yHBot != null && xH > xR + 4) {
-            const hTop = Math.min(yR, yHBot);
-            const hH = Math.max(10, Math.abs(yHBot - yR));
-            svgParts.push(`
-              <rect x="${xR.toFixed(1)}" y="${hTop.toFixed(1)}" width="${(xH - xR).toFixed(1)}" height="${hH.toFixed(1)}"
-                    fill="rgba(251, 191, 36, 0.14)" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="4 2" rx="2" />
-            `);
-          }
         }
       }
 
@@ -1608,113 +1587,18 @@
         const fl = patterns.flagPattern;
         const xPS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.poleStartTime));
         const xPP = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.polePeakTime));
-        const xFE = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.flagEndTime));
         const yPS = candleSeries.priceToCoordinate(fl.poleStartPrice);
         const yPP = candleSeries.priceToCoordinate(fl.polePeakPrice);
-        const yU1 = candleSeries.priceToCoordinate(fl.upperStartPrice);
-        const yU2 = candleSeries.priceToCoordinate(fl.upperEndPrice);
-        const yL1 = candleSeries.priceToCoordinate(fl.lowerStartPrice);
-        const yL2 = candleSeries.priceToCoordinate(fl.lowerEndPrice);
-
-        if (xPS != null && xPP != null && xFE != null && yPS != null && yPP != null) {
-          const tag = fl.isHighTight ? `HIGH TIGHT FLAG +${fl.poleGainPct.toFixed(0)}%` : `BULL FLAG +${fl.poleGainPct.toFixed(0)}%`;
-          const fLabelX = Math.max(80, Math.min(w - 160, xPP));
-          const fLabelY = Math.max(24, yPP - 18);
+        if (xPS != null && xPP != null && yPS != null && yPP != null) {
           svgParts.push(`
             <line x1="${xPS.toFixed(1)}" y1="${yPS.toFixed(1)}" x2="${xPP.toFixed(1)}" y2="${yPP.toFixed(1)}"
-                  stroke="#a855f7" stroke-width="3" />
+                  stroke="#a855f7" stroke-width="2.5" />
           `);
-          if (yU1 != null && yU2 != null && yL1 != null && yL2 != null) {
-            svgParts.push(`
-              <polygon points="${xPP.toFixed(1)},${yU1.toFixed(1)} ${xFE.toFixed(1)},${yU2.toFixed(1)} ${xFE.toFixed(1)},${yL2.toFixed(1)} ${xPP.toFixed(1)},${yL1.toFixed(1)}"
-                       fill="rgba(168, 85, 247, 0.14)" />
-              <line x1="${xPP.toFixed(1)}" y1="${yU1.toFixed(1)}" x2="${xFE.toFixed(1)}" y2="${yU2.toFixed(1)}" stroke="#c084fc" stroke-width="2" />
-              <line x1="${xPP.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${xFE.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#c084fc" stroke-width="2" />
-            `);
-          }
-          svgParts.push(`
-            <rect x="${(fLabelX - 72).toFixed(1)}" y="${(fLabelY - 12).toFixed(1)}" width="144" height="20" rx="5" fill="#9333ea" />
-            <text x="${fLabelX.toFixed(1)}" y="${(fLabelY + 2).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${escapeHtml(tag)}</text>
-          `);
-        }
-      }
-
-      if (showPatterns && patterns?.trendlines) {
-        const sup = patterns.trendlines.support;
-        if (sup) {
-          const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(sup.t1));
-          const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(sup.t2));
-          const y1 = candleSeries.priceToCoordinate(sup.p1);
-          const y2 = candleSeries.priceToCoordinate(sup.p2);
-          if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 10) {
-            const extX = Math.min(w - 55, x2 + (x2 - x1) * 0.28);
-            const slope = (y2 - y1) / (x2 - x1);
-            const extY = y2 + slope * (extX - x2);
-            svgParts.push(`
-              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${extX.toFixed(1)}" y2="${extY.toFixed(1)}"
-                    stroke="#10b981" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.88" />
-            `);
-          }
-        }
-        const res = patterns.trendlines.resistance;
-        if (res && !patterns.cupHandle && !patterns.flagPattern) {
-          const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(res.t1));
-          const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(res.t2));
-          const y1 = candleSeries.priceToCoordinate(res.p1);
-          const y2 = candleSeries.priceToCoordinate(res.p2);
-          if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 10) {
-            const extX = Math.min(w - 55, x2 + (x2 - x1) * 0.25);
-            const slope = (y2 - y1) / (x2 - x1);
-            const extY = y2 + slope * (extX - x2);
-            svgParts.push(`
-              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${extX.toFixed(1)}" y2="${extY.toFixed(1)}"
-                    stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="5 4" opacity="0.75" />
-            `);
-          }
-        }
-      }
-
-      if (showDrawings && a.footprints && !isWeekly) {
-        const vdu = a.footprints.vdu;
-        if (vdu) {
-          const xV = chart.timeScale().logicalToCoordinate(findNearestBarIdx(vdu.time));
-          const yV = candleSeries.priceToCoordinate(vdu.price);
-          if (xV != null && yV != null && xV > 40 && xV < w - 70) {
-            const vy = Math.min(h - 24, yV + 22);
-            svgParts.push(`
-              <line x1="${xV.toFixed(1)}" y1="${(vy - 10).toFixed(1)}" x2="${xV.toFixed(1)}" y2="${(yV + 3).toFixed(1)}" stroke="#10b981" stroke-width="1.5" />
-              <rect x="${(xV - 34).toFixed(1)}" y="${(vy - 6).toFixed(1)}" width="68" height="18" rx="4" fill="#059669" />
-              <text x="${xV.toFixed(1)}" y="${(vy + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VDU ${vdu.volPct}%</text>
-            `);
-          }
-        }
-        const shk = a.footprints.shakeout;
-        if (shk) {
-          const xS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(shk.time));
-          const yS = candleSeries.priceToCoordinate(shk.price);
-          if (xS != null && yS != null && xS > 40 && xS < w - 75) {
-            const sy = Math.min(h - 24, yS + 26);
-            svgParts.push(`
-              <line x1="${xS.toFixed(1)}" y1="${(sy - 10).toFixed(1)}" x2="${xS.toFixed(1)}" y2="${(yS + 3).toFixed(1)}" stroke="#f43f5e" stroke-width="1.5" />
-              <rect x="${(xS - 36).toFixed(1)}" y="${(sy - 6).toFixed(1)}" width="72" height="18" rx="4" fill="#be123c" />
-              <text x="${xS.toFixed(1)}" y="${(sy + 6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">SHAKEOUT</text>
-            `);
-          }
         }
       }
 
       overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      overlaySvg.innerHTML = `
-        <defs>
-          <marker id="arrAmber" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
-            <polygon points="0 0, 7 3.5, 0 7" fill="#fbbf24" />
-          </marker>
-          <marker id="arrCyan" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
-            <polygon points="0 0, 7 3.5, 0 7" fill="#38bdf8" />
-          </marker>
-        </defs>
-        ${svgParts.join("")}
-      `;
+      overlaySvg.innerHTML = svgParts.join("");
     }
 
     drawCleanOverlay();
@@ -1724,25 +1608,31 @@
     });
 
     const rsChart = LightweightCharts.createChart(rsContainer, {
-      layout: { background: { color: "#131c2e" }, textColor: "#9fb0cc" },
-      grid: { vertLines: { color: "rgba(255,255,255,0.03)" }, horzLines: { color: "rgba(255,255,255,0.03)" } },
-      rightPriceScale: { borderColor: "#23304c" },
-      timeScale: { borderColor: "#23304c", visible: false }
+      layout: { background: { color: "#0b0f17" }, textColor: "#9fb0cc" },
+      grid: { vertLines: { color: "rgba(148, 163, 184, 0.03)" }, horzLines: { color: "rgba(148, 163, 184, 0.04)" } },
+      rightPriceScale: { borderColor: "#1e293b" },
+      timeScale: { borderColor: "#1e293b", visible: false }
     });
     state.rsChart = rsChart;
 
+    const bench = getBenchmarkForStock(state.stockMeta);
+    const capRs = computeBenchmarkRsSeries(dailyBars, bench.bars, a.rs);
     const rsNoteEl = document.getElementById("rsLineNote");
-    if (a.rs.rsLine && a.rs.rsLine.length) {
+
+    if (capRs.rsLine && capRs.rsLine.length) {
       const rsSeries = rsChart.addLineSeries({
-        color: a.rs.rsNewHigh ? "#10b981" : "#38bdf8",
+        color: capRs.rsNewHigh ? "#22c55e" : "#38bdf8",
         lineWidth: 2,
         priceLineVisible: false
       });
-      rsSeries.setData(a.rs.rsLine);
+      rsSeries.setData(capRs.rsLine);
 
-      rsNoteEl.textContent = a.rs.rsNewHigh
-        ? `RS New 52W High! (12M Excess: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}% vs Nifty)`
-        : `12M vs Nifty 50: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}%`;
+      const exText = capRs.excess12M != null
+        ? `12M Excess (${capRs.excess12M >= 0 ? "+" : ""}${capRs.excess12M.toFixed(1)}%)`
+        : "Cap RS";
+      rsNoteEl.textContent = capRs.rsNewHigh
+        ? `RS New 52W High vs ${bench.label}! · ${exText}`
+        : `vs ${bench.label} · ${exText}`;
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
       if (initRange && !isWeekly) {
@@ -1761,13 +1651,15 @@
         });
       }
     } else {
-      rsNoteEl.textContent = "Nifty 50 benchmark unavailable";
+      rsNoteEl.textContent = `Benchmark (${bench.label}) unavailable`;
     }
   }
 
   function renderMetrics(a) {
     const c = a.indicators.current;
+    const tight = computeTightnessAndEntry(state.dailyBars, a);
     const metrics = [
+      { k: "VCP Tightness Score", v: tight.tightnessScore != null ? `${tight.tightnessScore} / 100` : "--", cls: (tight.tightnessScore ?? 0) >= 75 ? "good" : "warn" },
       { k: "52-Week High", v: fmtInr(c.high52), cls: "" },
       { k: "52-Week Low", v: fmtInr(c.low52), cls: "" },
       {
@@ -1796,7 +1688,6 @@
         v: `${c.accumDays} Accum / ${c.distDays} Dist`,
         cls: c.accumDays >= c.distDays ? "good" : "bad"
       },
-      { k: "Pocket Pivots (25D)", v: `${c.pocketPivots}`, cls: c.pocketPivots > 0 ? "good" : "" },
       {
         k: "10D Vol Dry-Up",
         v: `${a.vcp.dryUpPct.toFixed(0)}% of 50D`,
@@ -2035,7 +1926,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togSma50", "togSma150", "togSma200", "togVolAvg", "togEma20", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
@@ -2276,6 +2167,11 @@
         ensureNseUniverse(),
         ensureNiftyBars()
       ]);
+      ensureCapBenchmarkBars().then(() => {
+        if (state.analysis) renderCharts(state.analysis);
+        syncBullopediaIntelligence();
+      });
+
       const targets = getFilteredRadarUniverse();
       state.radarTargetTotal = targets.length;
       renderRadarTable();
@@ -2384,17 +2280,52 @@
   radarSignalFilter.addEventListener("change", renderRadarTable);
   closeRadarBtn.addEventListener("click", () => radarSection.classList.add("hidden"));
 
-  window.addEventListener("resize", () => {
+  const fullscreenBtn = document.getElementById("fullscreenChartBtn");
+  const chartCardEl = document.querySelector(".chart-card");
+
+  function resizeChartsToContainer() {
     if (state.mainChart) {
       const mc = document.getElementById("mainChart");
-      state.mainChart.applyOptions({ width: mc.clientWidth });
+      if (mc && mc.clientWidth > 0) {
+        state.mainChart.applyOptions({
+          width: mc.clientWidth,
+          height: mc.clientHeight || undefined
+        });
+      }
       if (state.redrawOverlay) requestAnimationFrame(state.redrawOverlay);
     }
     if (state.rsChart) {
       const rc = document.getElementById("rsChart");
-      state.rsChart.applyOptions({ width: rc.clientWidth });
+      if (rc && rc.clientWidth > 0) {
+        state.rsChart.applyOptions({
+          width: rc.clientWidth,
+          height: rc.clientHeight || undefined
+        });
+      }
     }
-  });
+  }
+
+  function setChartFullscreen(enable) {
+    if (!chartCardEl || !fullscreenBtn) return;
+    chartCardEl.classList.toggle("is-fullscreen", enable);
+    document.body.style.overflow = enable ? "hidden" : "";
+    fullscreenBtn.textContent = enable ? "✕ Exit Full Screen" : "⛶ Full Screen";
+    setTimeout(resizeChartsToContainer, 60);
+  }
+
+  if (fullscreenBtn && chartCardEl) {
+    fullscreenBtn.addEventListener("click", () => {
+      const next = !chartCardEl.classList.contains("is-fullscreen");
+      setChartFullscreen(next);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && chartCardEl.classList.contains("is-fullscreen")) {
+        setChartFullscreen(false);
+      }
+    });
+  }
+
+  window.addEventListener("resize", resizeChartsToContainer);
 
   window.addEventListener("bullopedia:selectStock", (e) => {
     const sym = e.detail?.symbol;
