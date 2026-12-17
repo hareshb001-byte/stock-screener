@@ -22,6 +22,9 @@
     "TVSMOTOR.NS", "RELIANCE.NS", "ICICIBANK.NS", "HDFCBANK.NS", "TCS.NS"
   ];
 
+  const STORAGE_DRAWINGS_KEY = "bullopedia_tv_drawings_v1";
+  const STORAGE_VIEW_KEY = "bullopedia_tv_view_v1";
+
   const state = {
     symbol: "TRENT.NS",
     stockMeta: { symbol: "TRENT.NS", name: "Trent Ltd", sector: "Retail" },
@@ -41,6 +44,8 @@
     radarScannedCount: 0,
     timeframe: "D",
     visibleDays: 252,
+    drawMode: "none",
+    draftTrendStart: null,
     mainChart: null,
     rsChart: null,
     searchDebounce: null,
@@ -110,6 +115,78 @@
     return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
+  function loadSavedDrawings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_DRAWINGS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveDrawingsMap(mapObj) {
+    try {
+      localStorage.setItem(STORAGE_DRAWINGS_KEY, JSON.stringify(mapObj));
+    } catch {}
+  }
+
+  function getStockDrawings(sym) {
+    const map = loadSavedDrawings();
+    const key = (sym || state.symbol || "DEFAULT").toUpperCase();
+    return Array.isArray(map[key]) ? map[key] : [];
+  }
+
+  function setStockDrawings(sym, list) {
+    const map = loadSavedDrawings();
+    const key = (sym || state.symbol || "DEFAULT").toUpperCase();
+    map[key] = Array.isArray(list) ? list : [];
+    saveDrawingsMap(map);
+  }
+
+  function saveCurrentViewPrefs() {
+    try {
+      localStorage.setItem(
+        STORAGE_VIEW_KEY,
+        JSON.stringify({ timeframe: state.timeframe, visibleDays: state.visibleDays })
+      );
+    } catch {}
+  }
+
+  function loadCurrentViewPrefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_VIEW_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function toMonthlyBars(dailyBars) {
+    if (!Array.isArray(dailyBars) || !dailyBars.length) return [];
+    const map = new Map();
+    for (const b of dailyBars) {
+      if (!b?.time) continue;
+      const monthKey = String(b.time).slice(0, 7) + "-01";
+      const existing = map.get(monthKey);
+      if (!existing) {
+        map.set(monthKey, {
+          time: monthKey,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume || 0
+        });
+      } else {
+        existing.high = Math.max(existing.high, b.high);
+        existing.low = Math.min(existing.low, b.low);
+        existing.close = b.close;
+        existing.volume += b.volume || 0;
+      }
+    }
+    return Array.from(map.values());
+  }
+
   function calcEmaLast(values, period) {
     if (!Array.isArray(values) || values.length < period) return null;
     const k = 2 / (period + 1);
@@ -158,10 +235,7 @@
     const niftyFallback = state.nifty10yBars || state.niftyDailyBars || null;
 
     if (cap.includes("LARGE") || cap.includes("NIFTY 50")) {
-      return {
-        label: "Nifty 50",
-        bars: niftyFallback
-      };
+      return { label: "Nifty 50", bars: niftyFallback };
     }
     if (cap.includes("MID")) {
       return {
@@ -911,6 +985,7 @@
   function selectStock(meta) {
     state.symbol = meta.symbol;
     state.stockMeta = meta;
+    state.draftTrendStart = null;
     searchInput.value = meta.symbol.replace(".NS", "");
     try {
       const url = new URL(window.location.href);
@@ -1282,9 +1357,15 @@
     }
     if (overlaySvg) overlaySvg.innerHTML = "";
 
-    const isWeekly = state.timeframe === "W";
+    const tf = state.timeframe;
+    const isWeekly = tf === "W";
+    const isMonthly = tf === "M";
     const dailyBars = state.dailyBars;
-    const displayBars = isWeekly ? window.MinerviniEngine.toWeeklyBars(dailyBars) : dailyBars;
+    const displayBars = isMonthly
+      ? toMonthlyBars(dailyBars)
+      : isWeekly
+      ? window.MinerviniEngine.toWeeklyBars(dailyBars)
+      : dailyBars;
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
@@ -1293,6 +1374,16 @@
         ? a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(0)}%`).join(" → ")
         : "No multi-leg VCP";
       tightnessPillEl.textContent = `VCP Tightness: ${tightMetrics.tightnessScore != null ? `${tightMetrics.tightnessScore}/100` : "--"} (${legsStr})`;
+    }
+
+    const drawHintEl = document.getElementById("drawingStatusHint");
+    const savedList = getStockDrawings(state.symbol);
+    if (drawHintEl) {
+      drawHintEl.textContent = state.drawMode === "trend"
+        ? (state.draftTrendStart ? "Trendline: Tap end point on chart" : "Trendline: Tap start point on chart")
+        : state.drawMode === "hline"
+        ? "H-Level: Tap on chart to place line"
+        : `Saved Drawings: ${savedList.length}`;
     }
 
     function calcSma(arr, p) {
@@ -1322,60 +1413,64 @@
 
     const chart = LightweightCharts.createChart(mainContainer, {
       layout: {
-        background: { color: "#0b0f17" },
-        textColor: "#9fb0cc"
+        background: { color: "#131722" },
+        textColor: "#d1d4dc"
       },
       grid: {
-        vertLines: { color: isClean ? "rgba(148, 163, 184, 0.045)" : "rgba(255,255,255,0.04)" },
-        horzLines: { color: isClean ? "rgba(148, 163, 184, 0.06)" : "rgba(255,255,255,0.04)" }
+        vertLines: { color: isClean ? "rgba(42, 46, 57, 0.35)" : "rgba(42, 46, 57, 0.65)" },
+        horzLines: { color: isClean ? "rgba(42, 46, 57, 0.35)" : "rgba(42, 46, 57, 0.65)" }
       },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
-      rightPriceScale: { borderColor: "#1e293b" },
-      timeScale: { borderColor: "#1e293b", timeVisible: false }
+      rightPriceScale: { borderColor: "#2a2e39" },
+      timeScale: { borderColor: "#2a2e39", timeVisible: false }
     });
     state.mainChart = chart;
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: "#22c55e",
-      downColor: "#ef4444",
-      borderUpColor: "#22c55e",
-      borderDownColor: "#ef4444",
-      wickUpColor: "#22c55e",
-      wickDownColor: "#ef4444"
+      upColor: "#26a69a",
+      downColor: "#ef5350",
+      borderUpColor: "#26a69a",
+      borderDownColor: "#ef5350",
+      wickUpColor: "#26a69a",
+      wickDownColor: "#ef5350"
     });
     candleSeries.setData(displayBars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
 
     const volSeries = chart.addHistogramSeries({
       priceFormat: { type: "volume" },
-      priceScaleId: "",
-      scaleMargins: { top: 0.80, bottom: 0 }
+      priceScaleId: "volume",
+      lastValueVisible: false,
+      priceLineVisible: false
+    });
+    chart.priceScale("volume").applyOptions({
+      scaleMargins: { top: 0.84, bottom: 0.02 },
+      borderVisible: false
     });
     volSeries.setData(
       displayBars.map((b) => ({
         time: b.time,
         value: b.volume,
-        color: b.close >= b.open ? "rgba(34, 197, 94, 0.42)" : "rgba(239, 68, 68, 0.42)"
+        color: b.close >= b.open ? "rgba(38, 166, 154, 0.36)" : "rgba(239, 83, 80, 0.36)"
       }))
     );
 
-    const ema10Period = isWeekly ? 2 : 10;
-    const ema20Period = isWeekly ? 4 : 20;
-    const sma50Period = isWeekly ? 10 : 50;
-    const sma150Period = isWeekly ? 30 : 150;
-    const sma200Period = isWeekly ? 40 : 200;
+    const ema10Period = isMonthly ? 1 : isWeekly ? 2 : 10;
+    const ema20Period = isMonthly ? 2 : isWeekly ? 4 : 20;
+    const sma50Period = isMonthly ? 3 : isWeekly ? 10 : 50;
+    const sma150Period = isMonthly ? 7 : isWeekly ? 30 : 150;
+    const sma200Period = isMonthly ? 10 : isWeekly ? 40 : 200;
 
     if (document.getElementById("togVolAvg")?.checked) {
       const volAvgOut = [];
       let vSum = 0;
-      const vp = isWeekly ? 10 : 50;
+      const vp = isMonthly ? 3 : isWeekly ? 10 : 50;
       for (let i = 0; i < displayBars.length; i++) {
         vSum += displayBars[i].volume;
         if (i >= vp) vSum -= displayBars[i - vp].volume;
         if (i >= vp - 1) volAvgOut.push({ time: displayBars[i].time, value: vSum / vp });
       }
       const volLine = chart.addLineSeries({
-        priceScaleId: "",
-        scaleMargins: { top: 0.80, bottom: 0 },
+        priceScaleId: "volume",
         color: "#e2e8f0",
         lineWidth: 1.2,
         priceLineVisible: false,
@@ -1385,7 +1480,7 @@
     }
 
     if (document.getElementById("togEma10")?.checked) {
-      const e10 = chart.addLineSeries({ color: "#a3e635", lineWidth: 1.35, priceLineVisible: false, lastValueVisible: false });
+      const e10 = chart.addLineSeries({ color: "#ff6d00", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
       e10.setData(calcEma(displayBars, ema10Period));
     }
     if (document.getElementById("togEma20")?.checked) {
@@ -1393,7 +1488,7 @@
       e20.setData(calcEma(displayBars, ema20Period));
     }
     if (document.getElementById("togSma50").checked) {
-      const s50 = chart.addLineSeries({ color: "#22c55e", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s50 = chart.addLineSeries({ color: "#2962ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150").checked) {
@@ -1401,15 +1496,28 @@
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200").checked) {
-      const s200 = chart.addLineSeries({ color: "#3b82f6", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s200 = chart.addLineSeries({ color: "#e879f9", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s200.setData(calcSma(displayBars, sma200Period));
+    }
+
+    for (const d of savedList) {
+      if (d.type === "hline" && typeof d.price === "number" && isFinite(d.price)) {
+        candleSeries.createPriceLine({
+          price: d.price,
+          color: "#2962ff",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Solid,
+          axisLabelVisible: true,
+          title: `LVL ₹${d.price.toFixed(1)}`
+        });
+      }
     }
 
     const showDrawings = document.getElementById("togVcpLines").checked;
     const showStageHist = document.getElementById("togStageMarkers").checked;
     const allMarkers = [];
 
-    if (showStageHist && !isWeekly && window.MinerviniEngine.computeHistoricalMarkers) {
+    if (showStageHist && !isWeekly && !isMonthly && window.MinerviniEngine.computeHistoricalMarkers) {
       const s50Arr = new Array(displayBars.length).fill(null);
       const s150Arr = new Array(displayBars.length).fill(null);
       const s200Arr = new Array(displayBars.length).fill(null);
@@ -1433,7 +1541,7 @@
       if (a.buySell?.sell?.hardStop) {
         candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
-          color: "#ef4444",
+          color: "#ef5350",
           lineWidth: 1.8,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
@@ -1443,7 +1551,7 @@
       if (a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
           price: a.mentor.tradePlan.target2R,
-          color: "#22c55e",
+          color: "#26a69a",
           lineWidth: 1.4,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
@@ -1461,7 +1569,7 @@
         });
       }
 
-      if (!isWeekly && a.vcp.contractions.length) {
+      if (!isWeekly && !isMonthly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           allMarkers.push({
             time: c.troughTime,
@@ -1488,6 +1596,7 @@
       candleSeries.setMarkers(dedupMarkers);
     }
 
+    const tfTag = isMonthly ? "M" : isWeekly ? "W" : "D";
     const lastDisp = displayBars[displayBars.length - 1];
     studyBanner.classList.add("hidden");
     if (isClean && lastDisp) {
@@ -1497,7 +1606,7 @@
         ? ` · VCP: ${a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(0)}%`).join(" → ")}`
         : "";
       const tightLbl = tightMetrics.tightnessScore != null ? ` · Tightness ${tightMetrics.tightnessScore}/100` : "";
-      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${isWeekly ? "W" : "D"}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
+      topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${tfTag}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
       topTicker.classList.remove("hidden");
     } else {
       topTicker.classList.add("hidden");
@@ -1507,7 +1616,7 @@
           : "No multi-leg VCP yet";
         chartHud.innerHTML = `
           <div class="chart-hud-row">
-            <strong>${escapeHtml(a.symbol)}</strong>
+            <strong>${escapeHtml(a.symbol)} (${tfTag})</strong>
             <span>${escapeHtml(a.stage.name)}</span>
             <span style="color:var(--amber)">${escapeHtml(legsText)}</span>
             <span style="color:var(--green)">Tightness: ${tightMetrics.tightnessScore ?? "--"}/100</span>
@@ -1517,7 +1626,7 @@
       }
     }
 
-    const barsToShow = isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
+    const barsToShow = isMonthly ? Math.ceil(state.visibleDays / 21) : isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
     if (displayBars.length > barsToShow) {
       chart.timeScale().setVisibleLogicalRange({
         from: displayBars.length - barsToShow,
@@ -1538,7 +1647,8 @@
 
     function drawCleanOverlay() {
       if (!overlaySvg) return;
-      if ((!showDrawings && !showPatterns) || !displayBars.length) {
+      const currentSaved = getStockDrawings(state.symbol);
+      if ((!showDrawings && !showPatterns && !currentSaved.length && !state.draftTrendStart) || !displayBars.length) {
         overlaySvg.innerHTML = "";
         return;
       }
@@ -1548,7 +1658,32 @@
 
       let svgParts = [];
 
-      if (showDrawings && !isWeekly && a.vcp.contractions && a.vcp.contractions.length) {
+      for (const d of currentSaved) {
+        if (d.type === "trend" && d.p1 && d.p2) {
+          const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p1.time));
+          const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p2.time));
+          const y1 = candleSeries.priceToCoordinate(d.p1.price);
+          const y2 = candleSeries.priceToCoordinate(d.p2.price);
+          if (x1 != null && x2 != null && y1 != null && y2 != null) {
+            svgParts.push(`
+              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
+                    stroke="#2962ff" stroke-width="2.2" />
+              <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="#2962ff" />
+              <circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="#2962ff" />
+            `);
+          }
+        }
+      }
+
+      if (state.draftTrendStart) {
+        const xd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(state.draftTrendStart.time));
+        const yd = candleSeries.priceToCoordinate(state.draftTrendStart.price);
+        if (xd != null && yd != null) {
+          svgParts.push(`<circle cx="${xd.toFixed(1)}" cy="${yd.toFixed(1)}" r="5" fill="#fbbf24" />`);
+        }
+      }
+
+      if (showDrawings && !isWeekly && !isMonthly && a.vcp.contractions && a.vcp.contractions.length) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -1607,11 +1742,51 @@
       requestAnimationFrame(drawCleanOverlay);
     });
 
+    if (overlaySvg) {
+      overlaySvg.classList.toggle("is-drawing", state.drawMode !== "none");
+      overlaySvg.onclick = (ev) => {
+        if (state.drawMode === "none" || !displayBars.length) return;
+        const rect = overlaySvg.getBoundingClientRect();
+        const px = ev.clientX - rect.left;
+        const py = ev.clientY - rect.top;
+        const priceVal = candleSeries.coordinateToPrice(py);
+        const logIdx = chart.timeScale().coordinateToLogical(px);
+        if (priceVal == null || !isFinite(priceVal)) return;
+
+        const barIdx = Math.max(0, Math.min(displayBars.length - 1, Math.round(logIdx ?? displayBars.length - 1)));
+        const barTime = displayBars[barIdx].time;
+        const list = getStockDrawings(state.symbol);
+
+        if (state.drawMode === "hline") {
+          list.push({ id: Date.now(), type: "hline", price: Number(priceVal.toFixed(2)) });
+          setStockDrawings(state.symbol, list);
+          renderCharts(a, studyBox, patterns);
+        } else if (state.drawMode === "trend") {
+          if (!state.draftTrendStart) {
+            state.draftTrendStart = { time: barTime, price: Number(priceVal.toFixed(2)) };
+            drawCleanOverlay();
+            if (drawHintEl) drawHintEl.textContent = "Trendline: Tap end point on chart";
+          } else {
+            list.push({
+              id: Date.now(),
+              type: "trend",
+              p1: state.draftTrendStart,
+              p2: { time: barTime, price: Number(priceVal.toFixed(2)) }
+            });
+            state.draftTrendStart = null;
+            setStockDrawings(state.symbol, list);
+            drawCleanOverlay();
+            if (drawHintEl) drawHintEl.textContent = `Saved Drawings: ${list.length}`;
+          }
+        }
+      };
+    }
+
     const rsChart = LightweightCharts.createChart(rsContainer, {
-      layout: { background: { color: "#0b0f17" }, textColor: "#9fb0cc" },
-      grid: { vertLines: { color: "rgba(148, 163, 184, 0.03)" }, horzLines: { color: "rgba(148, 163, 184, 0.04)" } },
-      rightPriceScale: { borderColor: "#1e293b" },
-      timeScale: { borderColor: "#1e293b", visible: false }
+      layout: { background: { color: "#131722" }, textColor: "#d1d4dc" },
+      grid: { vertLines: { color: "rgba(42, 46, 57, 0.35)" }, horzLines: { color: "rgba(42, 46, 57, 0.35)" } },
+      rightPriceScale: { borderColor: "#2a2e39" },
+      timeScale: { borderColor: "#2a2e39", visible: false }
     });
     state.rsChart = rsChart;
 
@@ -1621,7 +1796,7 @@
 
     if (capRs.rsLine && capRs.rsLine.length) {
       const rsSeries = rsChart.addLineSeries({
-        color: capRs.rsNewHigh ? "#22c55e" : "#38bdf8",
+        color: capRs.rsNewHigh ? "#26a69a" : "#2962ff",
         lineWidth: 2,
         priceLineVisible: false
       });
@@ -1635,13 +1810,13 @@
         : `vs ${bench.label} · ${exText}`;
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
-      if (initRange && !isWeekly) {
+      if (initRange && !isWeekly && !isMonthly) {
         rsChart.timeScale().setVisibleLogicalRange(initRange);
       } else {
         rsChart.timeScale().fitContent();
       }
 
-      if (!isWeekly) {
+      if (!isWeekly && !isMonthly) {
         let syncing = false;
         chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
           if (syncing || !range) return;
@@ -1918,8 +2093,38 @@
       btn.classList.add("active");
       state.timeframe = btn.dataset.tf;
       state.visibleDays = Number(btn.dataset.days);
+      saveCurrentViewPrefs();
       if (state.analysis) renderCharts(state.analysis);
     });
+  });
+
+  document.querySelectorAll(".draw-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".draw-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.drawMode = btn.dataset.draw || "none";
+      state.draftTrendStart = null;
+      if (state.analysis) renderCharts(state.analysis);
+    });
+  });
+
+  document.getElementById("undoDrawingBtn")?.addEventListener("click", () => {
+    if (state.draftTrendStart) {
+      state.draftTrendStart = null;
+      if (state.redrawOverlay) requestAnimationFrame(state.redrawOverlay);
+      return;
+    }
+    const list = getStockDrawings(state.symbol);
+    if (!list.length) return;
+    list.pop();
+    setStockDrawings(state.symbol, list);
+    if (state.analysis) renderCharts(state.analysis);
+  });
+
+  document.getElementById("clearDrawingsBtn")?.addEventListener("click", () => {
+    state.draftTrendStart = null;
+    setStockDrawings(state.symbol, []);
+    if (state.analysis) renderCharts(state.analysis);
   });
 
   document.getElementById("togCleanChart").addEventListener("change", () => {
@@ -2356,6 +2561,18 @@
       }
     });
   }
+
+  const savedPrefs = loadCurrentViewPrefs();
+  if (savedPrefs?.timeframe && ["D", "W", "M"].includes(savedPrefs.timeframe)) {
+    state.timeframe = savedPrefs.timeframe;
+  }
+  if (typeof savedPrefs?.visibleDays === "number" && savedPrefs.visibleDays > 0) {
+    state.visibleDays = savedPrefs.visibleDays;
+  }
+  document.querySelectorAll(".tf-btn").forEach((b) => {
+    const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;
+    b.classList.toggle("active", Boolean(match));
+  });
 
   const initParams = new URLSearchParams(window.location.search);
   const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
