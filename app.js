@@ -229,26 +229,28 @@
   }
 
   function getBenchmarkForStock(metaOrRow) {
-    const cap = String(
+    const rawCap = String(
       metaOrRow?.capSegment ||
       metaOrRow?.capCategory ||
       metaOrRow?.sector ||
       ""
-    ).toUpperCase();
+    ).toLowerCase();
 
     const niftyFallback = state.nifty10yBars || state.niftyDailyBars || null;
 
-    if (cap.includes("LARGE") || cap.includes("NIFTY 50")) {
-      return { label: "Nifty 50", bars: niftyFallback };
+    if (rawCap.includes("large") || rawCap.includes("nifty 50")) {
+      return { key: "LARGE", label: "Nifty 50", bars: niftyFallback };
     }
-    if (cap.includes("MID")) {
+    if (rawCap.includes("mid")) {
       return {
-        label: state.midcapBars?.length ? "Nifty Midcap 100" : "Nifty 50 (Midcap Fallback)",
+        key: "MID",
+        label: state.midcapBars?.length ? "Nifty Midcap 100" : "Nifty Midcap 100 (Nifty 50 Fallback)",
         bars: state.midcapBars?.length ? state.midcapBars : niftyFallback
       };
     }
     return {
-      label: state.smallcapBars?.length ? "Nifty Smallcap 100" : "Nifty 50 (Smallcap Fallback)",
+      key: "SMALL",
+      label: state.smallcapBars?.length ? "Nifty Smallcap 100" : "Nifty Smallcap 100 (Nifty 50 Fallback)",
       bars: state.smallcapBars?.length ? state.smallcapBars : niftyFallback
     };
   }
@@ -313,6 +315,67 @@
       : Math.max(1, Math.min(99, Math.round(50 + excess12M * 0.8)));
 
     return { rsLine, excess12M, rsScore, rsNewHigh };
+  }
+
+  function detectBullopediaSetupLogic(bars, analysis, patterns) {
+    if (!Array.isArray(bars) || bars.length < 25) {
+      return {
+        setupName: "Scanning Structure",
+        bullopediaLogic: "Bullopedia Logic: Need more bars"
+      };
+    }
+
+    const last = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const gapPct = prev && prev.close > 0 ? ((last.open - prev.close) / prev.close) * 100 : 0;
+    const ext50 = Number(analysis?.indicators?.current?.ext50Pct ?? 0);
+    const volRatio = Number(analysis?.indicators?.current?.volRatio ?? 1);
+    const pivot = Number(analysis?.vcp?.pivotPrice || 0);
+    const abovePivotPct = pivot > 0 ? ((last.close - pivot) / pivot) * 100 : 0;
+
+    let setupName = "1) Big Base / SEPA";
+    if (gapPct >= 8 || bars.slice(-5).some((b, idx, arr) => {
+      const pBar = arr[idx - 1];
+      return pBar && pBar.close > 0 && ((b.open - pBar.close) / pBar.close) * 100 >= 8;
+    })) {
+      setupName = "4) EP (Gap-Up / Earnings)";
+    } else if (analysis?.isIpoMode) {
+      setupName = "6) IPO Base";
+    } else if (patterns?.flagPattern) {
+      setupName = "3) Flag / Character Change";
+    } else {
+      const recent20 = bars.slice(-20);
+      const minLow20 = Math.min(...recent20.map((b) => b.low));
+      const maxHigh20 = Math.max(...recent20.map((b) => b.high));
+      const hadUndercut = recent20.slice(0, -3).some((b) => b.low <= minLow20 * 1.01) && last.close > minLow20 * 1.05;
+      if (hadUndercut && ((maxHigh20 - minLow20) / maxHigh20) * 100 >= 10) {
+        setupName = "7) Shakeout & Tightness";
+      } else {
+        const closes = bars.map((b) => b.close);
+        const ema10 = calcEmaLast(closes, 10);
+        const ema20 = calcEmaLast(closes, 20);
+        if (ema10 && ema20 && last.close >= ema20 * 0.98 && last.close <= ema10 * 1.04 && Number(analysis?.stage?.code) === 2) {
+          setupName = "5) 10/20 EMA Pullback";
+        } else if (Number(analysis?.vcp?.baseWeeks || 0) >= 12) {
+          setupName = "2) Continuation Base (3-6M)";
+        }
+      }
+    }
+
+    let bullopediaLogic = "Bullopedia Logic: Stage 2 + Base Check";
+    if (ext50 > 18 || abovePivotPct > 6) {
+      bullopediaLogic = "Bullopedia Logic: Extended — Wait Pullback";
+    } else if (pivot > 0 && last.close >= pivot && volRatio >= 1.4) {
+      bullopediaLogic = `Bullopedia Logic: Breakout + Vol (${volRatio.toFixed(1)}x)`;
+    } else if (pivot > 0 && last.close < pivot && abovePivotPct >= -6) {
+      bullopediaLogic = `Bullopedia Logic: Stalk Pivot (${volRatio.toFixed(1)}x)`;
+    } else if (Number(analysis?.stage?.code) === 2) {
+      bullopediaLogic = "Bullopedia Logic: Stage 2 Tightness Watch";
+    } else {
+      bullopediaLogic = "Bullopedia Logic: Non-Stage-2 Zone";
+    }
+
+    return { setupName, bullopediaLogic };
   }
 
   function extractSectorName(r) {
@@ -1086,8 +1149,11 @@
   }
 
   async function ensureCapBenchmarkBars() {
+    const smallSyms = ["^CNXSC", "^CNXSMCP", "NIFTYSMALLCAP100.NS", "NIFTY_SMALLCAP_100.NS"];
+    const midSyms = ["^CRSMID", "^NSEMDCP100", "NIFTYMIDCAP100.NS", "NIFTY_MIDCAP_100.NS"];
+
     if (!state.smallcapBars) {
-      for (const sym of ["^CNXSC", "^CNXSMCP", "NIFTY_SMALLCAP_100.NS"]) {
+      for (const sym of smallSyms) {
         try {
           const p = await fetchChartBars(sym, "1y");
           if (p?.bars?.length >= 15) {
@@ -1098,7 +1164,7 @@
       }
     }
     if (!state.midcapBars) {
-      for (const sym of ["^CRSMID", "^NSEMDCP100", "NIFTY_MIDCAP_100.NS"]) {
+      for (const sym of midSyms) {
         try {
           const p = await fetchChartBars(sym, "1y");
           if (p?.bars?.length >= 15) {
@@ -1341,6 +1407,38 @@
     takeawayEl.textContent = studyBox.takeaway;
   }
 
+  function applyMinerviniTechnicalSetup() {
+    const toggleIdsToEnable = [
+      "togEma10",
+      "togEma20",
+      "togSma50",
+      "togSma150",
+      "togSma200",
+      "togVolAvg",
+      "togVcpLines"
+    ];
+
+    for (const id of toggleIdsToEnable) {
+      const el = document.getElementById(id);
+      if (el) el.checked = true;
+    }
+
+    state.timeframe = "D";
+    state.visibleDays = 252;
+    saveCurrentViewPrefs();
+
+    document.querySelectorAll(".tf-btn").forEach((b) => {
+      const is1Y = b.dataset.tf === "D" && Number(b.dataset.days) === 252;
+      b.classList.toggle("active", is1Y);
+    });
+
+    if (state.analysis) {
+      renderCharts(state.analysis);
+    }
+  }
+
+  document.getElementById("minerviniTechBtn")?.addEventListener("click", applyMinerviniTechnicalSetup);
+
   function renderCharts(a, studyBox = state.studyBox, patterns = state.patterns) {
     const mainContainer = document.getElementById("mainChart");
     const rsContainer = document.getElementById("rsChart");
@@ -1374,6 +1472,8 @@
     if (!displayBars.length) return;
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
+    const bpLogic = detectBullopediaSetupLogic(displayBars, a, patterns);
+
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
     if (tightnessPillEl) {
       const legsStr = a.vcp?.contractions?.length
@@ -1478,31 +1578,32 @@
       const volLine = chart.addLineSeries({
         priceScaleId: "volume",
         color: "#e2e8f0",
-        lineWidth: 1.2,
+        lineWidth: 1.4,
         priceLineVisible: false,
         lastValueVisible: false
       });
       volLine.setData(volAvgOut);
     }
 
+    // Thick & dark 10 EMA and 20 EMA lines
     if (document.getElementById("togEma10")?.checked) {
-      const e10 = chart.addLineSeries({ color: "#ff6d00", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
+      const e10 = chart.addLineSeries({ color: "#65a30d", lineWidth: 3, priceLineVisible: false, lastValueVisible: false });
       e10.setData(calcEma(displayBars, ema10Period));
     }
     if (document.getElementById("togEma20")?.checked) {
-      const e20 = chart.addLineSeries({ color: "#10b981", lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
+      const e20 = chart.addLineSeries({ color: "#0f766e", lineWidth: 3, priceLineVisible: false, lastValueVisible: false });
       e20.setData(calcEma(displayBars, ema20Period));
     }
     if (document.getElementById("togSma50")?.checked) {
-      const s50 = chart.addLineSeries({ color: "#2962ff", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s50 = chart.addLineSeries({ color: "#16a34a", lineWidth: 3, priceLineVisible: false, lastValueVisible: false });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150")?.checked) {
-      const s150 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1.3, priceLineVisible: false, lastValueVisible: false });
+      const s150 = chart.addLineSeries({ color: "#d97706", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200")?.checked) {
-      const s200 = chart.addLineSeries({ color: "#e879f9", lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
+      const s200 = chart.addLineSeries({ color: "#1d4ed8", lineWidth: 3, priceLineVisible: false, lastValueVisible: false });
       s200.setData(calcSma(displayBars, sma200Period));
     }
 
@@ -1511,7 +1612,7 @@
         candleSeries.createPriceLine({
           price: d.price,
           color: "#2962ff",
-          lineWidth: 2,
+          lineWidth: 2.5,
           lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
           title: `LVL ₹${d.price.toFixed(1)}`
@@ -1534,22 +1635,24 @@
     }
 
     if (showDrawings) {
+      // Dark green solid Entry / Pivot line
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
-          color: "#f8fafc",
-          lineWidth: 1.8,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
+          color: "#15803d",
+          lineWidth: 3,
+          lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
-          title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
+          title: `ENTRY / PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
         });
       }
+      // Dark red solid Stop Loss line
       if (a.buySell?.sell?.hardStop) {
         candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
-          color: "#ef5350",
-          lineWidth: 1.8,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
+          color: "#b91c1c",
+          lineWidth: 3,
+          lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
           title: `STOP LOSS ₹${a.buySell.sell.hardStop.toFixed(1)}`
         });
@@ -1557,8 +1660,8 @@
       if (a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
           price: a.mentor.tradePlan.target2R,
-          color: "#26a69a",
-          lineWidth: 1.4,
+          color: "#16a34a",
+          lineWidth: 1.6,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: `TARGET 2R ₹${a.mentor.tradePlan.target2R.toFixed(1)}`
@@ -1567,8 +1670,8 @@
       if (!isClean && a.mentor?.tradePlan?.target3R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
           price: a.mentor.tradePlan.target3R,
-          color: "#4ade80",
-          lineWidth: 1.2,
+          color: "#22c55e",
+          lineWidth: 1.4,
           lineStyle: LightweightCharts.LineStyle.Dotted,
           axisLabelVisible: true,
           title: `TARGET 3R ₹${a.mentor.tradePlan.target3R.toFixed(1)}`
@@ -1613,7 +1716,7 @@
         : "";
       const tightLbl = tightMetrics.tightnessScore != null ? ` · Tightness ${tightMetrics.tightnessScore}/100` : "";
       if (topTicker) {
-        topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${tfTag}) · ${escapeHtml(a.stage.name)}${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
+        topTicker.innerHTML = `<strong style="font-size:13px;">${escapeHtml(a.symbol.replace(".NS", ""))}</strong> (${tfTag}) · <strong style="color:#4ade80;font-weight:800;">${escapeHtml(a.stage.name)}</strong>${escapeHtml(vcpSeq)}${escapeHtml(tightLbl)} · <strong>${escapeHtml(bpLogic.setupName)}</strong> · <span style="color:#93c5fd;">${escapeHtml(bpLogic.bullopediaLogic)}</span> &nbsp;|&nbsp; C ${lastDisp.close.toFixed(1)} V ${volStr}`;
         topTicker.classList.remove("hidden");
       }
     } else {
@@ -1625,9 +1728,10 @@
         chartHud.innerHTML = `
           <div class="chart-hud-row">
             <strong>${escapeHtml(a.symbol)} (${tfTag})</strong>
-            <span>${escapeHtml(a.stage.name)}</span>
+            <strong style="color:#4ade80;font-weight:800;">${escapeHtml(a.stage.name)}</strong>
             <span style="color:var(--amber)">${escapeHtml(legsText)}</span>
             <span style="color:var(--green)">Tightness: ${tightMetrics.tightnessScore ?? "--"}/100</span>
+            <span style="color:#93c5fd;">${escapeHtml(bpLogic.setupName)} · ${escapeHtml(bpLogic.bullopediaLogic)}</span>
           </div>
         `;
         chartHud.classList.remove("hidden");
@@ -1656,7 +1760,8 @@
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
-      if ((!showDrawings && !showPatterns && !currentSaved.length && !state.draftTrendStart) || !displayBars.length) {
+      const isStage2 = Number(a?.stage?.code) === 2;
+      if ((!showDrawings && !showPatterns && !currentSaved.length && !state.draftTrendStart && !isStage2) || !displayBars.length) {
         overlaySvg.innerHTML = "";
         return;
       }
@@ -1665,6 +1770,14 @@
       if (!w || !h) return;
 
       let svgParts = [];
+
+      // Bold STAGE 2 badge in top-left of chart area
+      if (isStage2) {
+        svgParts.push(`
+          <rect x="12" y="36" width="116" height="24" rx="6" fill="rgba(21, 128, 61, 0.92)" stroke="#4ade80" stroke-width="1.2" />
+          <text x="70" y="52" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2</text>
+        `);
+      }
 
       for (const d of currentSaved) {
         if (d.type === "trend" && d.p1 && d.p2) {
@@ -1675,7 +1788,7 @@
           if (x1 != null && x2 != null && y1 != null && y2 != null) {
             svgParts.push(`
               <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
-                    stroke="#2962ff" stroke-width="2.2" />
+                    stroke="#2962ff" stroke-width="2.5" />
               <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="#2962ff" />
               <circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="#2962ff" />
             `);
@@ -1702,7 +1815,7 @@
           const midX = (xBaseStart + xBaseEnd) / 2;
           svgParts.push(`
             <line x1="${xBaseStart.toFixed(1)}" y1="${by.toFixed(1)}" x2="${xBaseEnd.toFixed(1)}" y2="${by.toFixed(1)}"
-                  stroke="#e2e8f0" stroke-width="1.4" />
+                  stroke="#e2e8f0" stroke-width="1.6" />
             <rect x="${(midX - 66).toFixed(1)}" y="${(by + 5).toFixed(1)}" width="132" height="18" rx="5" fill="#0284c7" />
             <text x="${midX.toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VCP BASE (${tightMetrics.tightnessScore ?? "--"}/100)</text>
           `);
