@@ -379,10 +379,17 @@
     let midcapTrend = null;
     if (Array.isArray(mcBars) && mcBars.length >= 12) {
       const closes = mcBars.map((b) => b.close);
-      const ema10 = calcEmaLast(closes, 10);
+      const ema10Series = calcEmaSeries(closes, 10);
       const lastClose = closes[closes.length - 1];
-      if (ema10 != null) {
-        midcapTrend = lastClose >= ema10 ? "Above 10 EMA" : "Below 10 EMA";
+      const lastEma = ema10Series[ema10Series.length - 1];
+      const prevEma = ema10Series[ema10Series.length - 2];
+      const rising = lastEma != null && prevEma != null && lastEma > prevEma;
+      if (lastEma != null) {
+        midcapTrend = lastClose > lastEma && rising
+          ? "FAVOURABLE (Above Rising 10 EMA)"
+          : lastClose >= lastEma
+          ? "MIXED (Above 10 EMA)"
+          : "CAUTIOUS / WEAK (Below 10 EMA)";
       }
     }
 
@@ -394,6 +401,27 @@
       return e10 != null && b[b.length - 1].close > e10;
     }).length;
     const above10EmaPct = validRows.length > 0 ? Number(((above10Count / validRows.length) * 100).toFixed(1)) : null;
+
+    if (!midcapTrend && validRows.length > 0) {
+      const midRows = validRows.filter((r) => {
+        const tag = `${r.metaExtra?.capSegment || ""} ${r.metaExtra?.sector || ""} ${r.sector || ""}`;
+        return /\bmid\b|midcap/i.test(tag);
+      });
+      if (midRows.length > 0) {
+        const midAbove = midRows.filter((r) => {
+          const b = r._bars;
+          if (!Array.isArray(b) || b.length < 11) return false;
+          const e10 = calcEmaLast(b.map((x) => x.close), 10);
+          return e10 != null && b[b.length - 1].close > e10;
+        }).length;
+        const midPct = Number(((midAbove / midRows.length) * 100).toFixed(1));
+        midcapTrend = midPct >= 55
+          ? `FAVOURABLE BREADTH (${midPct}% > 10 EMA)`
+          : `CAUTIOUS BREADTH (${midPct}% > 10 EMA)`;
+      } else if (above10EmaPct != null) {
+        midcapTrend = `UNIVERSE PROXY (${above10EmaPct}% > 10 EMA)`;
+      }
+    }
 
     if (!smallcapRegime) {
       if (above10EmaPct != null) {
@@ -825,7 +853,7 @@
 
   async function ensureCapBenchmarkBars() {
     if (!state.smallcapBars) {
-      for (const sym of ["^CNXSC", "NIFTY_SMALLCAP_100.NS"]) {
+      for (const sym of ["^CNXSC", "^CNXSMCP", "NIFTY_SMALLCAP_100.NS"]) {
         try {
           const p = await fetchChartBars(sym, "1y");
           if (p?.bars?.length >= 15) {
@@ -836,7 +864,7 @@
       }
     }
     if (!state.midcapBars) {
-      for (const sym of ["^CRSMID", "NIFTY_MIDCAP_100.NS"]) {
+      for (const sym of ["^CRSMID", "^NSEMDCP100", "NIFTY_MIDCAP_100.NS"]) {
         try {
           const p = await fetchChartBars(sym, "1y");
           if (p?.bars?.length >= 15) {
