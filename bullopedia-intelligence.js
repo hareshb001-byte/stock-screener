@@ -129,7 +129,6 @@
       if (bv == null) return -1;
       if (typeof av === 'number' && typeof bv === 'number') {
         if (av !== bv) return state.sortAsc ? av - bv : bv - av;
-        // Tie-breaker: higher convictionScore first
         return (b.convictionScore ?? -1) - (a.convictionScore ?? -1);
       }
       return state.sortAsc
