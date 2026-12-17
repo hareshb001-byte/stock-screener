@@ -147,23 +147,34 @@
     return ((cur - past) / past) * 100;
   }
 
+  function extractSectorName(r) {
+    const rawSec = r?.metaExtra?.sector || r?.sector || "";
+    const cleaned = String(rawSec).split("·").pop().trim();
+    if (cleaned && cleaned.toLowerCase() !== "nse equity" && cleaned.toLowerCase() !== "nse") {
+      return cleaned;
+    }
+    const cap = r?.metaExtra?.capSegment;
+    if (cap) return `${cap} Universe`;
+    return "NSE Equity Universe";
+  }
+
   function buildSectorsFromRadar(results, niftyBars) {
-    if (!Array.isArray(results) || !results.length) return [];
+    const list = Array.isArray(results) && results.length ? results : (state.analysis && state.dailyBars.length ? [{ ...state.analysis, _bars: state.dailyBars }] : []);
+    if (!list.length) return [];
+
     const n1m = calcReturnPct(niftyBars, 21) ?? 0;
     const n3m = calcReturnPct(niftyBars, 63) ?? 0;
     const n6m = calcReturnPct(niftyBars, 126) ?? 0;
 
     const groups = new Map();
-    for (const r of results) {
-      const rawSec = r.metaExtra?.sector || r.sector || "NSE Equity";
-      const secName = String(rawSec).split("·").pop().trim() || "NSE Equity";
+    for (const r of list) {
+      const secName = extractSectorName(r);
       if (!groups.has(secName)) groups.set(secName, []);
       groups.get(secName).push(r);
     }
 
     const sectorList = [];
     for (const [name, items] of groups.entries()) {
-      if (items.length < 2 && groups.size > 1) continue;
       const r1mArr = items.map((x) => calcReturnPct(x._bars, 21)).filter((v) => v != null);
       const r3mArr = items.map((x) => calcReturnPct(x._bars, 63)).filter((v) => v != null);
       const r6mArr = items.map((x) => calcReturnPct(x._bars, 126)).filter((v) => v != null);
@@ -216,7 +227,8 @@
           : "LAGGING";
 
       sectorList.push({
-        name,
+        name: `${name} (${items.length})`,
+        _baseName: name,
         quadrant,
         score,
         rs1m: rs1m != null ? `${rs1m >= 0 ? "+" : ""}${rs1m}%` : null,
@@ -383,10 +395,20 @@
     }).length;
     const above10EmaPct = validRows.length > 0 ? Number(((above10Count / validRows.length) * 100).toFixed(1)) : null;
 
-    if (!smallcapRegime && above10EmaPct != null) {
-      smallcapRegime = above10EmaPct >= 55
-        ? `FAVOURABLE BREADTH (${above10EmaPct}% > 10 EMA)`
-        : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
+    if (!smallcapRegime) {
+      if (above10EmaPct != null) {
+        smallcapRegime = above10EmaPct >= 55
+          ? `FAVOURABLE BREADTH (${above10EmaPct}% > 10 EMA)`
+          : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
+      } else if (Array.isArray(state.dailyBars) && state.dailyBars.length >= 11) {
+        const closes = state.dailyBars.map((b) => b.close);
+        const e10 = calcEmaLast(closes, 10);
+        if (e10 != null) {
+          smallcapRegime = closes[closes.length - 1] > e10
+            ? `STOCK PROXY: ABOVE 10 EMA (${state.symbol.replace(".NS", "")})`
+            : `STOCK PROXY: BELOW 10 EMA (${state.symbol.replace(".NS", "")})`;
+        }
+      }
     }
 
     return { smallcapRegime, midcapTrend, above10EmaPct };
@@ -402,7 +424,7 @@
         : "Nifty Smallcap 100";
     const metrics = computeTightnessAndEntry(bars, analysis);
     const rawSec = metaExtra.sector || state.stockMeta.sector || "NSE Equity";
-    const secName = String(rawSec).split("·").pop().trim() || "NSE Equity";
+    const secName = extractSectorName({ ...analysis, metaExtra: { ...metaExtra, sector: rawSec } });
     const sectorRank = sectorRankMap && sectorRankMap.has(secName) ? sectorRankMap.get(secName) : null;
 
     return {
@@ -432,7 +454,7 @@
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
-    const sectorRankMap = new Map(sectors.map((s) => [s.name, s.rank]));
+    const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
     const rows = [];
     const seen = new Set();
@@ -1610,556 +1632,4 @@
     const rsNoteEl = document.getElementById("rsLineNote");
     if (a.rs.rsLine && a.rs.rsLine.length) {
       const rsSeries = rsChart.addLineSeries({
-        color: a.rs.rsNewHigh ? "#10b981" : "#38bdf8",
-        lineWidth: 2,
-        priceLineVisible: false
-      });
-      rsSeries.setData(a.rs.rsLine);
-
-      rsNoteEl.textContent = a.rs.rsNewHigh
-        ? `RS New 52W High! (12M Excess: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}% vs Nifty)`
-        : `12M vs Nifty 50: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}%`;
-
-      const initRange = chart.timeScale().getVisibleLogicalRange();
-      if (initRange && !isWeekly) {
-        rsChart.timeScale().setVisibleLogicalRange(initRange);
-      } else {
-        rsChart.timeScale().fitContent();
-      }
-
-      if (!isWeekly) {
-        let syncing = false;
-        chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-          if (syncing || !range) return;
-          syncing = true;
-          rsChart.timeScale().setVisibleLogicalRange(range);
-          syncing = false;
-        });
-      }
-    } else {
-      rsNoteEl.textContent = "Nifty 50 benchmark unavailable";
-    }
-  }
-
-  function renderMetrics(a) {
-    const c = a.indicators.current;
-    const metrics = [
-      { k: "52-Week High", v: fmtInr(c.high52), cls: "" },
-      { k: "52-Week Low", v: fmtInr(c.low52), cls: "" },
-      {
-        k: "From 52W High",
-        v: `-${c.pctBelowHigh52.toFixed(1)}%`,
-        cls: c.pctBelowHigh52 <= 15 ? "good" : c.pctBelowHigh52 <= 25 ? "warn" : "bad"
-      },
-      {
-        k: "Above 52W Low",
-        v: `+${c.pctAboveLow52.toFixed(1)}%`,
-        cls: c.pctAboveLow52 >= 30 ? "good" : "warn"
-      },
-      {
-        k: "Ext. vs 50-SMA",
-        v: `${c.ext50Pct >= 0 ? "+" : ""}${c.ext50Pct.toFixed(1)}%`,
-        cls: c.ext50Pct >= 0 && c.ext50Pct <= 15 ? "good" : c.ext50Pct > 20 ? "bad" : "warn"
-      },
-      {
-        k: "Today Volume",
-        v: `${c.volRatio.toFixed(2)}x 50D Avg`,
-        cls: c.volRatio >= 1.4 && a.changePct > 0 ? "good" : ""
-      },
-      { k: "20-Day ADR %", v: `${c.adr20Pct.toFixed(2)}%`, cls: c.adr20Pct <= 5 ? "good" : "warn" },
-      {
-        k: "Accum / Dist (25D)",
-        v: `${c.accumDays} Accum / ${c.distDays} Dist`,
-        cls: c.accumDays >= c.distDays ? "good" : "bad"
-      },
-      { k: "Pocket Pivots (25D)", v: `${c.pocketPivots}`, cls: c.pocketPivots > 0 ? "good" : "" },
-      {
-        k: "10D Vol Dry-Up",
-        v: `${a.vcp.dryUpPct.toFixed(0)}% of 50D`,
-        cls: a.vcp.dryUpPct <= 75 ? "good" : "warn"
-      }
-    ];
-
-    document.getElementById("metricsGrid").innerHTML = metrics
-      .map(
-        (m) => `
-      <div class="metric-item">
-        <div class="metric-k">${escapeHtml(m.k)}</div>
-        <div class="metric-v ${m.cls}">${escapeHtml(m.v)}</div>
-      </div>`
-      )
-      .join("");
-  }
-
-  function renderVcpTable(a) {
-    const vcp = a.vcp;
-    const badge = document.getElementById("vcpSummaryBadge");
-    badge.textContent = vcp.isHighTightFlag ? "High Tight Flag Candidate!" : `${vcp.quality} · Base ${vcp.baseDepthPct.toFixed(1)}% / ${vcp.baseWeeks}W`;
-
-    const wrap = document.getElementById("vcpTableWrap");
-    if (!vcp.contractions.length) {
-      wrap.innerHTML = `<p class="muted-note">No clear multi-leg pullback contractions detected in the recent consolidation window. Right-side 5D range: ${vcp.last5RangePct.toFixed(1)}%.</p>`;
-      return;
-    }
-
-    wrap.innerHTML = `
-      <table class="vcp-table">
-        <thead>
-          <tr>
-            <th>Leg</th>
-            <th>Peak → Trough</th>
-            <th>Depth %</th>
-            <th>Duration</th>
-            <th>Avg Vol vs 50D</th>
-            <th>Dates</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${vcp.contractions
-            .map(
-              (c, i) => `
-            <tr>
-              <td><strong>T${i + 1}</strong></td>
-              <td>${fmtInr(c.peakPrice)} → ${fmtInr(c.troughPrice)}</td>
-              <td style="color:${c.depthPct <= 8 ? "var(--green)" : c.depthPct <= 16 ? "var(--amber)" : "var(--red)"}; font-weight:700;">-${c.depthPct.toFixed(1)}%</td>
-              <td>${c.days} days</td>
-              <td style="color:${c.volVs50Pct <= 80 ? "var(--green)" : "var(--text-muted)"}">${c.volVs50Pct.toFixed(0)}%</td>
-              <td class="muted-note">${c.peakTime} → ${c.troughTime}</td>
-            </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>
-    `;
-  }
-
-  function renderBuySell(a) {
-    const bs = a.buySell;
-    if (!bs) return;
-
-    const pill = document.getElementById("buySellSignalBadge");
-    pill.textContent = bs.actionSignal;
-    pill.className = `signal-pill signal-${bs.actionTone}`;
-
-    const gate = document.getElementById("minerviniGateBanner");
-    if (bs.minerviniQualified) {
-      gate.className = "gate-banner gate-pass";
-      gate.textContent = a.isIpoMode
-        ? `MINERVINI IPO PRIMARY BASE QUALIFIED (${a.barsCount} trading days): Holding post-IPO Stage 2 structure — eligible for SEPA Buy/Sell tracking.`
-        : `MINERVINI QUALIFIED STOCK: Passes ${a.passedCount}/8 Trend Template rules in Stage 2 — eligible for SEPA Buy/Sell tracking.`;
-    } else {
-      gate.className = "gate-banner gate-fail";
-      gate.textContent = a.isIpoMode
-        ? `REJECTED BY MINERVINI IPO FILTER (${a.barsCount} trading days): ${a.stage.name}. Wait for post-IPO reclaim of 20-EMA/50-SMA.`
-        : `REJECTED BY MINERVINI FILTER: Only ${a.passedCount}/8 Trend Template rules passed (${a.stage.name}). Strict rule: Do NOT buy non-Stage-2 stocks.`;
-    }
-
-    document.getElementById("buyStatusText").textContent = bs.buy.status;
-    document.getElementById("buyReasonText").textContent = bs.buy.reason;
-    document.getElementById("buyRulesList").innerHTML = bs.buy.rules
-      .map((r) => `<li>${escapeHtml(r)}</li>`)
-      .join("");
-
-    document.getElementById("sellStatusText").textContent = bs.sell.status;
-    document.getElementById("sellRulesList").innerHTML = bs.sell.rules
-      .map(
-        (rule) => `
-      <div class="sell-rule-row">
-        <div class="sell-rule-top">
-          <span>${escapeHtml(rule.label)}</span>
-          <span class="sell-rule-price">${escapeHtml(rule.price)}</span>
-        </div>
-        <div class="sell-rule-note">${escapeHtml(rule.note)}</div>
-      </div>`
-      )
-      .join("");
-  }
-
-  function renderMentor(a) {
-    document.getElementById("mentorHeadline").innerHTML = formatMarkdownInline(a.mentor.headline);
-    document.getElementById("mentorBullets").innerHTML = a.mentor.bullets
-      .map((b) => `<div class="mentor-bullet">${formatMarkdownInline(b)}</div>`)
-      .join("");
-    document.getElementById("mentorChecklist").innerHTML = a.mentor.checklistNext
-      .map((item) => `<li>${escapeHtml(item)}</li>`)
-      .join("");
-  }
-
-  function renderTradePlan(a) {
-    const p = a.mentor.tradePlan;
-    const eligEl = document.getElementById("planEligibility");
-    eligEl.textContent = p.eligible ? "Setup Active / Stalkable" : "Wait / Reference Only";
-    eligEl.style.color = p.eligible ? "var(--green)" : "var(--amber)";
-
-    const cells = [
-      { k: a.vcp.pivotType || "Pivot Entry", v: fmtInr(p.pivot), c: "var(--green)" },
-      { k: "Max Buy Zone (+5%)", v: fmtInr(p.buyZoneMax), c: "var(--accent)" },
-      { k: "Hard Stop-Loss", v: fmtInr(p.stop), c: "var(--red)" },
-      { k: "Technical Risk %", v: `${p.riskPct.toFixed(2)}%`, c: p.riskPct <= 8 ? "var(--green)" : "var(--amber)" },
-      { k: "2R Target", v: fmtInr(p.target2R), c: "var(--text)" },
-      { k: "3R Target", v: fmtInr(p.target3R), c: "var(--text)" }
-    ];
-
-    document.getElementById("tradeLevelsGrid").innerHTML = cells
-      .map(
-        (c) => `
-      <div class="level-cell">
-        <span>${escapeHtml(c.k)}</span>
-        <strong style="color:${c.c}">${escapeHtml(c.v)}</strong>
-      </div>`
-      )
-      .join("");
-
-    updateSizer();
-  }
-
-  function updateSizer() {
-    if (!state.analysis) return;
-    const p = state.analysis.mentor.tradePlan;
-    const cap = Math.max(0, Number(capitalInput.value) || 0);
-    const riskPct = Math.max(0.1, Number(riskInput.value) || 1);
-
-    const maxRupeeRisk = cap * (riskPct / 100);
-    const riskPerShare = Math.max(0.05, p.pivot - p.stop);
-    const shares = Math.floor(maxRupeeRisk / riskPerShare);
-    const posValue = shares * p.pivot;
-    const allocPct = cap > 0 ? (posValue / cap) * 100 : 0;
-
-    document.getElementById("sizerOutput").innerHTML = `
-      <div class="sizer-stat">
-        <span>NSE Qty (Shares)</span>
-        <strong>${shares.toLocaleString("en-IN")}</strong>
-      </div>
-      <div class="sizer-stat">
-        <span>Position Size</span>
-        <strong>${fmtInr(posValue)} (${allocPct.toFixed(1)}%)</strong>
-      </div>
-      <div class="sizer-stat">
-        <span>Max Loss @ Stop</span>
-        <strong style="color:var(--red)">-${fmtInr(shares * riskPerShare)}</strong>
-      </div>
-    `;
-  }
-
-  function renderTrendTemplate(a) {
-    document.getElementById("templateBadge").textContent = `${a.passedCount} / 8 PASS`;
-    document.getElementById("trendTemplateList").innerHTML = a.trendTemplate
-      .map(
-        (t) => `
-      <div class="tpl-row">
-        <div class="tpl-left">
-          <span class="tpl-icon">${t.pass ? "✅" : "❌"}</span>
-          <div>
-            <div class="tpl-title">${t.id}. ${escapeHtml(t.title)}</div>
-            <div class="tpl-actual">${escapeHtml(t.actual)}</div>
-          </div>
-        </div>
-        <span class="tpl-badge ${t.pass ? "tpl-pass" : "tpl-fail"}">${t.pass ? "PASS" : "FAIL"}</span>
-      </div>`
-      )
-      .join("");
-  }
-
-  searchInput.addEventListener("input", handleSearchInput);
-  searchInput.addEventListener("keydown", (e) => {
-    const items = state.dropdownItems;
-    if (e.key === "ArrowDown" && items.length) {
-      e.preventDefault();
-      state.activeDropdownIdx = Math.min(items.length - 1, state.activeDropdownIdx + 1);
-      updateDropdownHighlight();
-    } else if (e.key === "ArrowUp" && items.length) {
-      e.preventDefault();
-      state.activeDropdownIdx = Math.max(0, state.activeDropdownIdx - 1);
-      updateDropdownHighlight();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (state.activeDropdownIdx >= 0 && items[state.activeDropdownIdx]) {
-        selectStock(items[state.activeDropdownIdx]);
-      } else {
-        resolveAndAnalyzeQuery(searchInput.value);
-      }
-    } else if (e.key === "Escape") {
-      renderDropdown([]);
-    }
-  });
-
-  function updateDropdownHighlight() {
-    searchDropdown.querySelectorAll(".dropdown-item").forEach((el, idx) => {
-      el.classList.toggle("active", idx === state.activeDropdownIdx);
-    });
-  }
-
-  analyzeBtn.addEventListener("click", () => resolveAndAnalyzeQuery(searchInput.value));
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".search-wrap")) {
-      renderDropdown([]);
-    }
-  });
-
-  document.querySelectorAll(".tf-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tf-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      state.timeframe = btn.dataset.tf;
-      state.visibleDays = Number(btn.dataset.days);
-      if (state.analysis) renderCharts(state.analysis);
-    });
-  });
-
-  document.getElementById("togCleanChart").addEventListener("change", () => {
-    if (state.analysis) renderCharts(state.analysis);
-  });
-
-  ["togSma50", "togSma150", "togSma200", "togVolAvg", "togEma20", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener("change", () => {
-        if (state.analysis) renderCharts(state.analysis);
-      });
-    }
-  });
-
-  studySlider.addEventListener("input", () => {
-    state.studyIndex = Number(studySlider.value);
-    runStudySlice();
-  });
-
-  studyDateInput.addEventListener("change", () => {
-    const target = studyDateInput.value;
-    if (!target || !state.fullDailyBars.length) return;
-    let idx = state.fullDailyBars.findIndex((b) => b.time >= target);
-    if (idx === -1) idx = state.fullDailyBars.length - 1;
-    state.studyIndex = idx;
-    runStudySlice();
-  });
-
-  document.querySelectorAll(".step-btn[data-step]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      if (!state.fullDailyBars.length) return;
-      const delta = Number(btn.dataset.step);
-      state.studyIndex = state.studyIndex + delta;
-      runStudySlice();
-    });
-  });
-
-  studyLiveBtn.addEventListener("click", () => {
-    if (!state.fullDailyBars.length) return;
-    state.studyIndex = state.fullDailyBars.length - 1;
-    runStudySlice();
-  });
-
-  capitalInput.addEventListener("input", updateSizer);
-  riskInput.addEventListener("input", updateSizer);
-
-  const SIGNAL_PRIORITY = {
-    "BUY NOW": 1,
-    "BUY ON VOLUME": 2,
-    "STALK PIVOT": 3,
-    "WATCH (WAIT VCP)": 4,
-    "HOLD / TRAIL": 5,
-    "NO BUY (WAIT)": 6,
-    "SELL / AVOID": 7,
-    "NO BUY (NON-MINERVINI)": 8
-  };
-
-  async function ensureNseUniverse() {
-    if (state.nseUniverse && state.nseUniverse.length > 0) return state.nseUniverse;
-    try {
-      const isStatic = await detectBackendMode();
-      let res = null;
-      if (!isStatic) {
-        res = await fetch("/api/nse-universe");
-      }
-      if (!res || !res.ok) {
-        res = await fetch("./nse-universe.json");
-      }
-      if (!res.ok) throw new Error("Failed to fetch full NSE equity universe");
-      const data = await res.json();
-      const stocks = data?.stocks || [];
-      if (stocks.length) {
-        state.nseUniverse = stocks;
-        const existingMap = new Map((window.NSE_STOCKS || []).map((s) => [s.symbol, s]));
-        for (const s of stocks) {
-          existingMap.set(s.symbol, {
-            symbol: s.symbol,
-            ticker: s.ticker,
-            name: s.name,
-            sector: s.isIpo ? `IPO · ${s.capSegment}` : `${s.capSegment} · ${s.sector}`,
-            capSegment: s.capSegment,
-            isIpo: s.isIpo,
-            listingDate: s.listingDate
-          });
-        }
-        window.NSE_STOCKS = Array.from(existingMap.values());
-      }
-      return state.nseUniverse || [];
-    } catch {
-      return [];
-    }
-  }
-
-  function getFilteredRadarUniverse() {
-    const mode = radarUniverseSelect.value;
-    const all = state.nseUniverse && state.nseUniverse.length
-      ? state.nseUniverse
-      : RADAR_SYMBOLS.map((sym) => ({ symbol: sym, name: sym.replace(".NS", ""), capSegment: "Leader", isIpo: false, sector: "NSE" }));
-
-    if (mode === "ALL_NSE") {
-      const order = { "Large Cap": 1, "Mid Cap": 2, "Small Cap": 3, "Small / Micro Cap": 4 };
-      return [...all].sort((a, b) => {
-        if (a.isIpo !== b.isIpo) return a.isIpo ? -1 : 1;
-        return (order[a.capSegment] || 9) - (order[b.capSegment] || 9);
-      });
-    }
-    if (mode === "NIFTY500") return all.filter((s) => s.capSegment === "Large Cap" || s.capSegment === "Mid Cap" || s.capSegment === "Small Cap");
-    if (mode === "IPO") return all.filter((s) => s.isIpo);
-    if (mode === "LARGE") return all.filter((s) => s.capSegment === "Large Cap");
-    if (mode === "MID") return all.filter((s) => s.capSegment === "Mid Cap");
-    if (mode === "SMALL") return all.filter((s) => s.capSegment === "Small Cap");
-    if (mode === "MICRO") return all.filter((s) => s.capSegment === "Small / Micro Cap");
-    return all;
-  }
-
-  function renderRadarTable() {
-    const wrap = document.getElementById("radarTableWrap");
-    const statusEl = document.getElementById("radarStatusText");
-    const onlyMinervini = radarQualifiedOnly.checked;
-    const sigFilter = radarSignalFilter.value;
-    const patFilter = radarPatternFilter.value;
-
-    let filtered = onlyMinervini
-      ? state.radarResults.filter((r) => r.buySell.minerviniQualified)
-      : state.radarResults;
-
-    if (patFilter === "CUP") {
-      filtered = filtered.filter((r) => Boolean(r.patterns?.cupHandle));
-    } else if (patFilter === "FLAG") {
-      filtered = filtered.filter((r) => Boolean(r.patterns?.flagPattern));
-    } else if (patFilter === "VCP") {
-      filtered = filtered.filter((r) => Boolean(r.vcp?.detected));
-    } else if (patFilter === "VDU") {
-      filtered = filtered.filter((r) => Boolean(r.footprints?.vdu));
-    } else if (patFilter === "SHAKEOUT") {
-      filtered = filtered.filter((r) => Boolean(r.footprints?.shakeout));
-    } else if (patFilter === "EARLY_BASE") {
-      filtered = filtered.filter((r) => r.baseCount && r.baseCount.number <= 2);
-    }
-
-    if (sigFilter === "ACTIONABLE") {
-      filtered = filtered.filter((r) => ["BUY NOW", "BUY ON VOLUME", "STALK PIVOT"].includes(r.buySell.actionSignal));
-    } else if (sigFilter === "HOLD") {
-      filtered = filtered.filter((r) => ["WATCH (WAIT VCP)", "HOLD / TRAIL"].includes(r.buySell.actionSignal));
-    }
-
-    const qualifiedCount = state.radarResults.filter((r) => r.buySell.minerviniQualified).length;
-    const pct = state.radarTargetTotal > 0 ? Math.min(100, Math.round((state.radarScannedCount / state.radarTargetTotal) * 100)) : 0;
-    radarProgressBar.style.width = `${pct}%`;
-
-    statusEl.textContent = state.radarScanning
-      ? `Scanning ${state.radarScannedCount} / ${state.radarTargetTotal} NSE stocks (${pct}%) · ${qualifiedCount} Minervini Stage 2 / IPO Qualified`
-      : `Completed ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Showing ${filtered.length} rows. Click any stock to open chart.`;
-
-    if (!filtered.length) {
-      wrap.innerHTML = `<p class="muted-note">${
-        state.radarScanning
-          ? "Scanning NSE Large, Mid, Small & IPO stocks in parallel..."
-          : "No stocks match the current filters yet. Try unchecking 'Minervini Qualified Only' or switching Signal Filter."
-      }</p>`;
-      return;
-    }
-
-    const sorted = [...filtered].sort((x, y) => {
-      const px = SIGNAL_PRIORITY[x.buySell.actionSignal] || 99;
-      const py = SIGNAL_PRIORITY[y.buySell.actionSignal] || 99;
-      if (px !== py) return px - py;
-      return y.passedCount - x.passedCount || (y.rs.rsScore || 0) - (x.rs.rsScore || 0);
-    });
-
-    wrap.innerHTML = `
-      <table class="vcp-table">
-        <thead>
-          <tr>
-            <th>Stock & Cap</th>
-            <th>Close</th>
-            <th>Trend / Base #</th>
-            <th>RS</th>
-            <th>Base Patterns & Footprints</th>
-            <th>Signal</th>
-            <th>Buy Trigger</th>
-            <th>Hard Stop (Sell)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${sorted
-            .slice(0, 300)
-            .map((r) => {
-              const patTags = [];
-              if (r.patterns?.cupHandle) patTags.push(`<span class="pat-badge pat-cup">CUP & HANDLE</span>`);
-              if (r.patterns?.flagPattern) {
-                patTags.push(`<span class="pat-badge pat-flag">${r.patterns.flagPattern.isHighTight ? "HIGH TIGHT FLAG" : "BULL FLAG"}</span>`);
-              }
-              if (r.footprints?.vdu) patTags.push(`<span class="pat-badge pat-vdu">VDU ${r.footprints.vdu.volPct}%</span>`);
-              if (r.footprints?.shakeout) patTags.push(`<span class="pat-badge pat-shk">SHAKEOUT</span>`);
-              return `
-            <tr class="radar-row" data-sym="${escapeHtml(r.symbol)}">
-              <td>
-                <strong>${escapeHtml(r.symbol.replace(".NS", ""))}</strong>
-                ${r.metaExtra?.isIpo ? `<span class="seg-badge seg-ipo">IPO</span>` : ""}
-                <span class="seg-badge">${escapeHtml(r.metaExtra?.capSegment || "NSE")}</span>
-                <br><span class="muted-note">${escapeHtml(r.name)}</span>
-              </td>
-              <td>${fmtInr(r.lastBar.close)}<br><span class="${r.changePct >= 0 ? "price-change up" : "price-change down"}" style="font-size:11px;">${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(1)}%</span></td>
-              <td style="color:${r.isIpoMode ? "var(--accent)" : r.passedCount === 8 ? "var(--green)" : r.passedCount >= 7 ? "var(--accent)" : "var(--red)"};font-weight:700;">${r.isIpoMode ? "IPO Base" : `${r.passedCount}/8`}<br><span class="muted-note">Base #${r.baseCount?.number || 1}</span></td>
-              <td>${r.rs.rsScore ?? "--"}</td>
-              <td><div>${escapeHtml(r.vcp.quality)}</div><div>${patTags.join("")}</div></td>
-              <td><span class="signal-pill signal-${r.buySell.actionTone}">${escapeHtml(r.buySell.actionSignal)}</span></td>
-              <td>${r.buySell.buy.allowed ? fmtInr(r.buySell.buy.triggerPrice) : `<span class="muted-note">${escapeHtml(r.buySell.buy.status)}</span>`}</td>
-              <td style="color:var(--red);font-weight:600;">${fmtInr(r.buySell.sell.hardStop)}</td>
-            </tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    `;
-
-    wrap.querySelectorAll(".radar-row").forEach((row) => {
-      row.addEventListener("click", () => {
-        const sym = row.dataset.sym;
-        const match = (window.NSE_STOCKS || []).find((s) => s.symbol === sym);
-        selectStock(match || { symbol: sym, name: sym.replace(".NS", ""), sector: "NSE Equity" });
-      });
-    });
-  }
-
-  async function runMinerviniRadar() {
-    radarSection.classList.remove("hidden");
-    if (state.radarScanning) return;
-
-    state.radarScanning = true;
-    state.radarAbort = false;
-    state.radarResults = [];
-    state.radarScannedCount = 0;
-    scanRadarBtn.disabled = true;
-    scanRadarBtn.textContent = "Scanning NSE...";
-    stopRadarBtn.classList.remove("hidden");
-    radarProgressWrap.classList.remove("hidden");
-    radarProgressBar.style.width = "2%";
-    document.getElementById("radarStatusText").textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
-
-    try {
-      const [, niftyBars] = await Promise.all([
-        ensureNseUniverse(),
-        ensureNiftyBars()
-      ]);
-      const targets = getFilteredRadarUniverse();
-      state.radarTargetTotal = targets.length;
-      renderRadarTable();
-
-      const isStatic = await detectBackendMode();
-      if (isStatic) {
-        const sMap = await ensureShardMap();
-        const shardGroups = new Map();
-        const unsharded = [];
-        for (const item of targets) {
-          const sn = sMap[item.symbol];
+        color: a.rs.rsNewHigh ? "#10b9
