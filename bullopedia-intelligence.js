@@ -1,6 +1,6 @@
 /**
  * Bullopedia Institutional Momentum Intelligence Controller
- * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Minervini Recommended Buy Cards.
+ * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Clickable Minervini Buy Cards + Hide/Show Toggle.
  */
 (function () {
   const COLUMNS = [
@@ -164,7 +164,7 @@
         const rsLine = item.rsScore != null ? `${item.rsScore} (${item.rsBenchmark || 'Cap'})` : (item.rsBenchmark || '—');
 
         return `
-          <div class="bullopedia-stat-card">
+          <div class="bullopedia-stat-card" data-buy-sym="${item.symbol}" style="cursor:pointer;" title="Click to open ${item.symbol} chart &amp; full data">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <strong style="font-size:15px;">${item.symbol}</strong>
               <span class="tag-pill">${verdict}</span>
@@ -176,10 +176,33 @@
               <div><strong>Hard Stop:</strong> ${stopText} (Risk: <strong>${riskText}</strong>)</div>
               <div><strong>Selection Edge:</strong> ${item.whyReason || 'Top sector & tight consolidation'}</div>
             </div>
+            <div style="margin-top:6px;font-size:11px;color:#34d399;font-weight:600;">Tap to open chart &amp; full data ↓</div>
           </div>
         `;
       })
       .join('');
+
+    gridEl.querySelectorAll('[data-buy-sym]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const sym = card.getAttribute('data-buy-sym');
+        if (!sym) return;
+        const fullSym = sym.endsWith('.NS') ? sym : `${sym}.NS`;
+        window.dispatchEvent(new CustomEvent('bullopedia:selectStock', { detail: { symbol: fullSym } }));
+        const targetEl = document.getElementById('heroStrip') || document.getElementById('chartStageWrap');
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  }
+
+  function initMinerviniBuyToggle() {
+    const btn = document.getElementById('toggleMinerviniBuyBtn');
+    const gridEl = document.getElementById('mmBuyCardsGrid');
+    if (!btn || !gridEl) return;
+    btn.addEventListener('click', () => {
+      const isHidden = gridEl.style.display === 'none';
+      gridEl.style.display = isHidden ? '' : 'none';
+      btn.textContent = isHidden ? 'Hide' : 'Show';
+    });
   }
 
   function renderTable(rows, limit = null) {
@@ -364,6 +387,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     initTabs();
+    initMinerviniBuyToggle();
     renderActiveTab();
     renderMinerviniBuyCards();
   });
