@@ -141,6 +141,37 @@
     #toggleMinerviniBuyBtn:hover {
       background: rgba(16, 185, 129, 0.26);
     }
+
+    /* TradingView-Style Chart Shell & Drawing Overlay */
+    .chart-card {
+      background: #131722;
+      border: 1px solid #2a2e39;
+    }
+    .chart-stage-wrap {
+      position: relative;
+      background: #131722;
+      border-top: 1px solid #2a2e39;
+      border-bottom: 1px solid #2a2e39;
+    }
+    .chart-overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .chart-overlay-svg.is-drawing {
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .draw-btn.active {
+      background: #2962ff;
+      border-color: #2962ff;
+      color: #ffffff;
+    }
+
     .sepa-clean-legend {
       display: flex;
       flex-wrap: wrap;
@@ -149,8 +180,8 @@
       padding: 7px 12px;
       margin: 6px 0 4px;
       border-radius: 8px;
-      background: rgba(11, 15, 23, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: #131722;
+      border: 1px solid #2a2e39;
       font-size: 11px;
       color: #cbd5e1;
     }
@@ -176,11 +207,11 @@
       margin: 0;
       border-radius: 0;
       overflow-y: auto;
-      background: #0b0f17;
+      background: #131722;
       padding: 12px;
     }
     .chart-card.is-fullscreen .main-chart {
-      height: calc(100vh - 280px);
+      height: calc(100vh - 295px);
       min-height: 300px;
     }
     .chart-card.is-fullscreen .rs-chart {
@@ -369,18 +400,27 @@
       <div class="chart-column">
         <div class="card chart-card">
           <div class="chart-toolbar">
-            <div class="toolbar-group">
-              <button class="tf-btn" data-tf="D" data-days="130">6M</button>
-              <button class="tf-btn active" data-tf="D" data-days="252">1Y</button>
-              <button class="tf-btn" data-tf="D" data-days="520">2Y</button>
-              <button class="tf-btn" data-tf="D" data-days="1260">5Y</button>
-              <button class="tf-btn" data-tf="D" data-days="2600">10Y</button>
-              <button class="tf-btn" data-tf="W" data-days="2600">Weekly (10Y)</button>
+            <div class="toolbar-group" id="tfRangeGroup">
+              <button type="button" class="tf-btn" data-tf="D" data-days="65">3M</button>
+              <button type="button" class="tf-btn" data-tf="D" data-days="130">6M</button>
+              <button type="button" class="tf-btn active" data-tf="D" data-days="252">1Y</button>
+              <button type="button" class="tf-btn" data-tf="D" data-days="2600">Yearly (All)</button>
+              <button type="button" class="tf-btn" data-tf="W" data-days="2600">Weekly</button>
+              <button type="button" class="tf-btn" data-tf="M" data-days="2600">Monthly</button>
               <button type="button" id="fullscreenChartBtn" class="chip-btn" title="Toggle Full Screen Chart">⛶ Full Screen</button>
             </div>
+
+            <div class="toolbar-group" id="drawToolsGroup">
+              <button type="button" class="chip-btn draw-btn active" data-draw="none">✋ Pointer</button>
+              <button type="button" class="chip-btn draw-btn" data-draw="trend">📈 Trendline</button>
+              <button type="button" class="chip-btn draw-btn" data-draw="hline">➖ H-Level</button>
+              <button type="button" id="undoDrawingBtn" class="chip-btn" title="Undo last drawing">↩ Undo</button>
+              <button type="button" id="clearDrawingsBtn" class="chip-btn" title="Clear drawings for this stock">🗑 Clear</button>
+            </div>
+
             <div class="toolbar-group toggles">
-              <label class="toggle-chip clean-toggle"><input type="checkbox" id="togCleanChart" checked /> 🎯 SEPA Clean Diagram</label>
-              <label class="toggle-chip"><input type="checkbox" id="togEma10" checked /> <span class="swatch" style="background:#a3e635"></span>10 EMA</label>
+              <label class="toggle-chip clean-toggle"><input type="checkbox" id="togCleanChart" checked /> 🎯 TV Clean</label>
+              <label class="toggle-chip"><input type="checkbox" id="togEma10" checked /> <span class="swatch" style="background:#ff6d00"></span>10 EMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togEma20" checked /> <span class="swatch c-20"></span>20 EMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togSma50" checked /> <span class="swatch c-50"></span>50 SMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togSma150" /> <span class="swatch c-150"></span>150 SMA</label>
@@ -393,10 +433,11 @@
           </div>
 
           <div id="sepaCleanLegend" class="sepa-clean-legend">
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#a3e635"></span>10 EMA (Lead Momentum)</span>
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#10b981"></span>20 EMA (Swing Trail)</span>
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#22c55e"></span>50 SMA (Stage 2 Trend)</span>
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#3b82f6"></span>200 SMA (Long-Term Floor)</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#ff6d00"></span>10 EMA</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#10b981"></span>20 EMA</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#2962ff"></span>50 SMA</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#e879f9"></span>200 SMA</span>
+            <span class="sepa-legend-item" id="drawingStatusHint" style="color:#93c5fd;">Drawings Saved Auto</span>
             <span class="sepa-legend-item" id="vcpTightnessPill" style="margin-left:auto;color:#34d399;">VCP Tightness: --</span>
           </div>
 
