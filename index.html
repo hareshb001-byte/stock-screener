@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="styles.css" />
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    /* Bullopedia Institutional Momentum Intelligence Layer (Non-destructive) */
     .bullopedia-intel-bar {
       display: flex;
       flex-wrap: wrap;
@@ -101,11 +100,6 @@
       color: #e2e8f0;
       background: rgba(30, 41, 59, 0.9);
     }
-    .data-missing-tag {
-      color: #fbbf24;
-      font-style: italic;
-    }
-    /* Minervini Recommended Buy — Premium Dark Emerald Theme */
     #minerviniBuySection {
       margin: 14px 0;
       padding: 16px;
@@ -147,11 +141,55 @@
     #toggleMinerviniBuyBtn:hover {
       background: rgba(16, 185, 129, 0.26);
     }
+    .sepa-clean-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      margin: 6px 0 4px;
+      border-radius: 8px;
+      background: rgba(11, 15, 23, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .sepa-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+    .sepa-line-chip {
+      width: 14px;
+      height: 3px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .chart-card.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      width: 100vw;
+      height: 100vh;
+      max-width: none;
+      margin: 0;
+      border-radius: 0;
+      overflow-y: auto;
+      background: #0b0f17;
+      padding: 12px;
+    }
+    .chart-card.is-fullscreen .main-chart {
+      height: calc(100vh - 280px);
+      min-height: 300px;
+    }
+    .chart-card.is-fullscreen .rs-chart {
+      height: 105px;
+    }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-badge">SEPA</div>
@@ -187,7 +225,6 @@
       </div>
     </header>
 
-    <!-- Bullopedia 10-View Intelligence Navigation -->
     <nav class="bullopedia-intel-bar" aria-label="Bullopedia Momentum Intelligence Views">
       <div class="bullopedia-tabs" id="bullopediaTabs">
         <button type="button" class="bullopedia-tab-btn active" data-bp-tab="regime">1. Market Regime</button>
@@ -206,7 +243,6 @@
       </div>
     </nav>
 
-    <!-- Minervini Recommended Buy (Limited Elite Picks Only) -->
     <section id="minerviniBuySection" class="bullopedia-panel">
       <div class="card-header">
         <div>
@@ -223,7 +259,6 @@
       <div id="mmBuyCardsGrid" class="mm-buy-grid"></div>
     </section>
 
-    <!-- Bullopedia Intelligence Workspace Panel -->
     <section id="bullopediaIntelligencePanel" class="bullopedia-panel">
       <div class="card-header">
         <div>
@@ -237,7 +272,6 @@
       <div id="bpActiveContent"></div>
     </section>
 
-    <!-- Quick Picks -->
     <div class="quick-bar">
       <span class="quick-label">NSE Leaders Watchlist:</span>
       <div class="quick-chips" id="quickChips"></div>
@@ -255,7 +289,6 @@
       </div>
     </div>
 
-    <!-- Minervini-Only Buy/Sell Radar Drawer -->
     <section id="radarSection" class="card radar-section hidden">
       <div class="card-header">
         <div>
@@ -291,10 +324,8 @@
       <div id="radarTableWrap" class="vcp-table-wrap radar-table-scroll"></div>
     </section>
 
-    <!-- Error / Notice Banner -->
     <div id="alertBanner" class="alert-banner hidden"></div>
 
-    <!-- Stock Summary Header -->
     <section id="heroStrip" class="hero-strip hidden">
       <div class="hero-left">
         <div class="ticker-row">
@@ -334,9 +365,7 @@
       </div>
     </section>
 
-    <!-- Main Workspace -->
     <main class="workspace">
-      <!-- Left: Chart + Metrics -->
       <div class="chart-column">
         <div class="card chart-card">
           <div class="chart-toolbar">
@@ -347,21 +376,30 @@
               <button class="tf-btn" data-tf="D" data-days="1260">5Y</button>
               <button class="tf-btn" data-tf="D" data-days="2600">10Y</button>
               <button class="tf-btn" data-tf="W" data-days="2600">Weekly (10Y)</button>
+              <button type="button" id="fullscreenChartBtn" class="chip-btn" title="Toggle Full Screen Chart">⛶ Full Screen</button>
             </div>
             <div class="toolbar-group toggles">
-              <label class="toggle-chip clean-toggle"><input type="checkbox" id="togCleanChart" checked /> 🎯 Minervini Clean</label>
+              <label class="toggle-chip clean-toggle"><input type="checkbox" id="togCleanChart" checked /> 🎯 SEPA Clean Diagram</label>
+              <label class="toggle-chip"><input type="checkbox" id="togEma10" checked /> <span class="swatch" style="background:#a3e635"></span>10 EMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togEma20" checked /> <span class="swatch c-20"></span>20 EMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togSma50" checked /> <span class="swatch c-50"></span>50 SMA</label>
-              <label class="toggle-chip"><input type="checkbox" id="togSma150" checked /> <span class="swatch c-150"></span>150 SMA</label>
+              <label class="toggle-chip"><input type="checkbox" id="togSma150" /> <span class="swatch c-150"></span>150 SMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togSma200" checked /> <span class="swatch c-200"></span>200 SMA</label>
               <label class="toggle-chip"><input type="checkbox" id="togVolAvg" checked /> <span class="swatch c-vol"></span>50D Vol Avg</label>
-              <label class="toggle-chip"><input type="checkbox" id="togEma20" /> <span class="swatch c-20"></span>20 EMA</label>
-              <label class="toggle-chip"><input type="checkbox" id="togVcpLines" checked /> <span class="swatch c-pivot"></span>VCP, Pivot &amp; Stop</label>
+              <label class="toggle-chip"><input type="checkbox" id="togVcpLines" checked /> <span class="swatch c-pivot"></span>VCP Tightness &amp; Levels</label>
               <label class="toggle-chip"><input type="checkbox" id="togPatterns" /> 📐 Cup / Flag</label>
               <label class="toggle-chip"><input type="checkbox" id="togStageMarkers" /> <span class="swatch c-s2"></span>S2/S4 History</label>
             </div>
           </div>
 
-          <!-- Back-Data Study Replay Bar -->
+          <div id="sepaCleanLegend" class="sepa-clean-legend">
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#a3e635"></span>10 EMA (Lead Momentum)</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#10b981"></span>20 EMA (Swing Trail)</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#22c55e"></span>50 SMA (Stage 2 Trend)</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#3b82f6"></span>200 SMA (Long-Term Floor)</span>
+            <span class="sepa-legend-item" id="vcpTightnessPill" style="margin-left:auto;color:#34d399;">VCP Tightness: --</span>
+          </div>
+
           <div class="study-bar">
             <div class="study-left">
               <span class="study-badge" id="studyModeBadge">LIVE</span>
@@ -399,7 +437,6 @@
           <div id="rsChart" class="rs-chart"></div>
         </div>
 
-        <!-- Clean Bullopedia-Style Chart Breakdown Section -->
         <section id="cleanBreakdownSection" class="clean-breakdown-section">
           <div class="clean-breakdown-grid">
             <div class="study-panel">
@@ -426,7 +463,6 @@
           </div>
         </section>
 
-        <!-- Technical Telemetry Grid -->
         <div class="card metrics-card">
           <div class="card-header">
             <h3>Chart Telemetry &amp; Institutional Footprint</h3>
@@ -435,7 +471,6 @@
           <div class="metrics-grid" id="metricsGrid"></div>
         </div>
 
-        <!-- VCP Contractions Table -->
         <div class="card">
           <div class="card-header">
             <h3>VCP Contraction Sequence (Left → Right)</h3>
@@ -445,9 +480,7 @@
         </div>
       </div>
 
-      <!-- Right: Mark Minervini AI Mentor & Checklist -->
       <aside class="mentor-column">
-        <!-- Minervini Buy / Sell Analyst Section -->
         <div class="card buysell-card">
           <div class="card-header">
             <div>
@@ -479,7 +512,6 @@
           </div>
         </div>
 
-        <!-- Mentor Card -->
         <div class="card mentor-card">
           <div class="mentor-header">
             <div class="mentor-avatar">MM</div>
@@ -501,7 +533,6 @@
           </div>
         </div>
 
-        <!-- Trade Plan & Position Sizing -->
         <div class="card trade-plan-card">
           <div class="card-header">
             <h3>Trade Plan &amp; Position Sizer</h3>
@@ -523,7 +554,6 @@
           <div id="sizerOutput" class="sizer-output"></div>
         </div>
 
-        <!-- 8-Point Trend Template -->
         <div class="card">
           <div class="card-header">
             <h3>8-Point Trend Template</h3>
