@@ -2396,6 +2396,13 @@
     }
   });
 
+  window.addEventListener("bullopedia:selectStock", (e) => {
+    const sym = e.detail?.symbol;
+    if (!sym) return;
+    const match = (window.NSE_STOCKS || []).find((s) => s.symbol === sym);
+    selectStock(match || { symbol: sym, name: sym.replace(".NS", ""), sector: "NSE Equity" });
+  });
+
   const shareBtn = document.getElementById("shareLinkBtn");
   if (shareBtn) {
     shareBtn.addEventListener("click", async () => {
