@@ -3,9 +3,109 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE Minervini AI Scanner & SEPA Mentor</title>
+  <title>Bullopedia Institutional Momentum Intelligence · NSE Scanner</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    /* Bullopedia Institutional Momentum Intelligence Layer (Non-destructive) */
+    .bullopedia-intel-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .bullopedia-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .bullopedia-tab-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.8);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .bullopedia-tab-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+    .bullopedia-regime-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .bullopedia-panel {
+      margin: 12px 0;
+      padding: 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .bullopedia-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .bullopedia-stat-card {
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .bullopedia-stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      display: block;
+    }
+    .bullopedia-stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 4px;
+      display: block;
+    }
+    .bullopedia-table-wrap {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+    .bullopedia-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .bullopedia-table th,
+    .bullopedia-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .bullopedia-table th {
+      cursor: pointer;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.9);
+    }
+    .data-missing-tag {
+      color: #fbbf24;
+      font-style: italic;
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -14,8 +114,8 @@
       <div class="brand">
         <div class="brand-badge">SEPA</div>
         <div>
-          <h1>NSE Minervini AI Scanner</h1>
-          <p class="subtitle">Trend Template · VCP Detector · Rule-Based Mentor</p>
+          <h1>Bullopedia Momentum Intelligence</h1>
+          <p class="subtitle">Strong Sector · Smooth Uptrend · Tight Consolidation · Pre-Breakout Radar</p>
         </div>
       </div>
 
@@ -44,6 +144,39 @@
         </div>
       </div>
     </header>
+
+    <!-- Bullopedia 10-View Intelligence Navigation -->
+    <nav class="bullopedia-intel-bar" aria-label="Bullopedia Momentum Intelligence Views">
+      <div class="bullopedia-tabs" id="bullopediaTabs">
+        <button type="button" class="bullopedia-tab-btn active" data-bp-tab="regime">1. Market Regime</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="sectors">2. Sector Rotation</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="sector-leaders">3. Top Sector Leaders</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="smooth-movers">4. Smooth Fast Movers</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="institutional">5. Institutional Footprint</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="rs-leaders">6. RS Leaders</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="tight-consolidation">7. Tight Consolidation</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="pre-breakout">8. Pre-Breakout Radar (10–20)</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="breakout-confirmed">9. Breakout Confirmation</button>
+        <button type="button" class="bullopedia-tab-btn" data-bp-tab="watchlist">10. High-Conviction Watchlist</button>
+      </div>
+      <div id="smallcapRegimeBanner" class="bullopedia-regime-badge">
+        Smallcap 100 vs 10 EMA: Awaiting Live/Feed Data
+      </div>
+    </nav>
+
+    <!-- Bullopedia Intelligence Workspace Panel -->
+    <section id="bullopediaIntelligencePanel" class="bullopedia-panel">
+      <div class="card-header">
+        <div>
+          <h3 id="bpActiveTitle">1. Market Regime Dashboard (Smallcap 100 & Broad Breadth)</h3>
+          <span class="muted-note" id="bpActiveSubtitle">
+            Prioritizes strong sectors, smooth prior uptrends, and tight pre-breakout consolidation — never chasing extended moves.
+          </span>
+        </div>
+        <span id="bpDataCoverageBadge" class="tag-pill">Data Coverage: Verified Only</span>
+      </div>
+      <div id="bpActiveContent"></div>
+    </section>
 
     <!-- Quick Picks -->
     <div class="quick-bar">
@@ -128,15 +261,15 @@
           <span id="heroTrendScore" class="score-value">0 / 8</span>
         </div>
         <div class="score-box">
-          <span class="score-label">RS vs Nifty 50</span>
+          <span class="score-label">RS vs Benchmark</span>
           <span id="heroRsScore" class="score-value">--</span>
         </div>
         <div class="score-box">
-          <span class="score-label">VCP Setup</span>
+          <span class="score-label">Tightness / VCP</span>
           <span id="heroVcpScore" class="score-value">--</span>
         </div>
         <div class="verdict-box" id="heroVerdictBox">
-          <span class="score-label">Minervini Verdict</span>
+          <span class="score-label">Bullopedia Conviction</span>
           <span id="heroVerdict" class="verdict-text">--</span>
         </div>
       </div>
@@ -191,7 +324,7 @@
 
           <div id="chartLoading" class="chart-loading">
             <div class="spinner"></div>
-            <p>Loading 10Y NSE back-data & running Minervini SEPA analysis...</p>
+            <p>Loading 10Y NSE back-data & running Bullopedia Institutional Momentum analysis...</p>
           </div>
           <div class="chart-stage-wrap" id="chartStageWrap">
             <div id="chartTopTicker" class="chart-top-ticker hidden"></div>
@@ -201,7 +334,7 @@
             <div id="mainChart" class="main-chart"></div>
           </div>
           <div class="subchart-header">
-            <span>Relative Strength Line vs Nifty 50 (^NSEI)</span>
+            <span>Relative Strength Line vs Cap Benchmark / Nifty 50</span>
             <span id="rsLineNote" class="subchart-note"></span>
           </div>
           <div id="rsChart" class="rs-chart"></div>
@@ -238,7 +371,7 @@
         <div class="card metrics-card">
           <div class="card-header">
             <h3>Chart Telemetry & Institutional Footprint</h3>
-            <span class="muted-note">Daily OHLCV Diagnostics</span>
+            <span class="muted-note">Daily OHLCV & Verified Filing Diagnostics</span>
           </div>
           <div class="metrics-grid" id="metricsGrid"></div>
         </div>
@@ -298,7 +431,7 @@
           </div>
 
           <div id="mentorHeadline" class="mentor-headline">
-            Search any NSE stock above to get a complete Minervini chart breakdown and trade plan.
+            Search any NSE stock above to get a complete Bullopedia + Minervini chart breakdown and trade plan.
           </div>
 
           <div id="mentorBullets" class="mentor-bullets"></div>
@@ -343,12 +476,14 @@
     </main>
 
     <footer class="app-footer">
-      <span>Educational & Technical Analysis Tool only — not SEBI-registered investment advice. Verify corporate actions & earnings before trading.</span>
+      <span>Educational & Technical Analysis Tool only — not SEBI-registered investment advice. Missing institutional/fundamental fields are never fabricated.</span>
     </footer>
   </div>
 
   <script src="nse-stocks.js"></script>
   <script src="minervini.js"></script>
+  <script src="bullopedia-intelligence.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
+
