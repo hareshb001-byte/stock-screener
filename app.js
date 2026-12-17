@@ -51,7 +51,6 @@
     redrawOverlay: null
   };
 
-  // DOM refs
   const searchInput = document.getElementById("stockSearchInput");
   const analyzeBtn = document.getElementById("analyzeBtn");
   const searchDropdown = document.getElementById("searchDropdown");
@@ -111,7 +110,6 @@
     return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
-  // --- Bullopedia Momentum Intelligence Bridge Helpers ---
   function calcEmaLast(values, period) {
     if (!Array.isArray(values) || values.length < period) return null;
     const k = 2 / (period + 1);
@@ -133,6 +131,108 @@
       out[i] = prev;
     }
     return out;
+  }
+
+  function calcSmaLast(values, period) {
+    if (!Array.isArray(values) || values.length < period) return null;
+    const sub = values.slice(-period);
+    return sub.reduce((a, b) => a + b, 0) / period;
+  }
+
+  function calcReturnPct(bars, lookback) {
+    if (!Array.isArray(bars) || bars.length <= lookback) return null;
+    const cur = bars[bars.length - 1].close;
+    const past = bars[bars.length - 1 - lookback].close;
+    if (!past || past <= 0) return null;
+    return ((cur - past) / past) * 100;
+  }
+
+  function buildSectorsFromRadar(results, niftyBars) {
+    if (!Array.isArray(results) || !results.length) return [];
+    const n1m = calcReturnPct(niftyBars, 21) ?? 0;
+    const n3m = calcReturnPct(niftyBars, 63) ?? 0;
+    const n6m = calcReturnPct(niftyBars, 126) ?? 0;
+
+    const groups = new Map();
+    for (const r of results) {
+      const rawSec = r.metaExtra?.sector || r.sector || "NSE Equity";
+      const secName = String(rawSec).split("·").pop().trim() || "NSE Equity";
+      if (!groups.has(secName)) groups.set(secName, []);
+      groups.get(secName).push(r);
+    }
+
+    const sectorList = [];
+    for (const [name, items] of groups.entries()) {
+      if (items.length < 2 && groups.size > 1) continue;
+      const r1mArr = items.map((x) => calcReturnPct(x._bars, 21)).filter((v) => v != null);
+      const r3mArr = items.map((x) => calcReturnPct(x._bars, 63)).filter((v) => v != null);
+      const r6mArr = items.map((x) => calcReturnPct(x._bars, 126)).filter((v) => v != null);
+
+      const avg1m = r1mArr.length ? r1mArr.reduce((a, b) => a + b, 0) / r1mArr.length : null;
+      const avg3m = r3mArr.length ? r3mArr.reduce((a, b) => a + b, 0) / r3mArr.length : null;
+      const avg6m = r6mArr.length ? r6mArr.reduce((a, b) => a + b, 0) / r6mArr.length : null;
+
+      const rs1m = avg1m != null ? Number((avg1m - n1m).toFixed(1)) : null;
+      const rs3m = avg3m != null ? Number((avg3m - n3m).toFixed(1)) : null;
+      const rs6m = avg6m != null ? Number((avg6m - n6m).toFixed(1)) : null;
+
+      let above20 = 0;
+      let above50 = 0;
+      let validBreadth = 0;
+      for (const it of items) {
+        const closes = (it._bars || []).map((b) => b.close);
+        if (closes.length >= 20) {
+          validBreadth++;
+          const e20 = calcEmaLast(closes, 20);
+          if (e20 != null && closes[closes.length - 1] > e20) above20++;
+          const s50 = calcSmaLast(closes, 50);
+          if (s50 != null && closes[closes.length - 1] > s50) above50++;
+        }
+      }
+
+      const pct20 = validBreadth > 0 ? Number(((above20 / validBreadth) * 100).toFixed(1)) : null;
+      const pct50 = validBreadth > 0 ? Number(((above50 / validBreadth) * 100).toFixed(1)) : null;
+      const accel = rs1m != null && rs3m != null ? Number((rs1m - rs3m / 3).toFixed(1)) : null;
+
+      const norm = (v, scale = 5) => (v == null ? 50 : Math.max(0, Math.min(100, 50 + v * scale)));
+      const score = Math.round(
+        norm(rs1m, 4) * 0.2 +
+        norm(rs3m, 2.5) * 0.25 +
+        norm(rs6m, 1.5) * 0.15 +
+        (pct20 ?? 50) * 0.15 +
+        (pct50 ?? 50) * 0.1 +
+        norm(accel, 4) * 0.15
+      );
+
+      const strongRs = (rs3m ?? 0) >= 0;
+      const improving = (accel ?? 0) >= 0;
+      const quadrant =
+        strongRs && improving
+          ? "LEADING"
+          : !strongRs && improving
+          ? "IMPROVING"
+          : strongRs && !improving
+          ? "WEAKENING"
+          : "LAGGING";
+
+      sectorList.push({
+        name,
+        quadrant,
+        score,
+        rs1m: rs1m != null ? `${rs1m >= 0 ? "+" : ""}${rs1m}%` : null,
+        rs3m: rs3m != null ? `${rs3m >= 0 ? "+" : ""}${rs3m}%` : null,
+        rs6m: rs6m != null ? `${rs6m >= 0 ? "+" : ""}${rs6m}%` : null,
+        above20Ema: pct20 != null ? `${pct20}%` : null,
+        above50Dma: pct50 != null ? `${pct50}%` : null,
+        _scoreNum: score
+      });
+    }
+
+    sectorList.sort((a, b) => b._scoreNum - a._scoreNum);
+    sectorList.forEach((s, idx) => {
+      s.rank = idx + 1;
+    });
+    return sectorList;
   }
 
   function computeSmoothnessScore(bars, analysis) {
@@ -283,10 +383,16 @@
     }).length;
     const above10EmaPct = validRows.length > 0 ? Number(((above10Count / validRows.length) * 100).toFixed(1)) : null;
 
+    if (!smallcapRegime && above10EmaPct != null) {
+      smallcapRegime = above10EmaPct >= 55
+        ? `FAVOURABLE BREADTH (${above10EmaPct}% > 10 EMA)`
+        : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
+    }
+
     return { smallcapRegime, midcapTrend, above10EmaPct };
   }
 
-  function toBullopediaRow(analysis, bars, metaExtra = {}) {
+  function toBullopediaRow(analysis, bars, metaExtra = {}, sectorRankMap = null) {
     const capCategory = metaExtra.capSegment || "Smallcap";
     const rsBenchmark =
       capCategory.toUpperCase().includes("LARGE")
@@ -295,11 +401,15 @@
         ? "Nifty Midcap 100"
         : "Nifty Smallcap 100";
     const metrics = computeTightnessAndEntry(bars, analysis);
+    const rawSec = metaExtra.sector || state.stockMeta.sector || "NSE Equity";
+    const secName = String(rawSec).split("·").pop().trim() || "NSE Equity";
+    const sectorRank = sectorRankMap && sectorRankMap.has(secName) ? sectorRankMap.get(secName) : null;
+
     return {
       symbol: analysis.symbol.replace(".NS", ""),
       capCategory,
-      sector: metaExtra.sector || state.stockMeta.sector || "NSE Equity",
-      sectorRank: null,
+      sector: rawSec,
+      sectorRank,
       rsBenchmark,
       rsScore: analysis.rs?.rsScore ?? null,
       priorTrendScore: typeof analysis.passedCount === "number" ? Math.round((analysis.passedCount / 8) * 100) : null,
@@ -320,11 +430,15 @@
 
   function syncBullopediaIntelligence() {
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
+    const niftyAll = state.nifty10yBars || state.niftyDailyBars;
+    const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
+    const sectorRankMap = new Map(sectors.map((s) => [s.name, s.rank]));
+
     const rows = [];
     const seen = new Set();
 
     for (const r of state.radarResults) {
-      const row = toBullopediaRow(r, r._bars || [], r.metaExtra || {});
+      const row = toBullopediaRow(r, r._bars || [], r.metaExtra || {}, sectorRankMap);
       if (!seen.has(row.symbol)) {
         seen.add(row.symbol);
         rows.push(row);
@@ -332,9 +446,16 @@
     }
 
     if (state.analysis && state.dailyBars.length) {
-      const curRow = toBullopediaRow(state.analysis, state.dailyBars, {
-        sector: state.stockMeta.sector
-      });
+      const localMatch = (window.NSE_STOCKS || []).find((s) => s.symbol === state.symbol);
+      const curRow = toBullopediaRow(
+        state.analysis,
+        state.dailyBars,
+        {
+          sector: localMatch?.sector || state.stockMeta.sector,
+          capSegment: localMatch?.capSegment
+        },
+        sectorRankMap
+      );
       if (!seen.has(curRow.symbol)) {
         rows.unshift(curRow);
       }
@@ -342,11 +463,11 @@
 
     window.BullopediaIntelligence.setData({
       stocks: rows,
+      sectors,
       regime: buildRegimeSnapshot()
     });
   }
 
-  // Render Quick Pick Chips
   function renderQuickChips() {
     quickChips.innerHTML = "";
     QUICK_PICKS.forEach((item) => {
@@ -361,7 +482,6 @@
     });
   }
 
-  // Search & Autocomplete
   function localSearch(query) {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -382,7 +502,6 @@
     return scored.slice(0, 10);
   }
 
-  // Auto-detect Local Backend vs GitHub Pages Static Mode
   state.staticMode = null;
   state.chartMemCache = new Map();
   state.shardMap = null;
@@ -596,7 +715,6 @@
     loadAndAnalyze(meta.symbol);
   }
 
-  // Fetch data from local server or GitHub Pages full-NSE static shards (+ live relay fallback)
   async function fetchChartBars(symbol, range = "2y") {
     const cleanSym = symbol.trim().toUpperCase();
     const key = `${cleanSym}|${range}`;
@@ -786,7 +904,7 @@
         throw new Error("Please open this scanner via start.bat (http://localhost:8765) so live NSE data can load without browser CORS blocks.");
       }
 
-      const [stockRes, niftyBars] = await Promise.all([
+      const [stockRes] = await Promise.all([
         fetchChartBars(symbol, "10y"),
         ensureNiftyBars("10y")
       ]);
@@ -814,7 +932,6 @@
     }
   }
 
-  // Render everything
   function renderAll() {
     const a = state.analysis;
     if (!a) return;
@@ -1743,7 +1860,6 @@
       .join("");
   }
 
-  // Event listeners
   searchInput.addEventListener("input", handleSearchInput);
   searchInput.addEventListener("keydown", (e) => {
     const items = state.dropdownItems;
@@ -1836,7 +1952,6 @@
   capitalInput.addEventListener("input", updateSizer);
   riskInput.addEventListener("input", updateSizer);
 
-  // Minervini Stocks Only Radar Scanner
   const SIGNAL_PRIORITY = {
     "BUY NOW": 1,
     "BUY ON VOLUME": 2,
@@ -2033,7 +2148,7 @@
     document.getElementById("radarStatusText").textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
 
     try {
-      const [universe, niftyBars] = await Promise.all([
+      const [, niftyBars] = await Promise.all([
         ensureNseUniverse(),
         ensureNiftyBars()
       ]);
@@ -2048,145 +2163,3 @@
         const unsharded = [];
         for (const item of targets) {
           const sn = sMap[item.symbol];
-          if (sn) {
-            if (!shardGroups.has(sn)) shardGroups.set(sn, []);
-            shardGroups.get(sn).push(item);
-          } else {
-            unsharded.push(item);
-          }
-        }
-
-        const shardNames = Array.from(shardGroups.keys());
-        for (let i = 0; i < shardNames.length; i += 4) {
-          if (state.radarAbort) break;
-          const batchShards = shardNames.slice(i, i + 4);
-          await Promise.allSettled(
-            batchShards.map(async (sn) => {
-              const shard = await fetchShard(sn);
-              const items = shardGroups.get(sn) || [];
-              for (const item of items) {
-                state.radarScannedCount++;
-                const rawArr = shard[item.symbol];
-                if (!Array.isArray(rawArr) || rawArr.length < 25) continue;
-                try {
-                  const parsed = compactBarsToParsed(item.symbol, rawArr);
-                  const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
-                    symbol: item.symbol,
-                    shortName: item.symbol,
-                    longName: item.name,
-                    sector: item.sector
-                  });
-                  analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
-                  analysis.metaExtra = item;
-                  analysis._bars = parsed.bars;
-                  state.radarResults.push(analysis);
-                } catch {}
-              }
-            })
-          );
-          renderRadarTable();
-          syncBullopediaIntelligence();
-        }
-        state.radarScannedCount += unsharded.length;
-      } else {
-        const batchSize = 40;
-        for (let i = 0; i < targets.length; i += batchSize) {
-          if (state.radarAbort) break;
-          const chunk = targets.slice(i, i + batchSize);
-          try {
-            const res = await fetch("/api/batch-charts", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ symbols: chunk.map((c) => c.symbol), range: "2y", interval: "1d" })
-            });
-            const payload = await res.json();
-            const map = payload?.results || {};
-
-            for (const item of chunk) {
-              state.radarScannedCount++;
-              const raw = map[item.symbol];
-              if (!raw || raw.error || !raw.chart?.result?.[0]) continue;
-              try {
-                const parsed = window.MinerviniEngine.parseYahooChart(raw);
-                if (!parsed.bars || parsed.bars.length < 25) continue;
-                const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
-                  symbol: item.symbol,
-                  shortName: item.symbol,
-                  longName: item.name,
-                  sector: item.sector
-                });
-                analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
-                analysis.metaExtra = item;
-                analysis._bars = parsed.bars;
-                state.radarResults.push(analysis);
-              } catch {}
-            }
-          } catch {
-            state.radarScannedCount += chunk.length;
-          }
-          renderRadarTable();
-          syncBullopediaIntelligence();
-        }
-      }
-    } finally {
-      state.radarScanning = false;
-      scanRadarBtn.disabled = false;
-      scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
-      stopRadarBtn.classList.add("hidden");
-      renderRadarTable();
-      syncBullopediaIntelligence();
-    }
-  }
-
-  scanRadarBtn.addEventListener("click", runMinerviniRadar);
-  stopRadarBtn.addEventListener("click", () => { state.radarAbort = true; });
-  radarQualifiedOnly.addEventListener("change", renderRadarTable);
-  radarPatternFilter.addEventListener("change", renderRadarTable);
-  radarSignalFilter.addEventListener("change", renderRadarTable);
-  closeRadarBtn.addEventListener("click", () => radarSection.classList.add("hidden"));
-
-  window.addEventListener("resize", () => {
-    if (state.mainChart) {
-      const mc = document.getElementById("mainChart");
-      state.mainChart.applyOptions({ width: mc.clientWidth });
-      if (state.redrawOverlay) requestAnimationFrame(state.redrawOverlay);
-    }
-    if (state.rsChart) {
-      const rc = document.getElementById("rsChart");
-      state.rsChart.applyOptions({ width: rc.clientWidth });
-    }
-  });
-
-  const shareBtn = document.getElementById("shareLinkBtn");
-  if (shareBtn) {
-    shareBtn.addEventListener("click", async () => {
-      const shareUrl = new URL(window.location.href);
-      shareUrl.searchParams.set("symbol", state.symbol.replace(".NS", ""));
-      const urlStr = shareUrl.toString();
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: `${state.symbol.replace(".NS", "")} — NSE Minervini Scanner`, url: urlStr });
-          return;
-        } catch {}
-      }
-      try {
-        await navigator.clipboard.writeText(urlStr);
-        const orig = shareBtn.textContent;
-        shareBtn.textContent = "✅ Copied!";
-        setTimeout(() => { shareBtn.textContent = orig; }, 1800);
-      } catch {
-        prompt("Copy this shareable link:", urlStr);
-      }
-    });
-  }
-
-  // Boot
-  const initParams = new URLSearchParams(window.location.search);
-  const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
-  const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
-  state.symbol = bootSym;
-  renderQuickChips();
-  searchInput.value = bootSym.replace(".NS", "");
-  ensureNseUniverse();
-  loadAndAnalyze(bootSym);
-})();
