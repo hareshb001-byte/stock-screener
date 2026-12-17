@@ -1,4 +1,4 @@
-// Frontend controller for NSE Minervini AI Scanner
+// Frontend controller for NSE Minervini AI Scanner + Bullopedia Momentum Intelligence
 
 (function () {
   const QUICK_PICKS = [
@@ -29,6 +29,8 @@
     dailyBars: [],
     niftyDailyBars: null,
     nifty10yBars: null,
+    smallcapBars: null,
+    midcapBars: null,
     studyIndex: -1,
     nseUniverse: null,
     analysis: null,
@@ -43,7 +45,10 @@
     rsChart: null,
     searchDebounce: null,
     activeDropdownIdx: -1,
-    dropdownItems: []
+    dropdownItems: [],
+    studyBox: null,
+    patterns: null,
+    redrawOverlay: null
   };
 
   // DOM refs
@@ -104,6 +109,241 @@
 
   function formatMarkdownInline(str) {
     return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  }
+
+  // --- Bullopedia Momentum Intelligence Bridge Helpers ---
+  function calcEmaLast(values, period) {
+    if (!Array.isArray(values) || values.length < period) return null;
+    const k = 2 / (period + 1);
+    let prev = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    for (let i = period; i < values.length; i++) {
+      prev = values[i] * k + prev * (1 - k);
+    }
+    return prev;
+  }
+
+  function calcEmaSeries(values, period) {
+    if (!Array.isArray(values) || values.length < period) return [];
+    const k = 2 / (period + 1);
+    const out = new Array(values.length).fill(null);
+    let prev = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    out[period - 1] = prev;
+    for (let i = period; i < values.length; i++) {
+      prev = values[i] * k + prev * (1 - k);
+      out[i] = prev;
+    }
+    return out;
+  }
+
+  function computeSmoothnessScore(bars, analysis) {
+    if (!Array.isArray(bars) || bars.length < 30) return null;
+    const slice = bars.slice(-30);
+    const closes = slice.map((b) => b.close);
+    const netMove = Math.abs(closes[closes.length - 1] - closes[0]);
+    let path = 0;
+    let gaps = 0;
+    let upVol = 0;
+    let downVol = 0;
+    for (let i = 1; i < slice.length; i++) {
+      const diff = Math.abs(closes[i] - closes[i - 1]);
+      path += diff;
+      const gapPct = Math.abs((slice[i].open - slice[i - 1].close) / slice[i - 1].close) * 100;
+      if (gapPct > 6) gaps++;
+      if (closes[i] >= closes[i - 1]) upVol += slice[i].volume || 0;
+      else downVol += slice[i].volume || 0;
+    }
+    const er = path > 0 ? netMove / path : 0;
+    const trendFactor = typeof analysis?.passedCount === "number" ? (analysis.passedCount / 8) * 45 : 20;
+    const erFactor = Math.min(35, er * 45);
+    const volFactor = upVol + downVol > 0 ? Math.min(20, (upVol / (upVol + downVol)) * 28) : 10;
+    const penalty = gaps * 8;
+    return Math.max(0, Math.min(100, Math.round(trendFactor + erFactor + volFactor - penalty)));
+  }
+
+  function computeTightnessAndEntry(bars, analysis) {
+    if (!Array.isArray(bars) || bars.length < 22) {
+      return {
+        candleRangePct: null,
+        atrContraction: null,
+        volContraction: null,
+        tightnessScore: null,
+        distResistancePct: null,
+        convictionScore: null,
+        entryStatus: "WATCHLIST",
+        setupRiskScore: null
+      };
+    }
+    const last = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const candleRangePct = prev.close > 0 ? Number((((last.high - last.low) / prev.close) * 100).toFixed(2)) : null;
+
+    function trAt(idx) {
+      const b = bars[idx];
+      const pc = bars[idx - 1].close;
+      return Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc));
+    }
+
+    const atr5Arr = [];
+    const atr20Arr = [];
+    for (let i = bars.length - 5; i < bars.length; i++) atr5Arr.push(trAt(i));
+    for (let i = bars.length - 20; i < bars.length; i++) atr20Arr.push(trAt(i));
+    const atr5 = atr5Arr.reduce((a, b) => a + b, 0) / atr5Arr.length;
+    const atr20 = atr20Arr.reduce((a, b) => a + b, 0) / atr20Arr.length;
+    const atrContraction = atr20 > 0 ? Number((atr5 / atr20).toFixed(2)) : null;
+
+    const vol5 = bars.slice(-5).reduce((s, b) => s + (b.volume || 0), 0) / 5;
+    const vol20 = bars.slice(-20).reduce((s, b) => s + (b.volume || 0), 0) / 20;
+    const volContraction = vol20 > 0 ? Number((vol5 / vol20).toFixed(2)) : null;
+
+    const boxHigh = Math.max(...bars.slice(-10).map((b) => b.high));
+    const pivot = analysis?.vcp?.pivotPrice || boxHigh;
+    const distResistancePct = pivot > 0 ? Number((((pivot - last.close) / pivot) * 100).toFixed(2)) : null;
+
+    const priorTrendScore = typeof analysis?.passedCount === "number" ? Math.round((analysis.passedCount / 8) * 100) : null;
+    const candleScore = candleRangePct != null ? Math.max(0, Math.min(100, (3.5 - candleRangePct) * 35)) : 50;
+    const atrScore = atrContraction != null ? Math.max(0, Math.min(100, (1.2 - atrContraction) * 150)) : 50;
+    const volScore = volContraction != null ? Math.max(0, Math.min(100, (1.15 - volContraction) * 140)) : 50;
+    const proxScore = distResistancePct != null ? (distResistancePct >= 0 && distResistancePct <= 5 ? 90 : Math.max(0, 100 - Math.abs(distResistancePct) * 8)) : 50;
+
+    let rawTight = Math.round(candleScore * 0.3 + atrScore * 0.3 + volScore * 0.2 + proxScore * 0.2);
+    if (priorTrendScore != null && priorTrendScore < 70) {
+      rawTight = Math.min(rawTight, 55);
+    }
+
+    const rvol = analysis?.indicators?.current?.volRatio ?? volContraction ?? 1;
+    const ext50 = Math.abs(analysis?.indicators?.current?.ext50Pct ?? 0);
+    let entryStatus = "WATCHLIST";
+    if (last.close > pivot && rvol >= 1.5) {
+      entryStatus = "BREAKOUT CONFIRMED";
+    } else if (rawTight >= 75 && distResistancePct != null && distResistancePct <= 5 && ext50 <= 18) {
+      entryStatus = "PRE-BREAKOUT";
+    } else if (rawTight >= 60) {
+      entryStatus = "TIGHTENING";
+    }
+
+    const setupRiskScore = Math.max(0, Math.min(100, Math.round(proxScore * 0.6 + (ext50 <= 15 ? 40 : 15))));
+    const rsScore = typeof analysis?.rs?.rsScore === "number" ? analysis.rs.rsScore : null;
+    const weights = [
+      { w: 20, v: priorTrendScore },
+      { w: 15, v: rsScore },
+      { w: 25, v: rawTight },
+      { w: 15, v: setupRiskScore }
+    ].filter((x) => typeof x.v === "number");
+    const wSum = weights.reduce((s, x) => s + x.w, 0);
+    const convictionScore = wSum > 0 ? Math.round(weights.reduce((s, x) => s + x.v * x.w, 0) / wSum) : null;
+
+    return {
+      candleRangePct,
+      atrContraction,
+      volContraction,
+      tightnessScore: rawTight,
+      distResistancePct,
+      convictionScore,
+      entryStatus,
+      setupRiskScore
+    };
+  }
+
+  function buildRegimeSnapshot() {
+    const scBars = state.smallcapBars;
+    const mcBars = state.midcapBars;
+    let smallcapRegime = null;
+    if (Array.isArray(scBars) && scBars.length >= 12) {
+      const closes = scBars.map((b) => b.close);
+      const ema10Series = calcEmaSeries(closes, 10);
+      const lastClose = closes[closes.length - 1];
+      const lastEma = ema10Series[ema10Series.length - 1];
+      const prevEma = ema10Series[ema10Series.length - 2];
+      const rising = lastEma != null && prevEma != null && lastEma > prevEma;
+      if (lastEma != null) {
+        smallcapRegime = lastClose > lastEma && rising
+          ? "FAVOURABLE (Above Rising 10 EMA)"
+          : lastClose > lastEma
+          ? "MIXED (Above 10 EMA, Flat/Soft Slope)"
+          : "CAUTIOUS / WEAK (Below 10 EMA)";
+      }
+    }
+
+    let midcapTrend = null;
+    if (Array.isArray(mcBars) && mcBars.length >= 12) {
+      const closes = mcBars.map((b) => b.close);
+      const ema10 = calcEmaLast(closes, 10);
+      const lastClose = closes[closes.length - 1];
+      if (ema10 != null) {
+        midcapTrend = lastClose >= ema10 ? "Above 10 EMA" : "Below 10 EMA";
+      }
+    }
+
+    const validRows = state.radarResults;
+    const above10Count = validRows.filter((r) => {
+      const b = r._bars;
+      if (!Array.isArray(b) || b.length < 11) return false;
+      const e10 = calcEmaLast(b.map((x) => x.close), 10);
+      return e10 != null && b[b.length - 1].close > e10;
+    }).length;
+    const above10EmaPct = validRows.length > 0 ? Number(((above10Count / validRows.length) * 100).toFixed(1)) : null;
+
+    return { smallcapRegime, midcapTrend, above10EmaPct };
+  }
+
+  function toBullopediaRow(analysis, bars, metaExtra = {}) {
+    const capCategory = metaExtra.capSegment || "Smallcap";
+    const rsBenchmark =
+      capCategory.toUpperCase().includes("LARGE")
+        ? "Nifty 50"
+        : capCategory.toUpperCase().includes("MID")
+        ? "Nifty Midcap 100"
+        : "Nifty Smallcap 100";
+    const metrics = computeTightnessAndEntry(bars, analysis);
+    return {
+      symbol: analysis.symbol.replace(".NS", ""),
+      capCategory,
+      sector: metaExtra.sector || state.stockMeta.sector || "NSE Equity",
+      sectorRank: null,
+      rsBenchmark,
+      rsScore: analysis.rs?.rsScore ?? null,
+      priorTrendScore: typeof analysis.passedCount === "number" ? Math.round((analysis.passedCount / 8) * 100) : null,
+      smoothnessScore: computeSmoothnessScore(bars, analysis),
+      fiiChange: null,
+      deliveryVol: null,
+      instFootprint: null,
+      candleRangePct: metrics.candleRangePct,
+      atrContraction: metrics.atrContraction,
+      volContraction: metrics.volContraction,
+      tightnessScore: metrics.tightnessScore,
+      distResistancePct: metrics.distResistancePct,
+      convictionScore: metrics.convictionScore,
+      entryStatus: metrics.entryStatus,
+      setupRiskScore: metrics.setupRiskScore
+    };
+  }
+
+  function syncBullopediaIntelligence() {
+    if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
+    const rows = [];
+    const seen = new Set();
+
+    for (const r of state.radarResults) {
+      const row = toBullopediaRow(r, r._bars || [], r.metaExtra || {});
+      if (!seen.has(row.symbol)) {
+        seen.add(row.symbol);
+        rows.push(row);
+      }
+    }
+
+    if (state.analysis && state.dailyBars.length) {
+      const curRow = toBullopediaRow(state.analysis, state.dailyBars, {
+        sector: state.stockMeta.sector
+      });
+      if (!seen.has(curRow.symbol)) {
+        rows.unshift(curRow);
+      }
+    }
+
+    window.BullopediaIntelligence.setData({
+      stocks: rows,
+      regime: buildRegimeSnapshot()
+    });
   }
 
   // Render Quick Pick Chips
@@ -228,7 +468,7 @@
         lastErr = e;
       }
     }
-    throw lastErr || new Error("Live quote relay busy; try one of the 35 pre-synced NSE Leaders or retry.");
+    throw lastErr || new Error("Live quote relay busy; try one of the pre-synced NSE Leaders or retry.");
   }
 
   async function remoteSearch(query) {
@@ -318,7 +558,6 @@
     if (!q) return;
     renderDropdown([]);
 
-    // Check exact ticker or local match first
     const upper = q.toUpperCase();
     const local = localSearch(q);
     if (local.length && (local[0].symbol.replace(".NS", "") === upper || local[0].score >= 70)) {
@@ -326,7 +565,6 @@
       return;
     }
 
-    // Try live Yahoo search if user typed a company name
     if (q.includes(" ") || q.length > 3) {
       const remote = await remoteSearch(q);
       if (remote.length) {
@@ -340,7 +578,6 @@
       return;
     }
 
-    // Fallback: treat directly as NSE ticker
     const cleanSym = upper.endsWith(".NS") ? upper : `${upper}.NS`;
     selectStock({ symbol: cleanSym, name: cleanSym.replace(".NS", ""), sector: "NSE Equity" });
   }
@@ -367,7 +604,6 @@
 
     const isStatic = await detectBackendMode();
     if (isStatic) {
-      // 1. Nifty 50 10Y snapshot
       if (cleanSym === "^NSEI") {
         try {
           const snapRes = await fetch("./data/NSEI.json");
@@ -382,7 +618,6 @@
         } catch {}
       }
 
-      // 2. 5Y leader snapshot if requested for deep study (5Y/10Y)
       if (range === "10y" || range === "5y") {
         try {
           const snapRes = await fetch(`./data/leaders/${encodeURIComponent(cleanSym)}.json`);
@@ -397,7 +632,6 @@
         } catch {}
       }
 
-      // 3. Full-NSE 2,597-stock compact shard lookup (instant, zero CORS)
       try {
         const sMap = await ensureShardMap();
         const shardName = sMap[cleanSym];
@@ -411,7 +645,6 @@
         }
       } catch {}
 
-      // 4. Live AllOrigins fallback only for unlisted/brand-new symbols
       const enc = encodeURIComponent(cleanSym);
       const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=1y&interval=1d&includePrePost=false&events=div,splits`;
       const json = await fetchYahooViaRelay(yUrl);
@@ -447,6 +680,31 @@
       return parsed.bars;
     } catch {
       return null;
+    }
+  }
+
+  async function ensureCapBenchmarkBars() {
+    if (!state.smallcapBars) {
+      for (const sym of ["^CNXSC", "NIFTY_SMALLCAP_100.NS"]) {
+        try {
+          const p = await fetchChartBars(sym, "1y");
+          if (p?.bars?.length >= 15) {
+            state.smallcapBars = p.bars;
+            break;
+          }
+        } catch {}
+      }
+    }
+    if (!state.midcapBars) {
+      for (const sym of ["^CRSMID", "NIFTY_MIDCAP_100.NS"]) {
+        try {
+          const p = await fetchChartBars(sym, "1y");
+          if (p?.bars?.length >= 15) {
+            state.midcapBars = p.bars;
+            break;
+          }
+        } catch {}
+      }
     }
   }
 
@@ -516,6 +774,7 @@
 
     updateStudyControls();
     renderAll();
+    syncBullopediaIntelligence();
   }
 
   async function loadAndAnalyze(symbol) {
@@ -531,11 +790,11 @@
         fetchChartBars(symbol, "10y"),
         ensureNiftyBars("10y")
       ]);
+      ensureCapBenchmarkBars().then(() => syncBullopediaIntelligence());
 
       state.fullDailyBars = stockRes.bars;
       state.studyIndex = stockRes.bars.length - 1;
 
-      // Enrich metadata from Yahoo response + local NSE list
       const localMatch = (window.NSE_STOCKS || []).find((s) => s.symbol === symbol);
       const mergedMeta = {
         symbol,
@@ -826,7 +1085,6 @@
       allMarkers.push(...window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr));
     }
 
-    // In Pro mode draw full price lines & VCP ZigZag; in Clean Study mode keep chart ultra-clean with Base Box & Callout Arrows!
     if (showDrawings && !isClean) {
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
@@ -944,7 +1202,6 @@
         });
       }
     } else if (showDrawings && isClean) {
-      // Authentic Mark Minervini Clean Chart: crisp Pivot & Hard Stop lines (no giant promo boxes)
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
@@ -981,7 +1238,6 @@
       candleSeries.setMarkers(dedupMarkers);
     }
 
-    // Minimalist Real-Life Minervini Single-Line Top-Left Strip (never covers candles!)
     const lastDisp = displayBars[displayBars.length - 1];
     studyBanner.classList.add("hidden");
     if (isClean && lastDisp) {
@@ -1017,7 +1273,6 @@
       }
     }
 
-    // Visible range window
     const barsToShow = isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
     if (displayBars.length > barsToShow) {
       chart.timeScale().setVisibleLogicalRange({
@@ -1028,7 +1283,6 @@
       chart.timeScale().fitContent();
     }
 
-    // Synced Clean SVG Base Box + Arrow Callout Renderer
     function findNearestBarIdx(targetDate) {
       let best = 0;
       for (let i = 0; i < displayBars.length; i++) {
@@ -1050,7 +1304,6 @@
 
       let svgParts = [];
 
-      // 1. Authentic Mark Minervini Clean VCP Contraction Scallops (T1 -> T2 -> T3...)
       if (showDrawings && !isWeekly && a.vcp.contractions && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(c.peakTime));
@@ -1076,7 +1329,6 @@
         });
       }
 
-      // 2. Cup & Handle Bezier Curve + Handle Zone
       if (showPatterns && patterns?.cupHandle) {
         const ch = patterns.cupHandle;
         const xL = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.leftLipTime));
@@ -1111,7 +1363,6 @@
         }
       }
 
-      // 3. Bull Flag / High Tight Flag (Flagpole + Parallel Channel)
       if (showPatterns && patterns?.flagPattern) {
         const fl = patterns.flagPattern;
         const xPS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.poleStartTime));
@@ -1147,7 +1398,6 @@
         }
       }
 
-      // 4. Clean Rising Support & Resistance Trendlines
       if (showPatterns && patterns?.trendlines) {
         const sup = patterns.trendlines.support;
         if (sup) {
@@ -1156,7 +1406,6 @@
           const y1 = candleSeries.priceToCoordinate(sup.p1);
           const y2 = candleSeries.priceToCoordinate(sup.p2);
           if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 10) {
-            // Extend gently forward by 25% of span
             const extX = Math.min(w - 55, x2 + (x2 - x1) * 0.28);
             const slope = (y2 - y1) / (x2 - x1);
             const extY = y2 + slope * (extX - x2);
@@ -1184,7 +1433,6 @@
         }
       }
 
-      // 5. Minervini Footprints: VDU (Volume Dry-Up) & Shakeout Undercut
       if (showDrawings && a.footprints && !isWeekly) {
         const vdu = a.footprints.vdu;
         if (vdu) {
@@ -1234,7 +1482,6 @@
       requestAnimationFrame(drawCleanOverlay);
     });
 
-    // RS Line Sub-Chart
     const rsChart = LightweightCharts.createChart(rsContainer, {
       layout: { background: { color: "#131c2e" }, textColor: "#9fb0cc" },
       grid: { vertLines: { color: "rgba(255,255,255,0.03)" }, horzLines: { color: "rgba(255,255,255,0.03)" } },
@@ -1256,7 +1503,6 @@
         ? `RS New 52W High! (12M Excess: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}% vs Nifty)`
         : `12M vs Nifty 50: ${a.rs.excess12M >= 0 ? "+" : ""}${a.rs.excess12M.toFixed(1)}%`;
 
-      // Sync RS chart with main chart visible range
       const initRange = chart.timeScale().getVisibleLogicalRange();
       if (initRange && !isWeekly) {
         rsChart.timeScale().setVisibleLogicalRange(initRange);
@@ -1558,7 +1804,6 @@
     }
   });
 
-  // Back-Data Study Replay Listeners
   studySlider.addEventListener("input", () => {
     state.studyIndex = Number(studySlider.value);
     runStudySlice();
@@ -1619,7 +1864,6 @@
       const stocks = data?.stocks || [];
       if (stocks.length) {
         state.nseUniverse = stocks;
-        // Merge into window.NSE_STOCKS so search autocomplete covers all 2,000+ NSE stocks
         const existingMap = new Map((window.NSE_STOCKS || []).map((s) => [s.symbol, s]));
         for (const s of stocks) {
           existingMap.set(s.symbol, {
@@ -1647,7 +1891,6 @@
       : RADAR_SYMBOLS.map((sym) => ({ symbol: sym, name: sym.replace(".NS", ""), capSegment: "Leader", isIpo: false, sector: "NSE" }));
 
     if (mode === "ALL_NSE") {
-      // Prioritize Large -> Mid -> Small -> IPOs -> remaining Small/Micro
       const order = { "Large Cap": 1, "Mid Cap": 2, "Small Cap": 3, "Small / Micro Cap": 4 };
       return [...all].sort((a, b) => {
         if (a.isIpo !== b.isIpo) return a.isIpo ? -1 : 1;
@@ -1800,7 +2043,6 @@
 
       const isStatic = await detectBackendMode();
       if (isStatic) {
-        // Fast full-NSE shard scanner on GitHub Pages (zero CORS timeouts across all 2,597 stocks!)
         const sMap = await ensureShardMap();
         const shardGroups = new Map();
         const unsharded = [];
@@ -1836,12 +2078,14 @@
                   });
                   analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
                   analysis.metaExtra = item;
+                  analysis._bars = parsed.bars;
                   state.radarResults.push(analysis);
                 } catch {}
               }
             })
           );
           renderRadarTable();
+          syncBullopediaIntelligence();
         }
         state.radarScannedCount += unsharded.length;
       } else {
@@ -1873,15 +2117,15 @@
                 });
                 analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
                 analysis.metaExtra = item;
+                analysis._bars = parsed.bars;
                 state.radarResults.push(analysis);
-              } catch {
-                // Skip thinly traded / insufficient history stocks silently
-              }
+              } catch {}
             }
           } catch {
             state.radarScannedCount += chunk.length;
           }
           renderRadarTable();
+          syncBullopediaIntelligence();
         }
       }
     } finally {
@@ -1890,6 +2134,7 @@
       scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
       stopRadarBtn.classList.add("hidden");
       renderRadarTable();
+      syncBullopediaIntelligence();
     }
   }
 
