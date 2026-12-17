@@ -1,6 +1,6 @@
 /**
  * Bullopedia Institutional Momentum Intelligence Controller
- * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Clickable Minervini Buy Cards + Hide/Show Toggle.
+ * Clean columns + tab sorting + Clickable Minervini Buy Cards + Hide/Show Toggle.
  */
 (function () {
   const COLUMNS = [
@@ -42,6 +42,14 @@
     buyCandidates: [],
   };
 
+  function escapeText(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function getBenchmarkForCap(cap) {
     const c = (cap || '').toUpperCase();
     if (c.includes('NIFTY 50') || c === 'LARGE') return 'Nifty 50';
@@ -56,7 +64,7 @@
 
   function fmtCell(val, fallback = '—') {
     if (val === null || val === undefined || val === '') {
-      return `<span class="muted-note">${fallback}</span>`;
+      return `<span class="muted-note">${escapeText(fallback)}</span>`;
     }
     return String(val);
   }
@@ -157,24 +165,26 @@
     gridEl.innerHTML = list
       .map((item) => {
         const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : 'Tight Stop';
-        const buyZoneText = item.buyZoneText || 'Pivot to +4%';
-        const stopText = item.stopText || 'Contraction Low';
-        const verdict = item.buyAction || 'STALK PIVOT';
-        const secRankText = item.sectorRank != null ? `Sec #${item.sectorRank}` : 'Sec —';
-        const rsLine = item.rsScore != null ? `${item.rsScore} (${item.rsBenchmark || 'Cap'})` : (item.rsBenchmark || '—');
+        const buyZoneText = escapeText(item.buyZoneText || 'Pivot to +4%');
+        const stopText = escapeText(item.stopText || 'Contraction Low');
+        const verdict = escapeText(item.buyAction || 'STALK PIVOT');
+        const secRankText = item.sectorRank != null ? `Sec #${escapeText(item.sectorRank)}` : 'Sec —';
+        const rsLine = item.rsScore != null
+          ? `${escapeText(item.rsScore)} (${escapeText(item.rsBenchmark || 'Cap')})`
+          : escapeText(item.rsBenchmark || '—');
 
         return `
-          <div class="bullopedia-stat-card" data-buy-sym="${item.symbol}" style="cursor:pointer;" title="Click to open ${item.symbol} chart &amp; full data">
+          <div class="bullopedia-stat-card" data-buy-sym="${escapeText(item.symbol)}" style="cursor:pointer;" title="Click to open ${escapeText(item.symbol)} chart &amp; full data">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="font-size:15px;">${item.symbol}</strong>
+              <strong style="font-size:15px;">${escapeText(item.symbol)}</strong>
               <span class="tag-pill">${verdict}</span>
             </div>
-            <div class="muted-note" style="margin-top:4px;">${item.sector || 'NSE'} · <strong>${secRankText}</strong> (${item.sectorQuadrant || '—'})</div>
+            <div class="muted-note" style="margin-top:4px;">${escapeText(item.sector || 'NSE')} · <strong>${secRankText}</strong> (${escapeText(item.sectorQuadrant || '—')})</div>
             <div style="margin-top:8px;font-size:12px;line-height:1.55;">
               <div><strong>Cap RS:</strong> ${rsLine}</div>
               <div><strong>Buy Zone:</strong> ${buyZoneText}</div>
-              <div><strong>Hard Stop:</strong> ${stopText} (Risk: <strong>${riskText}</strong>)</div>
-              <div><strong>Selection Edge:</strong> ${item.whyReason || 'Top sector & tight consolidation'}</div>
+              <div><strong>Hard Stop:</strong> ${stopText} (Risk: <strong>${escapeText(riskText)}</strong>)</div>
+              <div><strong>Selection Edge:</strong> ${escapeText(item.whyReason || 'Top sector & tight consolidation')}</div>
             </div>
             <div style="margin-top:6px;font-size:11px;color:#34d399;font-weight:600;">Tap to open chart &amp; full data ↓</div>
           </div>
@@ -229,27 +239,27 @@
 
     const thead = `<tr>${COLUMNS.map((c) => {
       const arrow = state.sortKey === c.key ? (state.sortAsc ? ' ▲' : ' ▼') : '';
-      return `<th data-sort="${c.key}">${c.label}${arrow}</th>`;
+      return `<th data-sort="${c.key}">${escapeText(c.label)}${arrow}</th>`;
     }).join('')}</tr>`;
 
     const tbody = sliced
       .map(
         (r) => `<tr>
-          <td><strong>${r.symbol}</strong></td>
-          <td>${fmtCell(r.capCategory)}</td>
-          <td>${fmtCell(r.sector)}</td>
-          <td>${fmtCell(r.sectorRank != null ? `#${r.sectorRank}` : null)}</td>
-          <td>${r.rsBenchmark}</td>
-          <td>${fmtCell(r.rsScore != null ? `${r.rsScore}` : null)}</td>
-          <td>${fmtCell(r.priorTrendScore != null ? `${r.priorTrendScore}` : null)}</td>
-          <td>${fmtCell(r.smoothnessScore != null ? `${r.smoothnessScore}` : null)}</td>
-          <td>${fmtCell(r.candleRangePct)}</td>
-          <td>${fmtCell(r.atrContraction != null ? `${r.atrContraction}x` : null)}</td>
-          <td>${fmtCell(r.volContraction != null ? `${r.volContraction}x` : null)}</td>
-          <td>${fmtCell(r.tightnessScore != null ? `${r.tightnessScore}/100` : null)}</td>
-          <td>${fmtCell(r.distResistancePct != null ? `${r.distResistancePct}%` : null)}</td>
-          <td>${fmtCell(r.convictionScore != null ? `<strong>${r.convictionScore}/100</strong>` : null)}</td>
-          <td>${r.entryStatus}</td>
+          <td><strong>${escapeText(r.symbol)}</strong></td>
+          <td>${fmtCell(escapeText(r.capCategory))}</td>
+          <td>${fmtCell(escapeText(r.sector))}</td>
+          <td>${fmtCell(r.sectorRank != null ? `#${escapeText(r.sectorRank)}` : null)}</td>
+          <td>${escapeText(r.rsBenchmark)}</td>
+          <td>${fmtCell(r.rsScore != null ? escapeText(r.rsScore) : null)}</td>
+          <td>${fmtCell(r.priorTrendScore != null ? escapeText(r.priorTrendScore) : null)}</td>
+          <td>${fmtCell(r.smoothnessScore != null ? escapeText(r.smoothnessScore) : null)}</td>
+          <td>${fmtCell(r.candleRangePct != null ? escapeText(r.candleRangePct) : null)}</td>
+          <td>${fmtCell(r.atrContraction != null ? `${escapeText(r.atrContraction)}x` : null)}</td>
+          <td>${fmtCell(r.volContraction != null ? `${escapeText(r.volContraction)}x` : null)}</td>
+          <td>${fmtCell(r.tightnessScore != null ? `${escapeText(r.tightnessScore)}/100` : null)}</td>
+          <td>${fmtCell(r.distResistancePct != null ? `${escapeText(r.distResistancePct)}%` : null)}</td>
+          <td>${fmtCell(r.convictionScore != null ? `<strong>${escapeText(r.convictionScore)}/100</strong>` : null)}</td>
+          <td>${escapeText(r.entryStatus)}</td>
         </tr>`
       )
       .join('');
@@ -276,15 +286,15 @@
           <div class="bullopedia-grid-3">
             <div class="bullopedia-stat-card">
               <span class="bullopedia-stat-label">Nifty Smallcap 100 vs 10 EMA</span>
-              <span class="bullopedia-stat-val">${fmtCell(reg.smallcapRegime)}</span>
+              <span class="bullopedia-stat-val">${fmtCell(escapeText(reg.smallcapRegime))}</span>
             </div>
             <div class="bullopedia-stat-card">
               <span class="bullopedia-stat-label">Midcap 100 Trend</span>
-              <span class="bullopedia-stat-val">${fmtCell(reg.midcapTrend)}</span>
+              <span class="bullopedia-stat-val">${fmtCell(escapeText(reg.midcapTrend))}</span>
             </div>
             <div class="bullopedia-stat-card">
               <span class="bullopedia-stat-label">Universe Above 10 EMA</span>
-              <span class="bullopedia-stat-val">${fmtCell(reg.above10EmaPct != null ? `${reg.above10EmaPct}%` : null)}</span>
+              <span class="bullopedia-stat-val">${fmtCell(reg.above10EmaPct != null ? `${escapeText(reg.above10EmaPct)}%` : null)}</span>
             </div>
           </div>`;
         break;
@@ -294,7 +304,7 @@
         contentEl.innerHTML = sortedSectors.length
           ? `<div class="bullopedia-table-wrap"><table class="bullopedia-table"><thead><tr><th>Rank</th><th>Sector</th><th>Quadrant</th><th>Strength Score</th><th>1M RS</th><th>3M RS</th><th>6M RS</th><th>% > 20 EMA</th><th>% > 50 DMA</th></tr></thead><tbody>${sortedSectors
               .map(
-                (s) => `<tr><td><strong>#${s.rank ?? '—'}</strong></td><td><strong>${s.name}</strong></td><td>${fmtCell(s.quadrant)}</td><td>${fmtCell(s.score)}</td><td>${fmtCell(s.rs1m)}</td><td>${fmtCell(s.rs3m)}</td><td>${fmtCell(s.rs6m)}</td><td>${fmtCell(s.above20Ema)}</td><td>${fmtCell(s.above50Dma)}</td></tr>`
+                (s) => `<tr><td><strong>#${escapeText(s.rank ?? '—')}</strong></td><td><strong>${escapeText(s.name)}</strong></td><td>${fmtCell(escapeText(s.quadrant))}</td><td>${fmtCell(escapeText(s.score))}</td><td>${fmtCell(escapeText(s.rs1m))}</td><td>${fmtCell(escapeText(s.rs3m))}</td><td>${fmtCell(escapeText(s.rs6m))}</td><td>${fmtCell(escapeText(s.above20Ema))}</td><td>${fmtCell(escapeText(s.above50Dma))}</td></tr>`
               )
               .join('')}</tbody></table></div>`
           : `<p class="muted-note">Run NSE Radar to rank sectors.</p>`;
