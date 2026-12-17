@@ -198,11 +198,11 @@
     const btn = document.getElementById('toggleMinerviniBuyBtn');
     const gridEl = document.getElementById('mmBuyCardsGrid');
     if (!btn || !gridEl) return;
-    btn.addEventListener('click', () => {
-      const isHidden = gridEl.style.display === 'none';
-      gridEl.style.display = isHidden ? '' : 'none';
-      btn.textContent = isHidden ? 'Hide' : 'Show';
-    });
+
+    btn.onclick = () => {
+      const collapsed = gridEl.classList.toggle('is-collapsed');
+      btn.textContent = collapsed ? 'Show' : 'Hide';
+    };
   }
 
   function renderTable(rows, limit = null) {
