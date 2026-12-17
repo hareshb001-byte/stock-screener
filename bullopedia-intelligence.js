@@ -1,6 +1,6 @@
 /**
  * Bullopedia Institutional Momentum Intelligence Controller
- * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3).
+ * Clean columns + proper tab-wise sorting (#1 Sector Rank on top in Tab 3) + Limited Minervini Buy Cards.
  */
 (function () {
   const COLUMNS = [
@@ -39,6 +39,7 @@
     stocks: [],
     sectors: [],
     regime: null,
+    buyCandidates: [],
   };
 
   function getBenchmarkForCap(cap) {
@@ -117,6 +118,49 @@
           setupRiskScore: item.setupRiskScore ?? null,
         };
       });
+  }
+
+  function renderMinerviniBuyCards() {
+    const gridEl = document.getElementById('mmBuyCardsGrid');
+    const badgeEl = document.getElementById('mmBuyCountBadge');
+    if (!gridEl) return;
+
+    const list = Array.isArray(state.buyCandidates) ? state.buyCandidates.slice(0, 6) : [];
+    if (badgeEl) {
+      badgeEl.textContent = `${list.length} / 6 Elite Buy Slots`;
+    }
+
+    if (!list.length) {
+      gridEl.innerHTML = `<p class="muted-note">Run "Scan All NSE" to select the limited Minervini buy setups (top sector rank + strong cap-matched RS + tight risk).</p>`;
+      return;
+    }
+
+    gridEl.innerHTML = list
+      .map((item) => {
+        const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : '—';
+        const buyZoneText = item.buyZoneText || 'Pivot to +4%';
+        const stopText = item.stopText || 'Contraction Low';
+        const verdict = item.buyAction || 'STALK PIVOT';
+        const secRankText = item.sectorRank != null ? `Sec #${item.sectorRank}` : 'Sec —';
+        const rsLine = item.rsScore != null ? `${item.rsScore} (${item.rsBenchmark || 'Cap'})` : (item.rsBenchmark || '—');
+
+        return `
+          <div class="bullopedia-stat-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:15px;">${item.symbol}</strong>
+              <span class="tag-pill">${verdict}</span>
+            </div>
+            <div class="muted-note" style="margin-top:4px;">${item.sector || 'NSE'} · <strong>${secRankText}</strong> (${item.sectorQuadrant || '—'})</div>
+            <div style="margin-top:8px;font-size:12px;line-height:1.55;">
+              <div><strong>Cap RS:</strong> ${rsLine}</div>
+              <div><strong>Buy Zone:</strong> ${buyZoneText}</div>
+              <div><strong>Hard Stop:</strong> ${stopText} (Risk: <strong>${riskText}</strong>)</div>
+              <div><strong>Selection Edge:</strong> ${item.whyReason || 'Top sector & tight consolidation'}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
   }
 
   function renderTable(rows, limit = null) {
@@ -289,16 +333,19 @@
   }
 
   window.BullopediaIntelligence = {
-    setData({ stocks, sectors, regime } = {}) {
+    setData({ stocks, sectors, regime, buyCandidates } = {}) {
       if (Array.isArray(stocks)) state.stocks = normalizeUniverse(stocks);
       if (Array.isArray(sectors)) state.sectors = sectors;
       if (regime && typeof regime === 'object') state.regime = regime;
+      if (Array.isArray(buyCandidates)) state.buyCandidates = buyCandidates;
       renderActiveTab();
+      renderMinerviniBuyCards();
     },
   };
 
   document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     renderActiveTab();
+    renderMinerviniBuyCards();
   });
 })();
