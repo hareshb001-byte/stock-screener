@@ -105,13 +105,47 @@
       color: #fbbf24;
       font-style: italic;
     }
-    /* Minervini Recommended Buy Highlight Panel */
+    /* Minervini Recommended Buy — Premium Dark Emerald Theme */
     #minerviniBuySection {
-      border-color: rgba(16, 185, 129, 0.35);
-      background: rgba(6, 78, 59, 0.16);
+      margin: 14px 0;
+      padding: 16px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(6, 78, 59, 0.28));
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     }
     #minerviniBuySection .card-header h3 {
-      color: #34d399;
+      color: #6ee7b7;
+      letter-spacing: 0.2px;
+    }
+    #minerviniBuySection .mm-buy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    #minerviniBuySection .mm-buy-grid.is-collapsed {
+      display: none !important;
+    }
+    #minerviniBuySection .bullopedia-stat-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.24);
+      border-radius: 10px;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+    #minerviniBuySection .bullopedia-stat-card:hover {
+      border-color: rgba(52, 211, 153, 0.65);
+      transform: translateY(-2px);
+    }
+    #toggleMinerviniBuyBtn {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #toggleMinerviniBuyBtn:hover {
+      background: rgba(16, 185, 129, 0.26);
     }
   </style>
 </head>
@@ -186,7 +220,7 @@
           <button type="button" id="toggleMinerviniBuyBtn" class="chip-btn">Hide</button>
         </div>
       </div>
-      <div id="mmBuyCardsGrid" class="bullopedia-grid-3"></div>
+      <div id="mmBuyCardsGrid" class="mm-buy-grid"></div>
     </section>
 
     <!-- Bullopedia Intelligence Workspace Panel -->
