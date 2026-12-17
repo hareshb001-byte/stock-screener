@@ -401,4 +401,4 @@
     renderActiveTab();
     renderMinerviniBuyCards();
   });
-})();
+})(); 
