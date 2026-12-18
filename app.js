@@ -25,6 +25,7 @@
   const STORAGE_DRAWINGS_KEY = "bullopedia_tv_drawings_v1";
   const STORAGE_VIEW_KEY = "bullopedia_tv_view_v1";
   const STORAGE_WATCHLISTS_KEY = "bullopedia_personal_watchlists_v1";
+  const YAHOO_RELAY_TIMEOUT_MS = 20000;
   const SELECTED_STOCK_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 
   const state = {
@@ -1170,7 +1171,7 @@
     let lastErr = null;
     for (const r of relays) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 9000);
+      const timer = setTimeout(() => ctrl.abort(), YAHOO_RELAY_TIMEOUT_MS);
       try {
         const res = await fetch(r.mk(yahooUrl), { signal: ctrl.signal });
         clearTimeout(timer);
@@ -1180,7 +1181,9 @@
         if (json?.chart || json?.quotes) return json;
       } catch (e) {
         clearTimeout(timer);
-        lastErr = e;
+        lastErr = e?.name === "AbortError"
+          ? new Error(`Yahoo Finance data relay timed out after ${YAHOO_RELAY_TIMEOUT_MS / 1000} seconds.`)
+          : e;
       }
     }
     throw lastErr || new Error("Live quote relay busy; try one of the pre-synced NSE Leaders or retry.");
