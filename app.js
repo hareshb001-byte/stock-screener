@@ -25,6 +25,7 @@
   const STORAGE_DRAWINGS_KEY = "bullopedia_tv_drawings_v1";
   const STORAGE_VIEW_KEY = "bullopedia_tv_view_v1";
   const STORAGE_WATCHLISTS_KEY = "bullopedia_personal_watchlists_v1";
+  const SELECTED_STOCK_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 
   const state = {
     symbol: "TRENT.NS",
@@ -337,7 +338,7 @@
         : potentiallyStale
           ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
         : state.lastDataRefresh
-          ? "Yahoo Finance daily OHLCV · delayed data · auto-refresh checks every 15 minutes during regular NSE hours."
+          ? "Yahoo Finance daily OHLCV · delayed data · selected-stock refresh checks every 30 minutes during regular NSE hours."
           : "Connecting to the market data source…";
     }
   }
@@ -3524,7 +3525,7 @@
     const minutes = Number(values.hour) * 60 + Number(values.minute);
     const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
     const regularHours = weekday && minutes >= 555 && minutes <= 930;
-    const refreshDue = Date.now() - state.lastRefreshAttempt >= 15 * 60 * 1000;
+    const refreshDue = Date.now() - state.lastRefreshAttempt >= SELECTED_STOCK_REFRESH_INTERVAL_MS;
     if (regularHours && refreshDue) loadAndAnalyze(state.symbol, { refresh: true });
   }, 60 * 1000);
 
