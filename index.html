@@ -307,10 +307,41 @@
         </div>
         <div class="status-pill" id="serverStatus">
           <span class="dot"></span>
-          <span>NSE Live Feed</span>
+          <span>Market data · delayed</span>
         </div>
       </div>
     </header>
+
+    <section class="market-tape" aria-label="Market data diagnostics">
+      <div class="market-tape-heading">
+        <div>
+          <h2>Market data diagnostics</h2>
+          <p>Daily candles are delayed; this is not a real-time quote feed.</p>
+        </div>
+        <button type="button" class="chip-btn refresh-data-btn" id="refreshDataBtn" title="Fetch the selected stock and Nifty 50 data again">
+          ↻ Refresh data
+        </button>
+      </div>
+      <div class="market-tape-grid">
+        <div class="feed-stat">
+          <span class="feed-stat-label">NSE session</span>
+          <strong id="marketSessionStatus">Checking session…</strong>
+        </div>
+        <div class="feed-stat">
+          <span class="feed-stat-label">Data source</span>
+          <strong id="dataSourceStatus">Connecting…</strong>
+        </div>
+        <div class="feed-stat">
+          <span class="feed-stat-label">Latest daily candle</span>
+          <strong id="latestBarDate">Waiting for data</strong>
+        </div>
+        <div class="feed-stat">
+          <span class="feed-stat-label">Last checked</span>
+          <strong id="lastUpdatedAt">Not synced yet</strong>
+        </div>
+      </div>
+      <p class="feed-diagnostic" id="feedDiagnosticText" role="status">Connecting to the market data source…</p>
+    </section>
 
     <nav class="bullopedia-intel-bar" aria-label="Bullopedia Momentum Intelligence Views">
       <div class="bullopedia-tabs" id="bullopediaTabs">
@@ -324,6 +355,7 @@
         <button type="button" class="bullopedia-tab-btn" data-bp-tab="pre-breakout">8. Pre-Breakout Radar (10–20)</button>
         <button type="button" class="bullopedia-tab-btn" data-bp-tab="breakout-confirmed">9. Breakout Confirmation</button>
         <button type="button" class="bullopedia-tab-btn" data-bp-tab="watchlist">10. High-Conviction Watchlist</button>
+        <button type="button" class="bullopedia-tab-btn" id="personalWatchlistTab" aria-controls="personalWatchlistPanel">⭐ My Watchlists</button>
       </div>
       <div id="smallcapRegimeBanner" class="bullopedia-regime-badge">
         Smallcap 100 vs 10 EMA: Awaiting Live/Feed Data
@@ -359,6 +391,71 @@
       <div id="bpActiveContent"></div>
     </section>
 
+    <section id="personalWatchlistPanel" class="bullopedia-panel personal-watchlist-panel hidden" aria-labelledby="personalWatchlistTitle">
+      <div class="watchlist-heading">
+        <div>
+          <h2 id="personalWatchlistTitle">My Watchlists</h2>
+          <p>Saved on this device · prices use the existing delayed daily market feed.</p>
+        </div>
+        <span id="watchlistStatus" class="watchlist-status" role="status">Loading saved watchlists…</span>
+      </div>
+
+      <div class="watchlist-list-controls">
+        <label class="sr-only" for="watchlistSelect">Choose watchlist</label>
+        <select id="watchlistSelect" class="radar-select"></select>
+        <label class="sr-only" for="newWatchlistName">New watchlist name</label>
+        <input id="newWatchlistName" class="watchlist-input" type="text" maxlength="32" placeholder="New watchlist name" />
+        <button type="button" id="createWatchlistBtn" class="chip-btn">＋ Create list</button>
+        <button type="button" id="deleteWatchlistBtn" class="chip-btn watchlist-delete-btn">Delete list</button>
+        <button type="button" id="refreshWatchlistBtn" class="chip-btn">↻ Refresh prices</button>
+      </div>
+
+      <div class="watchlist-filter-row">
+        <label class="watchlist-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="watchlistSearchInput" type="search" placeholder="Search symbol or company" autocomplete="off" />
+        </label>
+        <div class="watchlist-filters" role="group" aria-label="Filter watchlist">
+          <button type="button" class="watchlist-filter active" data-watch-filter="ALL" aria-pressed="true">All</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="1" aria-pressed="false">Stage 1</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="2" aria-pressed="false">Stage 2</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="3" aria-pressed="false">Stage 3</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="4" aria-pressed="false">Stage 4</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="VCP" aria-pressed="false">VCP</button>
+          <button type="button" class="watchlist-filter" data-watch-filter="BREAKOUT" aria-pressed="false">Breakout Ready</button>
+        </div>
+        <label class="watchlist-sort-label" for="watchlistSort">Sort</label>
+        <select id="watchlistSort" class="radar-select">
+          <option value="order">Manual order</option>
+          <option value="symbol">Symbol</option>
+          <option value="price">Price</option>
+          <option value="change">Change %</option>
+          <option value="rs">RS Rank</option>
+          <option value="volume">Volume</option>
+        </select>
+      </div>
+
+      <div class="watchlist-table-wrap">
+        <table class="watchlist-table">
+          <thead>
+            <tr>
+              <th scope="col">Symbol</th>
+              <th scope="col">Company Name</th>
+              <th scope="col">LTP</th>
+              <th scope="col">Change %</th>
+              <th scope="col">Volume</th>
+              <th scope="col">RS Rank</th>
+              <th scope="col">Weinstein Stage</th>
+              <th scope="col">Setup Status</th>
+              <th scope="col" class="watchlist-actions-heading">Order / Remove</th>
+            </tr>
+          </thead>
+          <tbody id="watchlistRows"></tbody>
+        </table>
+        <div id="watchlistEmptyState" class="watchlist-empty hidden"></div>
+      </div>
+    </section>
+
     <div class="quick-bar">
       <span class="quick-label">NSE Leaders Watchlist:</span>
       <div class="quick-chips" id="quickChips"></div>
@@ -373,6 +470,10 @@
           <option value="MICRO">Small &amp; Micro Caps (Beyond Nifty 500)</option>
         </select>
         <button id="scanRadarBtn" class="btn-radar">⚡ Scan All NSE (Minervini Buy/Sell)</button>
+        <div class="scan-save-tools">
+          <span id="scanSaveStatus" class="scan-save-status" aria-live="polite">Scans auto-save on this device</span>
+          <button type="button" id="viewSavedScanBtn" class="chip-btn hidden">View saved scan</button>
+        </div>
       </div>
     </div>
 
@@ -420,6 +521,7 @@
           <span id="heroSector" class="tag-pill">Retail</span>
           <span id="heroStageBadge" class="stage-badge">Stage 2</span>
           <span id="heroBaseBadge" class="tag-pill">Base #1</span>
+          <button type="button" id="addToWatchlistBtn" class="watchlist-add-btn">⭐ Add to Watchlist</button>
         </div>
         <h2 id="heroName" class="hero-name">Trent Limited</h2>
       </div>
@@ -494,8 +596,10 @@
             <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#0f766e"></span>20 EMA</span>
             <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#16a34a"></span>50 SMA</span>
             <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#1d4ed8"></span>200 SMA</span>
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#15803d"></span>Entry / Pivot</span>
-            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#b91c1c"></span>Stop Loss</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#4ade80"></span>Pivot</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#ef4444"></span>Stop Loss</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#86efac"></span>Target 1R</span>
+            <span class="sepa-legend-item"><span class="sepa-line-chip" style="background:#22c55e"></span>Target 2R</span>
             <span class="sepa-legend-item" id="drawingStatusHint" style="color:#93c5fd;">Saved Drawings: 0</span>
             <span class="sepa-legend-item" id="vcpTightnessPill" style="margin-left:auto;color:#34d399;">VCP Tightness: --</span>
           </div>
