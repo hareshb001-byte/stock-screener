@@ -11,5 +11,6 @@ A rule-based **Mark Minervini SEPA & VCP** chart analysis terminal for **all NSE
 - **Radar scan auto-save** to IndexedDB in the current browser/device, restoring completed or interrupted results locally (not synced across devices)
 - **Personal multi-list watchlists** with analyzer add/remove, local persistence, search, filters, sorting, and manual reorder; market fields reuse the existing delayed daily data feed
 - **Market data diagnostics and refresh controls** with a manual refresh and 15-minute refresh checks during regular NSE trading hours
+- **Full-NSE static snapshots refresh once after market close** using paced Yahoo Finance requests to reduce rate-limit failures
 - **Data is delayed daily OHLCV from Yahoo Finance, not a real-time quote feed**; static snapshots and provider rate limits can leave symbols stale
 - **Dual Mode:** Runs locally via `start.bat` (`server.ps1`) or statically on **GitHub Pages**!
