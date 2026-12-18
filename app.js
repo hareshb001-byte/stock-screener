@@ -24,6 +24,7 @@
 
   const STORAGE_DRAWINGS_KEY = "bullopedia_tv_drawings_v1";
   const STORAGE_VIEW_KEY = "bullopedia_tv_view_v1";
+  const STORAGE_WATCHLISTS_KEY = "bullopedia_personal_watchlists_v1";
 
   const state = {
     symbol: "TRENT.NS",
@@ -42,6 +43,11 @@
     radarAbort: false,
     radarTargetTotal: 0,
     radarScannedCount: 0,
+    radarScanStatus: "none",
+    radarScanUniverse: "ALL_NSE",
+    radarSavedSymbols: new Set(),
+    radarSaveMeta: null,
+    radarSaveError: "",
     timeframe: "D",
     visibleDays: 252,
     drawMode: "none",
@@ -57,7 +63,23 @@
     staticMode: null,
     chartMemCache: new Map(),
     shardMap: null,
-    shardCache: new Map()
+    shardCache: new Map(),
+    lastDataRefresh: null,
+    lastRefreshAttempt: null,
+    lastRefreshError: "",
+    dataSource: "",
+    refreshing: false,
+    watchlists: [{ id: "main", name: "Main Watchlist", symbols: [] }],
+    activeWatchlistId: "main",
+    watchlistFilter: "ALL",
+    watchlistSort: "order",
+    watchlistSearch: "",
+    watchlistQuotes: new Map(),
+    watchlistLoading: false,
+    watchlistLoadRequestId: 0,
+    watchlistStorageError: "",
+    watchlistQuoteErrors: new Map(),
+    watchlistSavedVisibility: null
   };
 
   const searchInput = document.getElementById("stockSearchInput");
@@ -67,6 +89,7 @@
   const alertBanner = document.getElementById("alertBanner");
   const chartLoading = document.getElementById("chartLoading");
   const serverStatus = document.getElementById("serverStatus");
+  const refreshDataBtn = document.getElementById("refreshDataBtn");
   const heroStrip = document.getElementById("heroStrip");
   const scanRadarBtn = document.getElementById("scanRadarBtn");
   const stopRadarBtn = document.getElementById("stopRadarBtn");
@@ -78,6 +101,8 @@
   const radarProgressWrap = document.getElementById("radarProgressWrap");
   const radarProgressBar = document.getElementById("radarProgressBar");
   const closeRadarBtn = document.getElementById("closeRadarBtn");
+  const radarSaveStatusEl = document.getElementById("scanSaveStatus");
+  const viewSavedScanBtn = document.getElementById("viewSavedScanBtn");
   const studyDateInput = document.getElementById("studyDateInput");
   const studySlider = document.getElementById("studySlider");
   const studyModeBadge = document.getElementById("studyModeBadge");
@@ -86,10 +111,235 @@
   const chartHud = document.getElementById("chartHud");
   const capitalInput = document.getElementById("capitalInput");
   const riskInput = document.getElementById("riskInput");
+  const personalWatchlistTab = document.getElementById("personalWatchlistTab");
+  const personalWatchlistPanel = document.getElementById("personalWatchlistPanel");
+  const watchlistRows = document.getElementById("watchlistRows");
+  const watchlistEmptyState = document.getElementById("watchlistEmptyState");
+  const watchlistStatus = document.getElementById("watchlistStatus");
+  const watchlistSelect = document.getElementById("watchlistSelect");
+  const watchlistSearchInput = document.getElementById("watchlistSearchInput");
+  const watchlistSort = document.getElementById("watchlistSort");
+  const addToWatchlistBtn = document.getElementById("addToWatchlistBtn");
+  let radarDbPromise = null;
+
+  function openRadarDatabase() {
+    if (!window.indexedDB) return Promise.reject(new Error("This browser does not support local scan storage."));
+    if (!radarDbPromise) {
+      radarDbPromise = new Promise((resolve, reject) => {
+        const request = window.indexedDB.open("bullopedia-local-scans", 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains("results")) db.createObjectStore("results", { keyPath: "symbol" });
+          if (!db.objectStoreNames.contains("metadata")) db.createObjectStore("metadata", { keyPath: "key" });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("Could not open local scan storage."));
+      }).catch((error) => {
+        radarDbPromise = null;
+        throw error;
+      });
+    }
+    return radarDbPromise;
+  }
+
+  function updateRadarSaveStatus() {
+    const meta = state.radarSaveMeta;
+    if (radarSaveStatusEl) {
+      radarSaveStatusEl.classList.toggle("scan-save-error", Boolean(state.radarSaveError));
+      radarSaveStatusEl.textContent = state.radarSaveError
+        ? `Auto-save unavailable: ${state.radarSaveError}`
+        : meta
+          ? `${meta.status === "complete" ? "Saved scan" : meta.status === "running" ? "Interrupted scan" : "Partial scan"} · ${meta.scannedCount}/${meta.targetTotal} · this device only`
+          : "Scans auto-save on this device";
+    }
+    if (viewSavedScanBtn) viewSavedScanBtn.classList.toggle("hidden", !meta);
+  }
+
+  function compactRadarResult(result) {
+    return {
+      ...result,
+      _bars: Array.isArray(result._bars)
+        ? result._bars.map((bar) => [bar.time, bar.open, bar.high, bar.low, bar.close, bar.volume])
+        : []
+    };
+  }
+
+  function restoreRadarResult(result) {
+    return {
+      ...result,
+      _bars: Array.isArray(result._bars)
+        ? result._bars.map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }))
+        : []
+    };
+  }
+
+  async function persistRadarCheckpoint(status, { clear = false } = {}) {
+    try {
+      const db = await openRadarDatabase();
+      const pendingResults = clear
+        ? state.radarResults
+        : state.radarResults.filter((result) => !state.radarSavedSymbols.has(result.symbol));
+      const meta = {
+        key: "latest",
+        status,
+        targetTotal: state.radarTargetTotal,
+        scannedCount: state.radarScannedCount,
+        universe: state.radarScanUniverse || radarUniverseSelect?.value || "ALL_NSE",
+        qualifiedOnly: Boolean(radarQualifiedOnly?.checked),
+        signalFilter: radarSignalFilter?.value || "ALL",
+        patternFilter: radarPatternFilter?.value || "ALL",
+        savedAt: new Date().toISOString()
+      };
+
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction(["results", "metadata"], "readwrite");
+        const resultStore = transaction.objectStore("results");
+        if (clear) resultStore.clear();
+        pendingResults.forEach((result) => {
+          resultStore.put({ symbol: result.symbol, result: compactRadarResult(result) });
+        });
+        transaction.objectStore("metadata").put(meta);
+        transaction.oncomplete = resolve;
+        transaction.onerror = () => reject(transaction.error || new Error("Could not save scan results."));
+        transaction.onabort = () => reject(transaction.error || new Error("Scan save was interrupted."));
+      });
+
+      if (clear) state.radarSavedSymbols = new Set();
+      pendingResults.forEach((result) => state.radarSavedSymbols.add(result.symbol));
+      state.radarSaveMeta = meta;
+      state.radarSaveError = "";
+    } catch (error) {
+      state.radarSaveError = error.message || "Browser storage is unavailable.";
+      console.error("Could not auto-save NSE scan:", error);
+    }
+    updateRadarSaveStatus();
+  }
+
+  async function restoreSavedRadar() {
+    try {
+      const db = await openRadarDatabase();
+      const { meta, records } = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(["results", "metadata"], "readonly");
+        const metaRequest = transaction.objectStore("metadata").get("latest");
+        const resultsRequest = transaction.objectStore("results").getAll();
+        transaction.oncomplete = () => resolve({ meta: metaRequest.result, records: resultsRequest.result || [] });
+        transaction.onerror = () => reject(transaction.error || new Error("Could not restore saved scan."));
+        transaction.onabort = () => reject(transaction.error || new Error("Saved scan restore was interrupted."));
+      });
+      if (!meta || state.radarScanning) return;
+
+      state.radarResults = records.map((record) => restoreRadarResult(record.result));
+      state.radarSavedSymbols = new Set(state.radarResults.map((result) => result.symbol));
+      state.radarSaveMeta = meta;
+      state.radarTargetTotal = Number(meta.targetTotal) || 0;
+      state.radarScannedCount = Number(meta.scannedCount) || 0;
+      state.radarScanStatus = meta.status === "complete" ? "complete" : "paused";
+      state.radarScanUniverse = meta.universe || "ALL_NSE";
+      if (radarUniverseSelect && meta.universe) radarUniverseSelect.value = meta.universe;
+      if (radarQualifiedOnly) radarQualifiedOnly.checked = meta.qualifiedOnly !== false;
+      if (radarSignalFilter && meta.signalFilter) radarSignalFilter.value = meta.signalFilter;
+      if (radarPatternFilter && meta.patternFilter) radarPatternFilter.value = meta.patternFilter;
+      updateRadarSaveStatus();
+      renderRadarTable();
+      syncBullopediaIntelligence();
+    } catch (error) {
+      state.radarSaveError = error.message || "Saved scan could not be restored.";
+      updateRadarSaveStatus();
+      console.error("Could not restore saved NSE scan:", error);
+    }
+  }
 
   function fmtInr(num) {
     if (num == null || !isFinite(num)) return "--";
     return "₹" + Number(num).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function formatIstTime(date) {
+    if (!date) return "Not synced yet";
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(date) + " IST";
+  }
+
+  function getNseWeekdaysSince(dateValue) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue || "")) return null;
+    const todayParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date());
+    const todayValues = Object.fromEntries(todayParts.map((part) => [part.type, part.value]));
+    const today = new Date(`${todayValues.year}-${todayValues.month}-${todayValues.day}T00:00:00Z`);
+    const latest = new Date(`${dateValue}T00:00:00Z`);
+    if (!Number.isFinite(latest.getTime()) || latest > today) return 0;
+
+    let weekdays = 0;
+    for (let day = latest.getTime() + 86400000; day <= today.getTime(); day += 86400000) {
+      const weekday = new Date(day).getUTCDay();
+      if (weekday !== 0 && weekday !== 6) weekdays++;
+    }
+    return weekdays;
+  }
+
+  function renderFeedDiagnostics() {
+    const sessionEl = document.getElementById("marketSessionStatus");
+    const sourceEl = document.getElementById("dataSourceStatus");
+    const latestBarEl = document.getElementById("latestBarDate");
+    const updatedEl = document.getElementById("lastUpdatedAt");
+    const diagnosticEl = document.getElementById("feedDiagnosticText");
+    const staticMode = state.staticMode;
+
+    if (sessionEl) {
+      const parts = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "Asia/Kolkata",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date());
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+      const minutes = Number(values.hour) * 60 + Number(values.minute);
+      const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
+      sessionEl.textContent = weekday && minutes >= 555 && minutes <= 930
+        ? "Regular trading hours"
+        : "Outside regular hours";
+    }
+
+    if (sourceEl) {
+      sourceEl.textContent = state.dataSource || (staticMode === null
+        ? "Connecting…"
+        : staticMode
+          ? "GitHub Pages snapshot"
+          : "Yahoo Finance via local API");
+    }
+
+    const latestBar = state.fullDailyBars[state.fullDailyBars.length - 1];
+    const weekdaysSinceLatestBar = getNseWeekdaysSince(latestBar?.time);
+    const potentiallyStale = weekdaysSinceLatestBar != null && weekdaysSinceLatestBar > 2;
+    if (latestBarEl) {
+      latestBarEl.textContent = latestBar?.time || "Waiting for data";
+      latestBarEl.classList.toggle("stale", potentiallyStale);
+    }
+    if (updatedEl) updatedEl.textContent = formatIstTime(state.lastDataRefresh);
+    if (refreshDataBtn) {
+      refreshDataBtn.disabled = state.refreshing;
+      refreshDataBtn.textContent = state.refreshing ? "Refreshing…" : "↻ Refresh data";
+    }
+    if (diagnosticEl) {
+      diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError));
+      diagnosticEl.classList.toggle("warning", !state.lastRefreshError && potentiallyStale);
+      diagnosticEl.textContent = state.lastRefreshError
+        ? `Refresh issue: ${state.lastRefreshError} · displaying the last loaded data where available.`
+        : potentiallyStale
+          ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
+        : state.lastDataRefresh
+          ? "Yahoo Finance daily OHLCV · delayed data · auto-refresh checks every 15 minutes during regular NSE hours."
+          : "Connecting to the market data source…";
+    }
   }
 
   function showAlert(msg) {
@@ -899,8 +1149,9 @@
     }
     if (state.staticMode) {
       const sp = serverStatus?.querySelector("span:last-child");
-      if (sp) sp.textContent = "GitHub Pages Live";
+      if (sp) sp.textContent = "Market data · delayed";
     }
+    renderFeedDiagnostics();
     return state.staticMode;
   }
 
@@ -1048,6 +1299,7 @@
   }
 
   function selectStock(meta) {
+    showAnalyzerView();
     state.symbol = meta.symbol;
     state.stockMeta = meta;
     state.draftTrendStart = null;
@@ -1062,20 +1314,21 @@
     loadAndAnalyze(meta.symbol);
   }
 
-  async function fetchChartBars(symbol, range = "2y") {
+  async function fetchChartBars(symbol, range = "2y", { refresh = false } = {}) {
     const cleanSym = symbol.trim().toUpperCase();
     const key = `${cleanSym}|${range}`;
-    if (state.chartMemCache.has(key)) return state.chartMemCache.get(key);
+    if (!refresh && state.chartMemCache.has(key)) return state.chartMemCache.get(key);
 
     const isStatic = await detectBackendMode();
     if (isStatic) {
-      if (cleanSym === "^NSEI") {
+      if (!refresh && cleanSym === "^NSEI") {
         try {
           const snapRes = await fetch("./data/NSEI.json");
           if (snapRes.ok) {
             const snapJson = await snapRes.json();
             if (snapJson?.chart?.result?.[0]) {
               const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              parsed.dataSource = "GitHub Pages snapshot";
               state.chartMemCache.set(key, parsed);
               return parsed;
             }
@@ -1083,13 +1336,14 @@
         } catch {}
       }
 
-      if (range === "10y" || range === "5y") {
+      if (!refresh && (range === "10y" || range === "5y")) {
         try {
           const snapRes = await fetch(`./data/leaders/${encodeURIComponent(cleanSym)}.json`);
           if (snapRes.ok) {
             const snapJson = await snapRes.json();
             if (snapJson?.chart?.result?.[0]) {
               const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              parsed.dataSource = "GitHub Pages snapshot";
               state.chartMemCache.set(key, parsed);
               return parsed;
             }
@@ -1097,53 +1351,64 @@
         } catch {}
       }
 
-      try {
-        const sMap = await ensureShardMap();
-        const shardName = sMap[cleanSym];
-        if (shardName) {
-          const shard = await fetchShard(shardName);
-          if (Array.isArray(shard[cleanSym]) && shard[cleanSym].length >= 25) {
-            const parsed = compactBarsToParsed(cleanSym, shard[cleanSym]);
-            state.chartMemCache.set(key, parsed);
-            return parsed;
+      if (!refresh) {
+        try {
+          const sMap = await ensureShardMap();
+          const shardName = sMap[cleanSym];
+          if (shardName) {
+            const shard = await fetchShard(shardName);
+            if (Array.isArray(shard[cleanSym]) && shard[cleanSym].length >= 25) {
+              const parsed = compactBarsToParsed(cleanSym, shard[cleanSym]);
+              parsed.dataSource = "GitHub Pages cached shard";
+              state.chartMemCache.set(key, parsed);
+              return parsed;
+            }
           }
-        }
-      } catch {}
+        } catch {}
+      }
 
       const enc = encodeURIComponent(cleanSym);
-      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=1y&interval=1d&includePrePost=false&events=div,splits`;
+      const cacheBuster = refresh ? `&refresh=${Date.now()}` : "";
+      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false&events=div,splits${cacheBuster}`;
       const json = await fetchYahooViaRelay(yUrl);
       const parsed = window.MinerviniEngine.parseYahooChart(json);
+      parsed.dataSource = "Yahoo Finance via public relay";
       state.chartMemCache.set(key, parsed);
       return parsed;
     }
 
-    const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=1d`);
+    const refreshParam = refresh ? "&refresh=1" : "";
+    const res = await fetch(`/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${encodeURIComponent(range)}&interval=1d${refreshParam}`, {
+      cache: refresh ? "no-store" : "default"
+    });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || `Failed to fetch ${symbol}`);
     const parsed = window.MinerviniEngine.parseYahooChart(json);
+    parsed.dataSource = "Yahoo Finance via local API";
     state.chartMemCache.set(key, parsed);
     return parsed;
   }
 
-  async function ensureNiftyBars(range = "2y") {
+  async function ensureNiftyBars(range = "2y", { refresh = false } = {}) {
     if (range === "10y") {
-      if (state.nifty10yBars && state.nifty10yBars.length > 500) return state.nifty10yBars;
+      if (!refresh && state.nifty10yBars && state.nifty10yBars.length > 500) return state.nifty10yBars;
       try {
-        const parsed = await fetchChartBars("^NSEI", "10y");
+        const parsed = await fetchChartBars("^NSEI", "10y", { refresh });
         state.nifty10yBars = parsed.bars;
         state.niftyDailyBars = parsed.bars.slice(-520);
         return parsed.bars;
-      } catch {
+      } catch (err) {
+        if (refresh) throw err;
         return state.niftyDailyBars;
       }
     }
-    if (state.niftyDailyBars && state.niftyDailyBars.length > 100) return state.niftyDailyBars;
+    if (!refresh && state.niftyDailyBars && state.niftyDailyBars.length > 100) return state.niftyDailyBars;
     try {
-      const parsed = await fetchChartBars("^NSEI", "2y");
+      const parsed = await fetchChartBars("^NSEI", "2y", { refresh });
       state.niftyDailyBars = parsed.bars;
       return parsed.bars;
-    } catch {
+    } catch (err) {
+      if (refresh) throw err;
       return null;
     }
   }
@@ -1245,19 +1510,37 @@
     syncBullopediaIntelligence();
   }
 
-  async function loadAndAnalyze(symbol) {
+  async function loadAndAnalyze(symbol, { refresh = false } = {}) {
     showAlert("");
     setLoading(true);
+    const preservedStudyDate = refresh && state.symbol === symbol
+      ? state.dailyBars[state.dailyBars.length - 1]?.time
+      : null;
+    state.lastRefreshAttempt = Date.now();
+    if (refresh) {
+      state.refreshing = true;
+      state.lastRefreshError = "";
+      renderFeedDiagnostics();
+    }
 
     try {
       if (window.location.protocol === "file:") {
         throw new Error("Please open this scanner via start.bat (http://localhost:8765) so live NSE data can load without browser CORS blocks.");
       }
 
-      const [stockRes] = await Promise.all([
-        fetchChartBars(symbol, "10y"),
-        ensureNiftyBars("10y")
+      const [stockResult, niftyResult] = await Promise.allSettled([
+        fetchChartBars(symbol, "10y", { refresh }),
+        ensureNiftyBars("10y", { refresh })
       ]);
+      if (stockResult.status === "rejected") throw stockResult.reason;
+      if (niftyResult.status === "rejected") {
+        state.lastRefreshError = `Nifty 50 update failed: ${niftyResult.reason?.message || "data source unavailable"}`;
+      } else {
+        state.lastRefreshError = "";
+      }
+
+      const stockRes = stockResult.value;
+      state.dataSource = stockRes.dataSource || state.dataSource;
       ensureCapBenchmarkBars().then(() => {
         if (state.analysis) renderCharts(state.analysis);
         syncBullopediaIntelligence();
@@ -1276,12 +1559,20 @@
       };
       state.stockMeta = mergedMeta;
 
+      state.lastDataRefresh = new Date();
       serverStatus?.classList.remove("offline");
+      if (preservedStudyDate) {
+        const preservedIndex = stockRes.bars.findIndex((bar) => bar.time >= preservedStudyDate);
+        state.studyIndex = preservedIndex === -1 ? stockRes.bars.length - 1 : preservedIndex;
+      }
       runStudySlice();
     } catch (err) {
+      state.lastRefreshError = err.message || "Data source unavailable";
       serverStatus?.classList.add("offline");
       showAlert(`Could not load "${symbol}": ${err.message}`);
     } finally {
+      state.refreshing = false;
+      renderFeedDiagnostics();
       setLoading(false);
     }
   }
@@ -1347,6 +1638,411 @@
     const vBox = document.getElementById("heroVerdictBox");
     vBox.className = `verdict-box tone-${a.mentor.verdictTone}`;
     document.getElementById("heroVerdict").textContent = a.mentor.verdict;
+    updateWatchlistAddButton();
+  }
+
+  function getActiveWatchlist() {
+    return state.watchlists.find((list) => list.id === state.activeWatchlistId) || state.watchlists[0];
+  }
+
+  function saveWatchlists() {
+    try {
+      localStorage.setItem(STORAGE_WATCHLISTS_KEY, JSON.stringify({
+        version: 1,
+        activeWatchlistId: state.activeWatchlistId,
+        lists: state.watchlists.map(({ id, name, symbols }) => ({ id, name, symbols }))
+      }));
+      state.watchlistStorageError = "";
+      return true;
+    } catch (error) {
+      state.watchlistStorageError = `Could not save watchlists on this device: ${error.message || "browser storage is unavailable"}`;
+      return false;
+    }
+  }
+
+  function loadWatchlists() {
+    try {
+      const saved = localStorage.getItem(STORAGE_WATCHLISTS_KEY);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed?.lists)) throw new Error("Saved watchlist data has an invalid format.");
+      const lists = parsed.lists
+        .filter((list) => typeof list?.id === "string" && typeof list?.name === "string" && Array.isArray(list.symbols))
+        .map((list) => ({
+          id: list.id,
+          name: list.name.trim().slice(0, 32) || "Watchlist",
+          symbols: [...new Set(list.symbols
+            .filter((symbol) => typeof symbol === "string" && symbol.trim())
+            .map((symbol) => symbol.trim().toUpperCase()))]
+        }));
+      state.watchlists = lists.length ? lists : [{ id: "main", name: "Main Watchlist", symbols: [] }];
+      state.activeWatchlistId = state.watchlists.some((list) => list.id === parsed.activeWatchlistId)
+        ? parsed.activeWatchlistId
+        : state.watchlists[0].id;
+    } catch (error) {
+      state.watchlistStorageError = `Saved watchlists could not be read: ${error.message || "invalid browser data"}`;
+    }
+  }
+
+  function renderWatchlistControls() {
+    if (!watchlistSelect) return;
+    watchlistSelect.innerHTML = state.watchlists.map((list) =>
+      `<option value="${escapeHtml(list.id)}"${list.id === state.activeWatchlistId ? " selected" : ""}>${escapeHtml(list.name)}</option>`
+    ).join("");
+    const deleteBtn = document.getElementById("deleteWatchlistBtn");
+    if (deleteBtn) deleteBtn.disabled = state.watchlists.length <= 1;
+    if (watchlistSort) watchlistSort.value = state.watchlistSort;
+    document.querySelectorAll("[data-watch-filter]").forEach((button) => {
+      const active = button.dataset.watchFilter === state.watchlistFilter;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  }
+
+  function formatWatchlistVolume(value) {
+    if (value == null || !Number.isFinite(Number(value))) return "--";
+    return Number(value).toLocaleString("en-IN", { notation: "compact", maximumFractionDigits: 1 });
+  }
+
+  function getWatchlistMeta(symbol) {
+    const stocks = state.nseUniverse || window.NSE_STOCKS || [];
+    return stocks.find((stock) => stock.symbol === symbol) ||
+      (state.stockMeta?.symbol === symbol ? state.stockMeta : { symbol, name: symbol.replace(/\.NS$/, ""), sector: "NSE Equity" });
+  }
+
+  function getVisibleWatchlistRows() {
+    const list = getActiveWatchlist();
+    if (!list) return [];
+    const search = state.watchlistSearch.trim().toLowerCase();
+    let rows = list.symbols.map((symbol) => ({
+      symbol,
+      quote: state.watchlistQuotes.get(symbol),
+      error: state.watchlistQuoteErrors.get(symbol),
+      meta: getWatchlistMeta(symbol)
+    }));
+
+    if (search) {
+      rows = rows.filter(({ symbol, meta }) =>
+        symbol.toLowerCase().includes(search) || String(meta.name || meta.longName || "").toLowerCase().includes(search)
+      );
+    }
+    if (/^[1-4]$/.test(state.watchlistFilter)) {
+      rows = rows.filter(({ quote }) => String(quote?.stageCode) === state.watchlistFilter);
+    } else if (state.watchlistFilter === "VCP") {
+      rows = rows.filter(({ quote }) => quote?.vcpDetected === true);
+    } else if (state.watchlistFilter === "BREAKOUT") {
+      rows = rows.filter(({ quote }) => quote?.breakoutReady === true);
+    }
+
+    const direction = state.watchlistSort === "order" || state.watchlistSort === "symbol" ? 1 : -1;
+    const sortKeys = { price: "price", change: "changePct", rs: "rsRank", volume: "volume" };
+    if (state.watchlistSort === "symbol") {
+      rows.sort((a, b) => a.symbol.localeCompare(b.symbol));
+    } else if (sortKeys[state.watchlistSort]) {
+      const key = sortKeys[state.watchlistSort];
+      rows.sort((a, b) => {
+        const left = a.quote?.[key];
+        const right = b.quote?.[key];
+        if (left == null) return right == null ? 0 : 1;
+        if (right == null) return -1;
+        return (left - right) * direction;
+      });
+    }
+    return rows;
+  }
+
+  function renderWatchlistRows() {
+    if (!watchlistRows || !watchlistEmptyState) return;
+    const list = getActiveWatchlist();
+    if (!list) return;
+    const visibleRows = getVisibleWatchlistRows();
+    const busy = state.watchlistLoading;
+    watchlistRows.innerHTML = visibleRows.map(({ symbol, quote, error, meta }) => {
+      const orderIndex = list.symbols.indexOf(symbol);
+      const change = quote?.changePct;
+      const changeText = change == null ? "--" : `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`;
+      const setup = quote?.setup || (error ? "Unavailable" : busy ? "Loading…" : "--");
+      const changeClass = change == null ? "watch-neutral" : change >= 0 ? "watch-up" : "watch-down";
+      const setupClass = quote?.breakoutReady ? "watch-up" : /SELL|AVOID/i.test(setup) ? "watch-down" : "watch-neutral";
+      const stageText = quote?.stageCode ? `Stage ${quote.stageCode}` : "--";
+      const asOf = quote?.asOf ? ` · ${quote.asOf}` : "";
+      const reorderDisabled = state.watchlistSort !== "order";
+      return `<tr>
+        <td data-label="Symbol"><button type="button" class="watchlist-symbol" data-open-symbol="${escapeHtml(symbol)}" title="Open ${escapeHtml(symbol)} in the analyzer">${escapeHtml(symbol.replace(/\.NS$/, ""))}</button><span class="watchlist-asof">${escapeHtml(asOf)}</span></td>
+        <td data-label="Company Name">${escapeHtml(meta.name || meta.longName || symbol.replace(/\.NS$/, ""))}</td>
+        <td data-label="LTP" class="watchlist-number">${quote?.price == null ? "--" : fmtInr(quote.price)}</td>
+        <td data-label="Change %" class="${changeClass}">${changeText}</td>
+        <td data-label="Volume" class="watchlist-number">${quote ? formatWatchlistVolume(quote.volume) : "--"}</td>
+        <td data-label="RS Rank" class="watchlist-number">${quote?.rsRank == null ? "--" : `${quote.rsRank} / 99`}</td>
+        <td data-label="Weinstein Stage"><span class="watchlist-stage stage-${quote?.stageCode || 0}">${stageText}</span></td>
+        <td data-label="Setup Status"><span class="${setupClass}">${escapeHtml(setup)}</span></td>
+        <td data-label="Order / Remove" class="watchlist-row-actions">
+          <button type="button" class="watchlist-icon-btn" data-move-symbol="${escapeHtml(symbol)}" data-move-by="-1" aria-label="Move ${escapeHtml(symbol)} up" title="Move up" ${orderIndex <= 0 || reorderDisabled ? "disabled" : ""}>↑</button>
+          <button type="button" class="watchlist-icon-btn" data-move-symbol="${escapeHtml(symbol)}" data-move-by="1" aria-label="Move ${escapeHtml(symbol)} down" title="Move down" ${orderIndex >= list.symbols.length - 1 || reorderDisabled ? "disabled" : ""}>↓</button>
+          <button type="button" class="watchlist-remove-btn" data-remove-symbol="${escapeHtml(symbol)}" aria-label="Remove ${escapeHtml(symbol)}">Remove</button>
+        </td>
+      </tr>`;
+    }).join("");
+
+    if (list.symbols.length === 0) {
+      watchlistEmptyState.textContent = "This watchlist is empty. Search for a stock and use ⭐ Add to Watchlist in its analyzer.";
+      watchlistEmptyState.classList.remove("hidden");
+    } else if (visibleRows.length === 0) {
+      watchlistEmptyState.textContent = busy ? "Loading market data…" : "No stocks match this search or filter.";
+      watchlistEmptyState.classList.remove("hidden");
+    } else {
+      watchlistEmptyState.classList.add("hidden");
+    }
+    if (watchlistStatus) {
+      if (state.watchlistStorageError) {
+        watchlistStatus.textContent = state.watchlistStorageError;
+        watchlistStatus.classList.add("watchlist-status-error");
+      } else {
+        watchlistStatus.classList.remove("watchlist-status-error");
+        const count = list.symbols.length;
+        const loaded = list.symbols.filter((symbol) => state.watchlistQuotes.has(symbol)).length;
+        const failed = list.symbols.filter((symbol) => state.watchlistQuoteErrors.has(symbol)).length;
+        const dates = list.symbols.map((symbol) => state.watchlistQuotes.get(symbol)?.asOf).filter(Boolean).sort();
+        const dateText = dates.length ? ` · latest bar ${dates[dates.length - 1]}` : "";
+        watchlistStatus.textContent = busy
+          ? `Updating market data… ${loaded}/${count}`
+          : failed
+            ? `${loaded}/${count} quotes loaded · ${failed} unavailable${dateText}`
+            : `${count} stock${count === 1 ? "" : "s"} · delayed daily feed${dateText}`;
+      }
+    }
+  }
+
+  function renderWatchlistPanel() {
+    renderWatchlistControls();
+    renderWatchlistRows();
+    updateWatchlistAddButton();
+  }
+
+  async function loadWatchlistQuote(symbol, refresh = false, benchmarkBars = null) {
+    const meta = getWatchlistMeta(symbol);
+    const [parsed, niftyBars] = await Promise.all([
+      fetchChartBars(symbol, "10y", { refresh }),
+      benchmarkBars ? Promise.resolve(benchmarkBars) : ensureNiftyBars("10y", { refresh })
+    ]);
+    if (!Array.isArray(parsed?.bars) || parsed.bars.length < 25) throw new Error("Not enough daily price history is available.");
+    const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
+      ...meta,
+      symbol,
+      name: meta.name || meta.longName || symbol.replace(/\.NS$/, "")
+    });
+    const bar = analysis.lastBar;
+    if (!bar || bar.close == null || !Number.isFinite(Number(bar.close))) throw new Error("The latest daily price is unavailable.");
+    const setup = analysis.buySell?.actionSignal || "--";
+    return {
+      price: Number(bar.close),
+      changePct: analysis.changePct != null && Number.isFinite(Number(analysis.changePct)) ? Number(analysis.changePct) : null,
+      volume: Number.isFinite(Number(bar.volume)) ? Number(bar.volume) : null,
+      rsRank: analysis.rs?.rsScore != null && Number.isFinite(Number(analysis.rs.rsScore)) ? Number(analysis.rs.rsScore) : null,
+      stageCode: Number(analysis.stage?.code) || null,
+      setup,
+      vcpDetected: analysis.vcp?.detected === true,
+      breakoutReady: setup === "BUY NOW" || setup === "BUY ON VOLUME",
+      asOf: bar.time || ""
+    };
+  }
+
+  async function refreshWatchlistQuotes(force = false) {
+    const requestId = ++state.watchlistLoadRequestId;
+    const list = getActiveWatchlist();
+    if (!list || !list.symbols.length) {
+      state.watchlistLoading = false;
+      renderWatchlistRows();
+      return;
+    }
+    const symbols = list.symbols.filter((symbol) => force || !state.watchlistQuotes.has(symbol));
+    if (!symbols.length) {
+      state.watchlistLoading = false;
+      renderWatchlistRows();
+      return;
+    }
+    state.watchlistLoading = true;
+    symbols.forEach((symbol) => state.watchlistQuoteErrors.delete(symbol));
+    renderWatchlistRows();
+    let benchmarkBars = null;
+    try {
+      benchmarkBars = await ensureNiftyBars("10y", { refresh: force });
+    } catch (error) {
+      console.warn("Could not load Nifty benchmark data for watchlist RS values:", error);
+    }
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(4, symbols.length) }, async () => {
+      while (cursor < symbols.length) {
+        const symbol = symbols[cursor++];
+        try {
+          const quote = await loadWatchlistQuote(symbol, force, benchmarkBars);
+          state.watchlistQuotes.set(symbol, quote);
+          state.watchlistQuoteErrors.delete(symbol);
+        } catch (error) {
+          state.watchlistQuoteErrors.set(symbol, error.message || "Market data unavailable.");
+          console.warn(`Could not load watchlist data for ${symbol}:`, error);
+        }
+        renderWatchlistRows();
+      }
+    });
+    try {
+      await Promise.all(workers);
+    } finally {
+      if (requestId === state.watchlistLoadRequestId) {
+        state.watchlistLoading = false;
+        renderWatchlistRows();
+      }
+    }
+  }
+
+  function updateWatchlistAddButton() {
+    if (!addToWatchlistBtn) return;
+    const list = getActiveWatchlist();
+    const included = Boolean(state.analysis && list?.symbols.includes(state.analysis.symbol));
+    addToWatchlistBtn.disabled = !state.analysis || included;
+    addToWatchlistBtn.classList.toggle("is-added", included);
+    addToWatchlistBtn.setAttribute("aria-pressed", String(included));
+    addToWatchlistBtn.textContent = included ? `✓ In ${list.name}` : "⭐ Add to Watchlist";
+    addToWatchlistBtn.title = included ? "This stock is already in the selected watchlist." : `Add ${state.symbol} to ${list?.name || "the selected watchlist"}`;
+  }
+
+  function addCurrentStockToWatchlist() {
+    const list = getActiveWatchlist();
+    if (!list || !state.analysis) return;
+    if (!list.symbols.includes(state.analysis.symbol)) {
+      list.symbols.push(state.analysis.symbol);
+      saveWatchlists();
+    }
+    renderWatchlistPanel();
+    if (!personalWatchlistPanel?.classList.contains("hidden")) refreshWatchlistQuotes();
+  }
+
+  function showWatchlistView() {
+    if (!personalWatchlistPanel?.classList.contains("hidden")) return;
+    const viewNodes = [
+      document.getElementById("minerviniBuySection"),
+      document.getElementById("bullopediaIntelligencePanel"),
+      document.querySelector(".quick-bar"),
+      document.getElementById("radarSection"),
+      document.getElementById("alertBanner"),
+      document.getElementById("heroStrip"),
+      document.querySelector(".workspace")
+    ].filter(Boolean);
+    state.watchlistSavedVisibility = viewNodes.map((node) => [node, node.classList.contains("hidden")]);
+    personalWatchlistTab?.setAttribute("aria-selected", "true");
+    personalWatchlistTab?.classList.add("active");
+    document.querySelectorAll(".bullopedia-tab-btn").forEach((button) => {
+      if (button !== personalWatchlistTab) button.classList.remove("active");
+    });
+    viewNodes.forEach((node) => node.classList.add("hidden"));
+    personalWatchlistPanel?.classList.remove("hidden");
+    renderWatchlistPanel();
+    refreshWatchlistQuotes();
+  }
+
+  function showAnalyzerView() {
+    if (personalWatchlistPanel?.classList.contains("hidden")) return;
+    personalWatchlistTab?.setAttribute("aria-selected", "false");
+    personalWatchlistTab?.classList.remove("active");
+    personalWatchlistPanel?.classList.add("hidden");
+    state.watchlistSavedVisibility?.forEach(([node, wasHidden]) => node.classList.toggle("hidden", wasHidden));
+    state.watchlistSavedVisibility = null;
+  }
+
+  function createWatchlist(name) {
+    const cleanName = name.trim().slice(0, 32);
+    if (!cleanName) return;
+    if (state.watchlists.some((list) => list.name.toLowerCase() === cleanName.toLowerCase())) {
+      if (watchlistStatus) {
+        watchlistStatus.textContent = "A watchlist with that name already exists.";
+        watchlistStatus.classList.add("watchlist-status-error");
+      }
+      return;
+    }
+    const id = window.crypto?.randomUUID?.() || `watchlist-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    state.watchlists.push({ id, name: cleanName, symbols: [] });
+    state.activeWatchlistId = id;
+    saveWatchlists();
+    renderWatchlistPanel();
+  }
+
+  function handleWatchlistPanelClick(event) {
+    const openButton = event.target.closest("[data-open-symbol]");
+    if (openButton) {
+      const symbol = openButton.dataset.openSymbol;
+      selectStock(getWatchlistMeta(symbol));
+      return;
+    }
+    const removeButton = event.target.closest("[data-remove-symbol]");
+    if (removeButton) {
+      const list = getActiveWatchlist();
+      list.symbols = list.symbols.filter((symbol) => symbol !== removeButton.dataset.removeSymbol);
+      saveWatchlists();
+      renderWatchlistPanel();
+      return;
+    }
+    const moveButton = event.target.closest("[data-move-symbol]");
+    if (moveButton && state.watchlistSort === "order") {
+      const list = getActiveWatchlist();
+      const index = list.symbols.indexOf(moveButton.dataset.moveSymbol);
+      const next = index + Number(moveButton.dataset.moveBy);
+      if (index >= 0 && next >= 0 && next < list.symbols.length) {
+        [list.symbols[index], list.symbols[next]] = [list.symbols[next], list.symbols[index]];
+        saveWatchlists();
+        renderWatchlistPanel();
+      }
+    }
+  }
+
+  function initializeWatchlistEvents() {
+    loadWatchlists();
+    renderWatchlistPanel();
+    personalWatchlistTab?.addEventListener("click", showWatchlistView);
+    document.getElementById("bullopediaTabs")?.addEventListener("click", (event) => {
+      if (event.target.closest("[data-bp-tab]")) showAnalyzerView();
+    });
+    addToWatchlistBtn?.addEventListener("click", addCurrentStockToWatchlist);
+    personalWatchlistPanel?.addEventListener("click", handleWatchlistPanelClick);
+    watchlistSelect?.addEventListener("change", () => {
+      state.activeWatchlistId = watchlistSelect.value;
+      saveWatchlists();
+      renderWatchlistPanel();
+      refreshWatchlistQuotes();
+    });
+    document.getElementById("createWatchlistBtn")?.addEventListener("click", () => {
+      const input = document.getElementById("newWatchlistName");
+      createWatchlist(input?.value || "");
+      if (input) input.value = "";
+    });
+    document.getElementById("newWatchlistName")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        document.getElementById("createWatchlistBtn")?.click();
+      }
+    });
+    document.getElementById("deleteWatchlistBtn")?.addEventListener("click", () => {
+      if (state.watchlists.length <= 1) return;
+      state.watchlists = state.watchlists.filter((list) => list.id !== state.activeWatchlistId);
+      state.activeWatchlistId = state.watchlists[0].id;
+      saveWatchlists();
+      renderWatchlistPanel();
+      refreshWatchlistQuotes();
+    });
+    document.getElementById("refreshWatchlistBtn")?.addEventListener("click", () => refreshWatchlistQuotes(true));
+    watchlistSearchInput?.addEventListener("input", () => {
+      state.watchlistSearch = watchlistSearchInput.value;
+      renderWatchlistRows();
+    });
+    watchlistSort?.addEventListener("change", () => {
+      state.watchlistSort = watchlistSort.value;
+      renderWatchlistRows();
+    });
+    document.querySelectorAll("[data-watch-filter]").forEach((button) => {
+      button.addEventListener("click", () => {
+        state.watchlistFilter = button.dataset.watchFilter;
+        renderWatchlistPanel();
+      });
+    });
   }
 
   function renderCleanBreakdown(a, studyBox, patterns = state.patterns) {
@@ -1635,46 +2331,45 @@
     }
 
     if (showDrawings) {
-      // Dark green solid Entry / Pivot line
+      // Dashed levels distinguish the pivot and risk plan from moving averages.
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
-          color: "#15803d",
-          lineWidth: 3,
-          lineStyle: LightweightCharts.LineStyle.Solid,
+          color: "#4ade80",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
-          title: `ENTRY / PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
+          title: `PIVOT ₹${a.vcp.pivotPrice.toFixed(1)}`
         });
       }
-      // Dark red solid Stop Loss line
       if (a.buySell?.sell?.hardStop) {
         candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
-          color: "#b91c1c",
-          lineWidth: 3,
-          lineStyle: LightweightCharts.LineStyle.Solid,
+          color: "#ef4444",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: `STOP LOSS ₹${a.buySell.sell.hardStop.toFixed(1)}`
+        });
+      }
+      if (a.mentor?.tradePlan?.target1R && a.buySell?.minerviniQualified) {
+        candleSeries.createPriceLine({
+          price: a.mentor.tradePlan.target1R,
+          color: "#86efac",
+          lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `TARGET 1R ₹${a.mentor.tradePlan.target1R.toFixed(2)}`
         });
       }
       if (a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
         candleSeries.createPriceLine({
           price: a.mentor.tradePlan.target2R,
-          color: "#16a34a",
-          lineWidth: 1.6,
+          color: "#22c55e",
+          lineWidth: 1.5,
           lineStyle: LightweightCharts.LineStyle.Dashed,
           axisLabelVisible: true,
           title: `TARGET 2R ₹${a.mentor.tradePlan.target2R.toFixed(1)}`
-        });
-      }
-      if (!isClean && a.mentor?.tradePlan?.target3R && a.buySell?.minerviniQualified) {
-        candleSeries.createPriceLine({
-          price: a.mentor.tradePlan.target3R,
-          color: "#22c55e",
-          lineWidth: 1.4,
-          lineStyle: LightweightCharts.LineStyle.Dotted,
-          axisLabelVisible: true,
-          title: `TARGET 3R ₹${a.mentor.tradePlan.target3R.toFixed(1)}`
         });
       }
 
@@ -1770,13 +2465,84 @@
       if (!w || !h) return;
 
       let svgParts = [];
+      const plotRight = chart.timeScale().width() || w - 60;
 
-      // Bold STAGE 2 badge in top-left of chart area
+      svgParts.push(`
+        <rect x="12" y="34" width="264" height="22" rx="6" fill="rgba(11, 15, 25, 0.94)" stroke="#facc15" stroke-width="1.2" />
+        <text x="144" y="49" text-anchor="middle" fill="#fde047" font-size="10" font-weight="800" letter-spacing=".35" font-family="Inter, Segoe UI, sans-serif">SEPA / VCP STUDY · NOT A LIVE TRADE</text>
+      `);
+
       if (isStage2) {
         svgParts.push(`
-          <rect x="12" y="36" width="116" height="24" rx="6" fill="rgba(21, 128, 61, 0.92)" stroke="#4ade80" stroke-width="1.2" />
-          <text x="70" y="52" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2</text>
+          <rect x="12" y="62" width="132" height="24" rx="6" fill="rgba(21, 128, 61, 0.92)" stroke="#4ade80" stroke-width="1.2" />
+          <text x="78" y="78" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2 UPTREND</text>
         `);
+      }
+
+      if (isStage2 && !isWeekly && !isMonthly) {
+        const trendLine = calcSma(displayBars, 50);
+        const startIndex = Math.max(0, trendLine.length - state.visibleDays);
+        const endIndex = Math.min(trendLine.length - 1, startIndex + Math.max(8, Math.round(state.visibleDays * 0.2)));
+        const start = trendLine[startIndex];
+        const end = trendLine[endIndex];
+        if (start && end && end.value > start.value) {
+          const x1 = chart.timeScale().timeToCoordinate(start.time);
+          const x2 = chart.timeScale().timeToCoordinate(end.time);
+          const y1 = candleSeries.priceToCoordinate(start.value);
+          const y2 = candleSeries.priceToCoordinate(end.value);
+          if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1 + 18 && y2 < y1) {
+            svgParts.push(`
+              <defs><marker id="sepa-stage-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4ade80" /></marker></defs>
+              <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#4ade80" stroke-width="3" marker-end="url(#sepa-stage-arrow)" />
+            `);
+          }
+        }
+      }
+
+      const addLevelCallout = (price, text, color, fill) => {
+        const y = candleSeries.priceToCoordinate(price);
+        if (y == null || y < 12 || y > h - 24) return;
+        const labelWidth = Math.min(154, Math.max(94, text.length * 6 + 16));
+        const x = Math.max(12, plotRight - labelWidth - 8);
+        svgParts.push(`
+          <rect x="${x.toFixed(1)}" y="${(y - 11).toFixed(1)}" width="${labelWidth.toFixed(1)}" height="20" rx="5" fill="${fill}" stroke="${color}" stroke-width="1.2" />
+          <text x="${(x + labelWidth / 2).toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">${text}</text>
+        `);
+      };
+
+      if (showDrawings) {
+        if (a.vcp?.pivotPrice) addLevelCallout(a.vcp.pivotPrice, `PIVOT ₹${a.vcp.pivotPrice.toFixed(2)}`, "#86efac", "rgba(6, 40, 25, 0.95)");
+        if (a.buySell?.sell?.hardStop) addLevelCallout(a.buySell.sell.hardStop, `STOP ₹${a.buySell.sell.hardStop.toFixed(2)}`, "#fca5a5", "rgba(69, 10, 10, 0.95)");
+        if (a.buySell?.minerviniQualified && a.mentor?.tradePlan?.target1R) {
+          addLevelCallout(a.mentor.tradePlan.target1R, `TARGET 1R ₹${a.mentor.tradePlan.target1R.toFixed(2)}`, "#bbf7d0", "rgba(6, 40, 25, 0.95)");
+        }
+        if (a.buySell?.minerviniQualified && a.mentor?.tradePlan?.target2R) {
+          addLevelCallout(a.mentor.tradePlan.target2R, `TARGET 2R ₹${a.mentor.tradePlan.target2R.toFixed(2)}`, "#4ade80", "rgba(6, 40, 25, 0.95)");
+        }
+      }
+
+      const lastClose = displayBars[displayBars.length - 1]?.close;
+      const pivot = Number(a.vcp?.pivotPrice || 0);
+      const volumeRatio = Number(a.indicators?.current?.volRatio || 0);
+      const triggerActive = a.buySell?.minerviniQualified &&
+        a.buySell?.actionSignal === "BUY NOW" &&
+        pivot > 0 &&
+        lastClose >= pivot &&
+        volumeRatio >= 1.35;
+      if (!isWeekly && !isMonthly && triggerActive) {
+        const lastBar = displayBars[displayBars.length - 1];
+        const x = chart.timeScale().timeToCoordinate(lastBar.time);
+        const y = candleSeries.priceToCoordinate(lastBar.high);
+        if (x != null && y != null && x > 34) {
+          const labelX = Math.max(12, Math.min(plotRight - 150, x - 146));
+          const labelY = Math.max(90, y - 42);
+          svgParts.push(`
+            <defs><marker id="sepa-trigger-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4ade80" /></marker></defs>
+            <rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="138" height="28" rx="7" fill="rgba(6, 40, 25, 0.96)" stroke="#4ade80" stroke-width="1.5" />
+            <text x="${(labelX + 69).toFixed(1)}" y="${(labelY + 18).toFixed(1)}" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="900" font-family="Inter, Segoe UI, sans-serif">BUY TRIGGER · VOL OK</text>
+            <line x1="${(labelX + 120).toFixed(1)}" y1="${(labelY + 28).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 5).toFixed(1)}" stroke="#4ade80" stroke-width="2" marker-end="url(#sepa-trigger-arrow)" />
+          `);
+        }
       }
 
       for (const d of currentSaved) {
@@ -1818,6 +2584,25 @@
                   stroke="#e2e8f0" stroke-width="1.6" />
             <rect x="${(midX - 66).toFixed(1)}" y="${(by + 5).toFixed(1)}" width="132" height="18" rx="5" fill="#0284c7" />
             <text x="${midX.toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VCP BASE (${tightMetrics.tightnessScore ?? "--"}/100)</text>
+          `);
+        }
+      }
+
+      if (showDrawings && !isWeekly && !isMonthly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
+        const firstTrough = a.vcp.contractions[0];
+        const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
+        const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
+        const xEnd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(lastTrough.troughTime));
+        const yVolume = Math.min(h - 18, h * 0.88);
+        if (xStart != null && xEnd != null && xEnd > xStart + 36) {
+          const midX = (xStart + xEnd) / 2;
+          const labelWidth = 172;
+          const labelX = Math.max(12, Math.min(plotRight - labelWidth, midX - labelWidth / 2));
+          svgParts.push(`
+            <defs><marker id="sepa-dryup-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#38bdf8" /></marker></defs>
+            <rect x="${labelX.toFixed(1)}" y="${(yVolume - 36).toFixed(1)}" width="${labelWidth}" height="22" rx="6" fill="rgba(8, 47, 73, 0.94)" stroke="#38bdf8" stroke-width="1.2" />
+            <text x="${(labelX + labelWidth / 2).toFixed(1)}" y="${(yVolume - 21).toFixed(1)}" text-anchor="middle" fill="#bae6fd" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VOLUME DRY-UP · ${a.vcp.dryUpPct.toFixed(0)}% OF AVG</text>
+            <line x1="${xStart.toFixed(1)}" y1="${yVolume.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${yVolume.toFixed(1)}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#sepa-dryup-arrow)" />
           `);
         }
       }
@@ -2413,13 +3198,17 @@
 
     statusEl.textContent = state.radarScanning
       ? `Scanning ${state.radarScannedCount} / ${state.radarTargetTotal} NSE stocks (${pct}%) · ${qualifiedCount} Minervini Stage 2 / IPO Qualified`
-      : `Completed ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Showing ${filtered.length} rows. Click any stock to open chart.`;
+      : state.radarScanStatus === "paused"
+        ? `Restored partial scan: ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Saved on this device.`
+        : `Completed ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Showing ${filtered.length} rows. Click any stock to open chart.`;
 
     if (!filtered.length) {
       wrap.innerHTML = `<p class="muted-note">${
         state.radarScanning
           ? "Scanning NSE Large, Mid, Small & IPO stocks in parallel..."
-          : "No stocks match the current filters yet. Try unchecking 'Minervini Qualified Only' or switching Signal Filter."
+          : state.radarScanStatus === "paused"
+            ? "This saved scan was interrupted. Start a new scan to refresh the results."
+            : "No stocks match the current filters yet. Try unchecking 'Minervini Qualified Only' or switching Signal Filter."
       }</p>`;
       return;
     }
@@ -2493,7 +3282,10 @@
 
     state.radarScanning = true;
     state.radarAbort = false;
+    state.radarScanStatus = "running";
+    state.radarScanUniverse = radarUniverseSelect?.value || "ALL_NSE";
     state.radarResults = [];
+    state.radarSavedSymbols = new Set();
     state.radarScannedCount = 0;
     if (scanRadarBtn) {
       scanRadarBtn.disabled = true;
@@ -2506,6 +3298,7 @@
     if (statusTextEl) statusTextEl.textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
 
     try {
+      await persistRadarCheckpoint("running", { clear: true });
       const [, niftyBars] = await Promise.all([
         ensureNseUniverse(),
         ensureNiftyBars()
@@ -2516,6 +3309,7 @@
       });
 
       const targets = getFilteredRadarUniverse();
+      state.radarScanUniverse = radarUniverseSelect?.value || state.radarScanUniverse;
       state.radarTargetTotal = targets.length;
       renderRadarTable();
 
@@ -2562,6 +3356,7 @@
               }
             })
           );
+          await persistRadarCheckpoint("running");
           renderRadarTable();
           syncBullopediaIntelligence();
         }
@@ -2602,12 +3397,17 @@
           } catch {
             state.radarScannedCount += chunk.length;
           }
+          await persistRadarCheckpoint("running");
           renderRadarTable();
           syncBullopediaIntelligence();
         }
       }
     } finally {
+      state.radarScanStatus = state.radarAbort || !state.radarTargetTotal || state.radarScannedCount < state.radarTargetTotal
+        ? "paused"
+        : "complete";
       state.radarScanning = false;
+      await persistRadarCheckpoint(state.radarScanStatus);
       if (scanRadarBtn) {
         scanRadarBtn.disabled = false;
         scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
@@ -2620,6 +3420,10 @@
 
   scanRadarBtn?.addEventListener("click", runMinerviniRadar);
   stopRadarBtn?.addEventListener("click", () => { state.radarAbort = true; });
+  viewSavedScanBtn?.addEventListener("click", () => {
+    radarSection?.classList.remove("hidden");
+    renderRadarTable();
+  });
   radarQualifiedOnly?.addEventListener("change", renderRadarTable);
   radarPatternFilter?.addEventListener("change", renderRadarTable);
   radarSignalFilter?.addEventListener("change", renderRadarTable);
@@ -2702,6 +3506,28 @@
     });
   }
 
+  refreshDataBtn?.addEventListener("click", () => {
+    loadAndAnalyze(state.symbol, { refresh: true });
+  });
+
+  setInterval(() => {
+    renderFeedDiagnostics();
+    if (state.refreshing || !state.analysis || !state.lastRefreshAttempt) return;
+    const parts = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const minutes = Number(values.hour) * 60 + Number(values.minute);
+    const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
+    const regularHours = weekday && minutes >= 555 && minutes <= 930;
+    const refreshDue = Date.now() - state.lastRefreshAttempt >= 15 * 60 * 1000;
+    if (regularHours && refreshDue) loadAndAnalyze(state.symbol, { refresh: true });
+  }, 60 * 1000);
+
   const savedPrefs = loadCurrentViewPrefs();
   if (savedPrefs?.timeframe && ["D", "W", "M"].includes(savedPrefs.timeframe)) {
     state.timeframe = savedPrefs.timeframe;
@@ -2720,6 +3546,8 @@
   state.symbol = bootSym;
   renderQuickChips();
   if (searchInput) searchInput.value = bootSym.replace(".NS", "");
+  initializeWatchlistEvents();
+  restoreSavedRadar();
   ensureNseUniverse();
   loadAndAnalyze(bootSym);
 })();

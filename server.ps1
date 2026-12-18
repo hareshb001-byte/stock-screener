@@ -105,7 +105,8 @@ function Get-ChartRawCached {
     param(
         [string]$Symbol,
         [string]$Range = "2y",
-        [string]$Interval = "1d"
+        [string]$Interval = "1d",
+        [switch]$ForceRefresh
     )
     $CleanSym = $Symbol.Trim().ToUpper()
     if (-not ($CleanSym.StartsWith("^") -or $CleanSym.EndsWith(".NS") -or $CleanSym.EndsWith(".BO"))) {
@@ -113,7 +114,7 @@ function Get-ChartRawCached {
     }
     $CacheKey = "${CleanSym}|${Range}|${Interval}"
     $Cached = $null
-    if ($ChartCache.TryGetValue($CacheKey, [ref]$Cached)) {
+    if (-not $ForceRefresh -and $ChartCache.TryGetValue($CacheKey, [ref]$Cached)) {
         if (([DateTime]::UtcNow - $Cached.ts).TotalMinutes -lt 20) {
             return $Cached.raw
         }
@@ -451,7 +452,7 @@ try {
                 $Interval = if ($Req.Query["interval"]) { $Req.Query["interval"] } else { "1d" }
 
                 try {
-                    $Raw = Get-ChartRawCached -Symbol $Symbol -Range $Range -Interval $Interval
+                    $Raw = Get-ChartRawCached -Symbol $Symbol -Range $Range -Interval $Interval -ForceRefresh ($Req.Query["refresh"] -eq "1")
                     Send-JsonResponse -Stream $Stream -StatusCode 200 -JsonBody $Raw
                 } catch {
                     $Msg = $_.Exception.Message -replace '"', '\"'
