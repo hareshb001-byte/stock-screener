@@ -1174,16 +1174,19 @@
       const timer = setTimeout(() => ctrl.abort(), YAHOO_RELAY_TIMEOUT_MS);
       try {
         const res = await fetch(r.mk(yahooUrl), { signal: ctrl.signal });
-        clearTimeout(timer);
-        if (!res.ok) continue;
+        if (!res.ok) {
+          lastErr = new Error(`Yahoo Finance relay returned HTTP ${res.status}.`);
+          continue;
+        }
         const raw = await res.json();
         const json = r.unwrap(raw);
         if (json?.chart || json?.quotes) return json;
       } catch (e) {
-        clearTimeout(timer);
-        lastErr = e?.name === "AbortError"
+        lastErr = ctrl.signal.aborted || e?.name === "AbortError"
           ? new Error(`Yahoo Finance data relay timed out after ${YAHOO_RELAY_TIMEOUT_MS / 1000} seconds.`)
           : e;
+      } finally {
+        clearTimeout(timer);
       }
     }
     throw lastErr || new Error("Live quote relay busy; try one of the pre-synced NSE Leaders or retry.");
