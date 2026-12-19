@@ -3516,6 +3516,70 @@
         }
       }
 
+      if (showPatterns && displayBars.length > 60) {
+        const bars = displayBars;
+        const n = bars.length;
+        // Double Bottom: two similar lows with a middle peak, recent 120 bars.
+        {
+          const start = Math.max(0, n - 120);
+          let low1 = start;
+          for (let i = start; i < n - 20; i++) if (bars[i].low < bars[low1].low) low1 = i;
+          let peak = low1;
+          for (let i = low1; i < Math.min(n - 5, low1 + 60); i++) if (bars[i].high > bars[peak].high) peak = i;
+          let low2 = peak;
+          for (let i = peak; i < n; i++) if (bars[i].low < bars[low2].low) low2 = i;
+          const l1 = bars[low1].low;
+          const l2 = bars[low2].low;
+          const pk = bars[peak].high;
+          if (peak > low1 + 5 && low2 > peak + 5 && Math.abs(l1 - l2) / l1 <= 0.04 && pk > Math.max(l1, l2) * 1.06) {
+            const pts = [[low1, l1], [peak, pk], [low2, l2]].map(([i, p]) => [
+              chart.timeScale().logicalToCoordinate(i),
+              candleSeries.priceToCoordinate(p)
+            ]);
+            if (pts.every(([x, y]) => x != null && y != null)) {
+              svgParts.push(`
+                <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}" fill="none" stroke="#22d3ee" stroke-width="2" />
+                <line x1="${pts[0][0].toFixed(1)}" y1="${pts[1][1].toFixed(1)}" x2="${plotRight}" y2="${pts[1][1].toFixed(1)}" stroke="rgba(34,211,238,0.55)" stroke-width="1" stroke-dasharray="5 4" />
+                <text x="${pts[1][0].toFixed(1)}" y="${(pts[1][1] - 8).toFixed(1)}" text-anchor="middle" fill="#22d3ee" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Double Bottom</text>
+              `);
+            }
+          }
+        }
+        // Ascending Triangle: flat resistance + rising lows, recent 60 bars.
+        {
+          const start = Math.max(0, n - 60);
+          const slice = bars.slice(start);
+          const resistance = Math.max(...slice.map((b) => b.high));
+          const touches = slice.filter((b) => b.high >= resistance * 0.985).length;
+          const firstLow = Math.min(...slice.slice(0, 20).map((b) => b.low));
+          const lastLow = Math.min(...slice.slice(-20).map((b) => b.low));
+          if (touches >= 2 && lastLow > firstLow * 1.03 && bars[n - 1].close > resistance * 0.93) {
+            const x1 = chart.timeScale().logicalToCoordinate(start);
+            const x2 = chart.timeScale().logicalToCoordinate(n - 1);
+            const yR = candleSeries.priceToCoordinate(resistance);
+            const yL1 = candleSeries.priceToCoordinate(firstLow);
+            const yL2 = candleSeries.priceToCoordinate(lastLow);
+            if (x1 != null && x2 != null && yR != null && yL1 != null && yL2 != null) {
+              svgParts.push(`
+                <polygon points="${x1.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yL2.toFixed(1)}" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5" />
+                <line x1="${x1.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#fbbf24" stroke-width="1.5" />
+                <text x="${((x1 + x2) / 2).toFixed(1)}" y="${(yR - 8).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Ascending Triangle</text>
+              `);
+            }
+          }
+        }
+        // Inside bars: small dot above candle, recent 40 bars.
+        for (let i = Math.max(1, n - 40); i < n; i++) {
+          if (bars[i].high <= bars[i - 1].high && bars[i].low >= bars[i - 1].low) {
+            const x = chart.timeScale().logicalToCoordinate(i);
+            const y = candleSeries.priceToCoordinate(bars[i].high);
+            if (x != null && y != null) {
+              svgParts.push(`<circle cx="${x.toFixed(1)}" cy="${(y - 10).toFixed(1)}" r="3" fill="#e879f9" />`);
+            }
+          }
+        }
+      }
+
       overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
       const nextHtml = svgParts.join("");
       if (overlaySvg._lastHtml !== nextHtml) {
