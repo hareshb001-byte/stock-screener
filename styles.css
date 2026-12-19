@@ -2692,3 +2692,9 @@ body.tab-focus .index-strip { display: none !important; }
   white-space: normal !important; overflow: visible !important;
   text-overflow: clip !important; line-height: 1.45;
 }
+
+/* Bullopedia Technical button */
+#bullopediaTechBtn.bp-tech-on {
+  background: linear-gradient(180deg,#fb923c,#ea580c) !important;
+  color: #fff !important; border-color: transparent !important; font-weight: 800;
+}
