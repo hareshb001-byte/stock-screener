@@ -2698,3 +2698,9 @@ body.tab-focus .index-strip { display: none !important; }
   background: linear-gradient(180deg,#fb923c,#ea580c) !important;
   color: #fff !important; border-color: transparent !important; font-weight: 800;
 }
+
+/* Minervini Technical active state */
+#minerviniTechBtn.min-tech-on {
+  background: linear-gradient(180deg,#0db39a,#067a68) !important;
+  color: #fff !important; border-color: transparent !important; font-weight: 800;
+}
