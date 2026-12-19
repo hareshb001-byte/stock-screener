@@ -2585,3 +2585,18 @@ body.chart-tools-open .sepa-clean-legend { display: flex !important; }
 .study-bar { display: none !important; }
 body.chart-tools-open .study-bar { display: flex !important; }
 #rsLineNote { color: #fb923c; font-weight: 600; }
+
+/* Strong Sectors */
+#strongSectorsSection { padding: 14px 16px !important; border-radius: 16px; margin-top: 14px; }
+#strongSectorsSection .card-header h3 { font-size: 16px !important; color: #fff; margin: 0; }
+.sector-row {
+  display: flex; align-items: center; gap: 10px; padding: 10px 2px;
+  border-bottom: 1px solid rgba(255,255,255,.06); min-width: 0;
+}
+.sector-bar {
+  display: block; height: 4px; background: rgba(255,255,255,.08);
+  border-radius: 999px; margin-top: 6px; overflow: hidden;
+}
+.sector-bar > span { display: block; height: 100%; background: #f97316; border-radius: 999px; }
+.sector-score { flex: 0 0 auto; font-size: 17px; font-weight: 800; color: #fb923c; }
+body.stock-mode #strongSectorsSection { display: none; }

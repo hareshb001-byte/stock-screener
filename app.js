@@ -254,8 +254,8 @@
       if (radarPatternFilter && meta.patternFilter) radarPatternFilter.value = meta.patternFilter;
       updateRadarSaveStatus();
       renderRadarTable();
-      renderQuickChips();
       syncBullopediaIntelligence();
+      renderQuickChips();
       return meta;
     } catch (error) {
       state.radarSaveError = error.message || "Saved scan could not be restored.";
@@ -743,29 +743,56 @@
       let above20 = 0;
       let above50 = 0;
       let validBreadth = 0;
+      let near52 = 0;
+      let breakouts = 0;
+      let breakdowns = 0;
+      let qualified = 0;
+      let tightBases = 0;
       for (const it of items) {
-        const closes = (it._bars || []).map((b) => b.close);
+        const bars = it._bars || [];
+        const closes = bars.map((b) => b.close);
         if (closes.length >= 20) {
           validBreadth++;
+          const lastClose = closes[closes.length - 1];
           const e20 = calcEmaLast(closes, 20);
-          if (e20 != null && closes[closes.length - 1] > e20) above20++;
+          if (e20 != null && lastClose > e20) above20++;
           const s50 = calcSmaLast(closes, 50);
-          if (s50 != null && closes[closes.length - 1] > s50) above50++;
+          if (s50 != null && lastClose > s50) above50++;
+          const high52 = Math.max(...bars.slice(-252).map((b) => b.high));
+          if (high52 > 0 && lastClose >= high52 * 0.9) near52++;
+          if (bars.length > 55) {
+            const prior = bars.slice(-51, -1);
+            if (lastClose >= Math.max(...prior.map((b) => b.high))) breakouts++;
+            if (lastClose <= Math.min(...prior.map((b) => b.low))) breakdowns++;
+          }
+          if (it.buySell?.minerviniQualified) qualified++;
+          if (it.vcp?.detected) tightBases++;
         }
       }
 
-      const pct20 = validBreadth > 0 ? Number(((above20 / validBreadth) * 100).toFixed(1)) : null;
-      const pct50 = validBreadth > 0 ? Number(((above50 / validBreadth) * 100).toFixed(1)) : null;
+      const pct = (n) => (validBreadth > 0 ? Number(((n / validBreadth) * 100).toFixed(1)) : null);
+      const pct20 = pct(above20);
+      const pct50 = pct(above50);
+      const pctNear52 = pct(near52);
+      const pctQualified = pct(qualified);
+      const pctTight = pct(tightBases);
+      const breakoutScore = breakouts + breakdowns > 0
+        ? (breakouts / (breakouts + breakdowns)) * 100
+        : 50;
       const accel = rs1m != null && rs3m != null ? Number((rs1m - rs3m / 3).toFixed(1)) : null;
 
       const norm = (v, scale = 5) => (v == null ? 50 : Math.max(0, Math.min(100, 50 + v * scale)));
+      // Bullopedia strong-sector note: breadth above 20 EMA, near 52W highs,
+      // more breakouts than breakdowns, qualified Stage 2 count, tight bases,
+      // relative strength vs market.
       const score = Math.round(
-        norm(rs1m, 4) * 0.2 +
-        norm(rs3m, 2.5) * 0.25 +
-        norm(rs6m, 1.5) * 0.15 +
-        (pct20 ?? 50) * 0.15 +
+        (pct20 ?? 50) * 0.2 +
+        (pctNear52 ?? 0) * 0.15 +
+        breakoutScore * 0.15 +
+        (pctQualified ?? 0) * 0.15 +
+        norm(rs3m, 2.5) * 0.15 +
         (pct50 ?? 50) * 0.1 +
-        norm(accel, 4) * 0.15
+        Math.min(100, (pctTight ?? 0) * 3) * 0.1
       );
 
       const strongRs = (rs3m ?? 0) >= 0;
@@ -789,6 +816,12 @@
         rs6m: rs6m != null ? `${rs6m >= 0 ? "+" : ""}${rs6m}%` : null,
         above20Ema: pct20 != null ? `${pct20}%` : null,
         above50Dma: pct50 != null ? `${pct50}%` : null,
+        _pct20: pct20,
+        _pctNear52: pctNear52,
+        _breakouts: breakouts,
+        _breakdowns: breakdowns,
+        _pctQualified: pctQualified,
+        _count: items.length,
         _scoreNum: score
       });
     }
@@ -1095,10 +1128,32 @@
     };
   }
 
+  function renderStrongSectors(sectors) {
+    const wrap = document.getElementById("strongSectorsList");
+    if (!wrap) return;
+    const top = (sectors || []).filter((s) => s._count >= 8).slice(0, 6);
+    if (!top.length) {
+      wrap.innerHTML = `<p class="muted-note">Scan chal raha hai — strong sectors yahan khud aa jayenge.</p>`;
+      return;
+    }
+    wrap.innerHTML = top.map((s, i) => `
+      <div class="sector-row">
+        <span class="elite-rank">${i + 1}</span>
+        <span class="elite-main">
+          <span class="elite-sym">${escapeHtml(s._baseName)}</span>
+          <span class="elite-sub">${s._count} stocks · ${s._pct20 ?? "--"}% above 20 EMA · ${s._pctNear52 ?? "--"}% near 52W high · Breakouts ${s._breakouts} vs breakdowns ${s._breakdowns}</span>
+          <span class="sector-bar"><span style="width:${s._scoreNum}%"></span></span>
+        </span>
+        <span class="sector-score">${s._scoreNum}</span>
+      </div>`).join("");
+  }
+
   function syncBullopediaIntelligence() {
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
+    state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
+    renderStrongSectors(sectors);
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
     const rows = [];
@@ -1157,6 +1212,8 @@
       else if (distPct > 3 && distPct <= 8) score += 6;
     }
     if (["BUY NOW", "BUY ON VOLUME", "STALK PIVOT"].includes(r.buySell.actionSignal)) score += 10;
+    const sectorScore = state.sectorScoreMap?.get(extractSectorName(r));
+    if (typeof sectorScore === "number") score += sectorScore * 0.18;
     return score;
   }
 
@@ -3936,8 +3993,8 @@
       }
       stopRadarBtn?.classList.add("hidden");
       renderRadarTable();
-      renderQuickChips();
       syncBullopediaIntelligence();
+      renderQuickChips();
     }
   }
 
