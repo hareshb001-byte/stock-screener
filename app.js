@@ -2628,7 +2628,7 @@
 
     const chart = LightweightCharts.createChart(mainContainer, {
       layout: {
-        background: { color: "#131722" },
+        background: { color: "#0a0a0a" },
         textColor: "#d1d4dc"
       },
       grid: {
@@ -3102,7 +3102,7 @@
     }
 
     const rsChart = LightweightCharts.createChart(rsContainer, {
-      layout: { background: { color: "#131722" }, textColor: "#d1d4dc" },
+      layout: { background: { color: "#0a0a0a" }, textColor: "#d1d4dc" },
       grid: { vertLines: { color: "rgba(42, 46, 57, 0.35)" }, horzLines: { color: "rgba(42, 46, 57, 0.35)" } },
       rightPriceScale: { borderColor: "#2a2e39" },
       timeScale: { borderColor: "#2a2e39", visible: false }
@@ -3943,6 +3943,9 @@
     const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;
     b.classList.toggle("active", Boolean(match));
   });
+
+  const footerYearEl = document.getElementById("footerYear");
+  if (footerYearEl) footerYearEl.textContent = String(new Date().getFullYear());
 
   const initParams = new URLSearchParams(window.location.search);
   const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
