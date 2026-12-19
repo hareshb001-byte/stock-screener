@@ -2866,6 +2866,16 @@
       tightnessPillEl.textContent = `VCP Tightness: ${tightMetrics.tightnessScore != null ? `${tightMetrics.tightnessScore}/100` : "--"} (${legsStr})`;
     }
 
+    const savedListEl = document.getElementById("savedDrawingsList");
+    if (savedListEl) {
+      const items = getStockDrawings(state.symbol);
+      savedListEl.innerHTML = items.map((d, i) => `
+        <span class="saved-drawing-chip">
+          ${d.type === "hline" ? `Level ₹${Number(d.price).toFixed(0)}` : `Trend ${i + 1}`}
+          <input type="color" value="${d.color || "#2962ff"}" data-edit-color="${d.id}" title="Colour badlo" />
+          <button type="button" data-delete-drawing="${d.id}" title="Delete">✕</button>
+        </span>`).join("");
+    }
     const drawHintEl = document.getElementById("drawingStatusHint");
     const savedList = getStockDrawings(state.symbol);
     if (drawHintEl) {
@@ -3004,8 +3014,8 @@
       if (d.type === "hline" && typeof d.price === "number" && isFinite(d.price)) {
         candleSeries.createPriceLine({
           price: d.price,
-          color: "#2962ff",
-          lineWidth: 1,
+          color: d.color || "#2962ff",
+          lineWidth: Math.max(1, Math.round(d.width || 1)),
           lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
           title: `LVL ₹${d.price.toFixed(1)}`
@@ -3397,9 +3407,9 @@
           if (x1 != null && x2 != null && y1 != null && y2 != null) {
             svgParts.push(`
               <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"
-                    stroke="#2962ff" stroke-width="1.5" />
-              <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="#2962ff" />
-              <circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="#2962ff" />
+                    stroke="${d.color || "#2962ff"}" stroke-width="${d.width || 1.5}" />
+              <circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="4" fill="${d.color || "#2962ff"}" />
+              <circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="${d.color || "#2962ff"}" />
             `);
           }
         }
@@ -3482,13 +3492,25 @@
       }
 
       overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      overlaySvg.innerHTML = svgParts.join("");
+      const nextHtml = svgParts.join("");
+      if (overlaySvg._lastHtml !== nextHtml) {
+        overlaySvg._lastHtml = nextHtml;
+        overlaySvg.innerHTML = nextHtml;
+      }
     }
 
     drawCleanOverlay();
-    state.redrawOverlay = drawCleanOverlay;
+    let overlayQueued = false;
+    state.redrawOverlay = () => {
+      if (overlayQueued) return;
+      overlayQueued = true;
+      requestAnimationFrame(() => {
+        overlayQueued = false;
+        drawCleanOverlay();
+      });
+    };
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-      requestAnimationFrame(drawCleanOverlay);
+      state.redrawOverlay();
     });
 
     if (overlaySvg) {
@@ -3507,7 +3529,11 @@
         const list = getStockDrawings(state.symbol);
 
         if (state.drawMode === "hline") {
-          list.push({ id: Date.now(), type: "hline", price: Number(priceVal.toFixed(2)) });
+          list.push({
+            id: Date.now(), type: "hline", price: Number(priceVal.toFixed(2)),
+            color: document.getElementById("drawColorInput")?.value || "#f97316",
+            width: Number(document.getElementById("drawWidthSelect")?.value || 2)
+          });
           setStockDrawings(state.symbol, list);
           renderCharts(a, studyBox, patterns);
         } else if (state.drawMode === "trend") {
@@ -3520,7 +3546,9 @@
               id: Date.now(),
               type: "trend",
               p1: state.draftTrendStart,
-              p2: { time: barTime, price: Number(priceVal.toFixed(2)) }
+              p2: { time: barTime, price: Number(priceVal.toFixed(2)) },
+              color: document.getElementById("drawColorInput")?.value || "#f97316",
+              width: Number(document.getElementById("drawWidthSelect")?.value || 2)
             });
             state.draftTrendStart = null;
             setStockDrawings(state.symbol, list);
@@ -3880,6 +3908,23 @@
     if (!list.length) return;
     list.pop();
     setStockDrawings(state.symbol, list);
+    if (state.analysis) renderCharts(state.analysis);
+  });
+
+  document.getElementById("savedDrawingsList")?.addEventListener("input", (event) => {
+    const id = event.target.dataset?.editColor;
+    if (!id) return;
+    const list = getStockDrawings(state.symbol);
+    const item = list.find((d) => String(d.id) === String(id));
+    if (!item) return;
+    item.color = event.target.value;
+    setStockDrawings(state.symbol, list);
+    if (state.analysis) renderCharts(state.analysis);
+  });
+  document.getElementById("savedDrawingsList")?.addEventListener("click", (event) => {
+    const id = event.target.dataset?.deleteDrawing;
+    if (!id) return;
+    setStockDrawings(state.symbol, getStockDrawings(state.symbol).filter((d) => String(d.id) !== String(id)));
     if (state.analysis) renderCharts(state.analysis);
   });
 
