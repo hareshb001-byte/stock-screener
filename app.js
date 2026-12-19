@@ -3057,21 +3057,32 @@
       if (a.vcp.pivotPrice) {
         candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
-          color: "#089981",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
+          color: "#00c853",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
-          title: "Pivot"
+          title: "Entry"
         });
       }
       if (a.buySell?.sell?.hardStop) {
         candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
-          color: "#f23645",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
+          color: "#ff1744",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Solid,
           axisLabelVisible: true,
-          title: "Stop"
+          title: "Stop Loss"
+        });
+      }
+      const currentPrice = displayBars[displayBars.length - 1]?.close;
+      if (currentPrice) {
+        candleSeries.createPriceLine({
+          price: currentPrice,
+          color: "#f97316",
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Solid,
+          axisLabelVisible: true,
+          title: "Price"
         });
       }
 
@@ -3204,8 +3215,8 @@
       };
 
       if (!isClean && showDrawings) {
-        if (a.vcp?.pivotPrice) addLevelCallout(a.vcp.pivotPrice, `PIVOT ₹${a.vcp.pivotPrice.toFixed(2)}`, "#86efac", "rgba(6, 40, 25, 0.95)");
-        if (a.buySell?.sell?.hardStop) addLevelCallout(a.buySell.sell.hardStop, `STOP ₹${a.buySell.sell.hardStop.toFixed(2)}`, "#fca5a5", "rgba(69, 10, 10, 0.95)");
+        if (a.vcp?.pivotPrice) addLevelCallout(a.vcp.pivotPrice, `ENTRY ₹${a.vcp.pivotPrice.toFixed(2)}`, "#86efac", "rgba(6, 40, 25, 0.95)");
+        if (a.buySell?.sell?.hardStop) addLevelCallout(a.buySell.sell.hardStop, `STOP LOSS ₹${a.buySell.sell.hardStop.toFixed(2)}`, "#fca5a5", "rgba(69, 10, 10, 0.95)");
       }
 
       const lastClose = displayBars[displayBars.length - 1]?.close;
