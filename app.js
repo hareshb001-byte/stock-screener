@@ -1385,6 +1385,7 @@
   }
 
   function selectStock(meta) {
+    document.body.classList.add("stock-mode");
     showAnalyzerView();
     state.symbol = meta.symbol;
     state.stockMeta = meta;
@@ -3982,11 +3983,21 @@
     b.classList.toggle("active", Boolean(match));
   });
 
+  const chartToolsToggle = document.getElementById("chartToolsToggle");
+  if (chartToolsToggle) {
+    chartToolsToggle.addEventListener("click", () => {
+      const open = document.body.classList.toggle("chart-tools-open");
+      chartToolsToggle.setAttribute("aria-expanded", String(open));
+      chartToolsToggle.textContent = open ? "Hide tools" : "Indicators & tools";
+    });
+  }
+
   const footerYearEl = document.getElementById("footerYear");
   if (footerYearEl) footerYearEl.textContent = String(new Date().getFullYear());
 
   const initParams = new URLSearchParams(window.location.search);
   const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
+  if (initParams.get("symbol")) document.body.classList.add("stock-mode");
   const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
   state.symbol = bootSym;
   renderQuickChips();
