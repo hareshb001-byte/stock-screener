@@ -2200,3 +2200,9 @@ body { background: var(--bg); }
   .brand-wordmark { font-size: 19px; }
   .topbar { margin: 0 -12px 10px; padding: 8px 12px 0; }
 }
+
+.trust-full-logo {
+  width: 220px; max-width: 100%; height: auto;
+  border-radius: 14px; border: 1px solid rgba(249, 115, 22, 0.35);
+  background: #000; display: block;
+}
