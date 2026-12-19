@@ -2313,3 +2313,86 @@ body { background: var(--bg); }
   .hero { padding: 28px 14px 24px; }
   .index-strip-value { font-size: 19px; }
 }
+
+/* ===== Clean version: one accent, slim header, stock-first ===== */
+body { background: #050505; font-size: 14.5px; }
+
+/* Slim opaque header */
+.topbar {
+  background: #050505;
+  backdrop-filter: none;
+  padding-top: 8px;
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+  box-shadow: none;
+}
+.brand-logo { width: 40px; height: 40px; border-radius: 10px; }
+.brand-wordmark { font-size: 20px; }
+.brand-tagline { display: none; }
+.header-status-group .regime-pill,
+.header-status-group .status-pill { display: none; }
+.search-wrap { min-width: 220px; }
+
+/* Market status: one quiet line */
+.market-tape {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 12px; margin-bottom: 12px;
+  background: transparent; border-color: rgba(255,255,255,0.08);
+}
+.market-tape-heading { margin: 0; order: 2; }
+.market-status-title { display: none; }
+.market-tape-grid { display: none; }
+.feed-diagnostic {
+  order: 1; flex: 1; margin: 0; font-size: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.refresh-data-btn { padding: 3px 9px; }
+
+/* Stock-first: hide home sections when a stock is open */
+body.stock-mode .hero,
+body.stock-mode .index-strip,
+body.stock-mode #minerviniBuySection,
+body.stock-mode .bullopedia-intel-bar,
+body.stock-mode #bullopediaIntelligencePanel { display: none; }
+
+/* Tabs: one scrolling row */
+.bullopedia-intel-bar { flex-direction: column; align-items: stretch; }
+.bullopedia-tabs { max-width: 100%; min-width: 0; }
+
+/* Neutral cards, one accent, no section tints */
+.bullopedia-panel, #minerviniBuySection, .card {
+  background: #101010;
+  border: 1px solid rgba(255,255,255,0.09);
+}
+#minerviniBuySection .card-header h3 { color: var(--text); }
+.bullopedia-stat-card, #minerviniBuySection .bullopedia-stat-card {
+  background: rgba(255,255,255,0.03);
+  border-color: rgba(255,255,255,0.09);
+}
+.card-header h3, .bullopedia-panel h3 { font-size: 16px; font-weight: 700; }
+.muted-note { font-size: 12.5px; font-weight: 400; }
+
+/* Chart controls behind one button */
+#drawToolsGroup, .toolbar-group.toggles, .sepa-clean-legend { display: none; }
+body.chart-tools-open #drawToolsGroup,
+body.chart-tools-open .toolbar-group.toggles { display: flex; }
+body.chart-tools-open .sepa-clean-legend { display: flex; }
+.chart-toolbar { gap: 8px; }
+
+/* Footer: small print */
+.trust-section { padding: 18px; }
+.trust-full-logo { width: 150px; }
+.trust-grid p { font-size: 13px; }
+.disclaimer-box {
+  background: transparent; border-color: rgba(255,255,255,0.12);
+  font-size: 11.5px;
+}
+.disclaimer-box strong { color: var(--text-muted); }
+
+@media (max-width: 860px) {
+  .main-nav { display: none; }
+  .topbar { row-gap: 6px; padding-bottom: 8px; }
+  .search-wrap { order: 3; flex-basis: 100%; max-width: none; }
+  .header-status-group { margin-left: auto; }
+  .hero { padding: 24px 12px 20px; }
+  .bottom-tab-bar { background: #050505; backdrop-filter: none; }
+}
