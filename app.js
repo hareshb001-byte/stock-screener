@@ -1191,6 +1191,67 @@
     });
   }
 
+  // Bullopedia 5-Pillar pre-breakout score: Linear Base, Smooth Price
+  // Action, Healthy Volume, Strong RS, Strong Sector.
+  function fivePillarScore(bars, analysis, sectorScore) {
+    if (!Array.isArray(bars) || bars.length < 40) return null;
+    const clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+    const last = bars[bars.length - 1];
+    const base = bars.slice(-30);
+    const rangePct = last.close > 0
+      ? ((Math.max(...base.map((b) => b.high)) - Math.min(...base.map((b) => b.low))) / last.close) * 100
+      : 30;
+    const avgRange = base.reduce((sum, b) => sum + (b.close > 0 ? ((b.high - b.low) / b.close) * 100 : 0), 0) / base.length;
+    const avgWick = base.reduce((sum, b) => {
+      const range = b.high - b.low;
+      return sum + (range > 0 ? (range - Math.abs(b.close - b.open)) / range : 0);
+    }, 0) / base.length;
+    const linear = clamp(115 - rangePct * 2.6 - avgRange * 7 - Math.max(0, avgWick - 0.55) * 90);
+    const smooth = computeSmoothnessScore(bars, analysis) ?? 50;
+    const vol5 = bars.slice(-5).reduce((sum, b) => sum + (b.volume || 0), 0) / 5;
+    const vol20 = bars.slice(-20).reduce((sum, b) => sum + (b.volume || 0), 0) / 20;
+    const dryUp = vol20 > 0 ? vol5 / vol20 : 1;
+    let upVol = 0;
+    let downVol = 0;
+    for (let i = bars.length - 30; i < bars.length; i++) {
+      if (bars[i].close >= bars[i - 1].close) upVol += bars[i].volume || 0;
+      else downVol += bars[i].volume || 0;
+    }
+    const upShare = upVol + downVol > 0 ? upVol / (upVol + downVol) : 0.5;
+    const volume = clamp((dryUp <= 0.8 ? 55 : dryUp <= 1 ? 42 : 25) + upShare * 45 + (analysis?.vcp?.volumeDryUp ? 8 : 0));
+    const rs = typeof analysis?.rs?.rsScore === "number" ? analysis.rs.rsScore : 50;
+    const sector = typeof sectorScore === "number" ? sectorScore : 50;
+    const pillars = [
+      { name: "Linear Base", value: linear },
+      { name: "Smooth", value: clamp(smooth) },
+      { name: "Volume", value: volume },
+      { name: "RS", value: clamp(rs) },
+      { name: "Sector", value: clamp(sector) }
+    ];
+    const total = clamp(pillars.reduce((sum, p) => sum + p.value, 0) / pillars.length - (linear < 35 ? 8 : 0));
+    return { total, pillars, choppy: linear < 35 };
+  }
+
+  function renderFivePillars(a) {
+    const wrap = document.getElementById("fivePillarCard");
+    if (!wrap) return;
+    const sectorName = extractSectorName({ metaExtra: { sector: state.stockMeta.sector } });
+    const result = fivePillarScore(state.dailyBars, a, state.sectorScoreMap?.get(sectorName));
+    if (!result) { wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    document.getElementById("pillarTotal").textContent = result.total;
+    document.getElementById("pillarVerdict").textContent =
+      result.total >= 75 ? "Strong pre-breakout candidate" :
+      result.total >= 60 ? "Good structure, watch closely" :
+      result.choppy ? "Choppy base — avoid for now" : "Structure not ready yet";
+    document.getElementById("pillarBars").innerHTML = result.pillars.map((p) => `
+      <div class="pillar-row">
+        <span class="pillar-name">${p.name}</span>
+        <span class="pillar-bar"><span style="width:${p.value}%"></span></span>
+        <span class="pillar-value">${p.value}</span>
+      </div>`).join("");
+  }
+
   // Bullopedia notes scoring: fresh Stage 2 / young base, high RS, tight
   // VCP or flag/cup, volume dry-up or shakeout, price near the pivot.
   function bullopediaScore(r) {
@@ -1212,8 +1273,8 @@
       else if (distPct > 3 && distPct <= 8) score += 6;
     }
     if (["BUY NOW", "BUY ON VOLUME", "STALK PIVOT"].includes(r.buySell.actionSignal)) score += 10;
-    const sectorScore = state.sectorScoreMap?.get(extractSectorName(r));
-    if (typeof sectorScore === "number") score += sectorScore * 0.18;
+    const pillar = fivePillarScore(r._bars, r, state.sectorScoreMap?.get(extractSectorName(r)));
+    if (pillar) score += pillar.total * 0.35;
     return score;
   }
 
@@ -2173,6 +2234,7 @@
     const vBox = document.getElementById("heroVerdictBox");
     vBox.className = `verdict-box tone-${a.mentor.verdictTone}`;
     document.getElementById("heroVerdict").textContent = a.mentor.verdict;
+    renderFivePillars(a);
     updateWatchlistAddButton();
   }
 
