@@ -2640,7 +2640,7 @@
     const studyBanner = document.getElementById("chartStudyBanner");
     if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
 
-    const isClean = Boolean(document.getElementById("togCleanChart")?.checked);
+    const isClean = true; // professional clean chart is the only mode
     const showPatterns = Boolean(document.getElementById("togPatterns")?.checked);
 
     if (state.mainChart) {
@@ -3232,8 +3232,8 @@
         : "Cap RS";
       if (rsNoteEl) {
         rsNoteEl.textContent = capRs.rsNewHigh
-          ? `RS New 52W High vs ${bench.label}! · ${exText}`
-          : `vs ${bench.label} · ${exText}`;
+          ? `RS new 52W high · ${bench.label} · ${exText}`
+          : `${bench.label} · ${exText}`;
       }
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
@@ -4061,7 +4061,8 @@
     state.timeframe = savedPrefs.timeframe;
   }
   if (typeof savedPrefs?.visibleDays === "number" && savedPrefs.visibleDays > 0) {
-    state.visibleDays = savedPrefs.visibleDays;
+    state.visibleDays = savedPrefs.visibleDays > 252 ? 130 : savedPrefs.visibleDays;
+    if (state.visibleDays === 130) state.timeframe = "D";
   }
   document.querySelectorAll(".tf-btn").forEach((b) => {
     const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;

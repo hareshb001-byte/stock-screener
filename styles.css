@@ -2577,3 +2577,11 @@ body.chart-tools-open #studyOutcomeStrip:not(.hidden) { display: block; }
   .mm-buy-grid { grid-template-columns: 1fr; }
   .elite-sub { white-space: normal; }
 }
+
+/* Mobile chart: no clutter, ever */
+.chart-hud { display: none !important; }
+.sepa-clean-legend { display: none !important; }
+body.chart-tools-open .sepa-clean-legend { display: flex !important; }
+.study-bar { display: none !important; }
+body.chart-tools-open .study-bar { display: flex !important; }
+#rsLineNote { color: #fb923c; font-weight: 600; }
