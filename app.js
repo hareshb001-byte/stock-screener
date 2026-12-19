@@ -254,7 +254,9 @@
       if (radarPatternFilter && meta.patternFilter) radarPatternFilter.value = meta.patternFilter;
       updateRadarSaveStatus();
       renderRadarTable();
+      renderQuickChips();
       syncBullopediaIntelligence();
+      return meta;
     } catch (error) {
       state.radarSaveError = error.message || "Saved scan could not be restored.";
       updateRadarSaveStatus();
@@ -1134,15 +1136,57 @@
     });
   }
 
+  // Bullopedia notes scoring: fresh Stage 2 / young base, high RS, tight
+  // VCP or flag/cup, volume dry-up or shakeout, price near the pivot.
+  function bullopediaScore(r) {
+    if (!r?.buySell?.minerviniQualified) return -1;
+    let score = 0;
+    score += (r.passedCount || 0) * 4;
+    score += Math.min(30, (r.rs?.rsScore || 0) * 0.3);
+    if (r.baseCount?.number && r.baseCount.number <= 2) score += 12;
+    if (r.vcp?.detected) score += 14;
+    if (r.patterns?.flagPattern) score += 10;
+    if (r.patterns?.cupHandle) score += 8;
+    if (r.footprints?.vdu) score += 6;
+    if (r.footprints?.shakeout) score += 6;
+    const pivot = r.vcp?.pivotPrice;
+    const close = r.lastBar?.close;
+    if (pivot && close) {
+      const distPct = ((close - pivot) / pivot) * 100;
+      if (distPct >= -5 && distPct <= 3) score += 14;
+      else if (distPct > 3 && distPct <= 8) score += 6;
+    }
+    if (["BUY NOW", "BUY ON VOLUME", "STALK PIVOT"].includes(r.buySell.actionSignal)) score += 10;
+    return score;
+  }
+
+  function suggestionPicks() {
+    const scored = (state.radarResults || [])
+      .map((r) => ({ r, score: bullopediaScore(r) }))
+      .filter((x) => x.score > 0 && (x.r.lastBar?.close || 0) * (x.r.lastBar?.volume || 0) >= 5e6)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+    if (scored.length >= 5) {
+      return scored.map(({ r }) => ({
+        symbol: r.symbol,
+        label: r.symbol.replace(".NS", ""),
+        title: `Bullopedia pick · RS ${r.rs?.rsScore ?? "--"} · Base #${r.baseCount?.number || 1} · ${r.buySell.actionSignal}`
+      }));
+    }
+    return QUICK_PICKS;
+  }
+
   function renderQuickChips() {
+    const picks = suggestionPicks();
     const heroChips = document.getElementById("heroChips");
     if (heroChips) {
       heroChips.innerHTML = "";
-      QUICK_PICKS.forEach((item) => {
+      picks.forEach((item) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "hero-chip";
         btn.textContent = item.label;
+        if (item.title) btn.title = item.title;
         btn.addEventListener("click", () => {
           const match = (window.NSE_STOCKS || []).find((s) => s.symbol === item.symbol);
           selectStock(match || { symbol: item.symbol, name: item.label, sector: "NSE Equity" });
@@ -1153,10 +1197,11 @@
     }
     if (!quickChips) return;
     quickChips.innerHTML = "";
-    QUICK_PICKS.forEach((item) => {
+    picks.forEach((item) => {
       const btn = document.createElement("button");
       btn.className = "chip-btn" + (state.symbol === item.symbol ? " active" : "");
       btn.textContent = item.label;
+      if (item.title) btn.title = item.title;
       btn.addEventListener("click", () => {
         const match = (window.NSE_STOCKS || []).find((s) => s.symbol === item.symbol);
         selectStock(match || { symbol: item.symbol, name: item.label, sector: "NSE Equity" });
@@ -3669,12 +3714,15 @@
     const qualifiedCount = state.radarResults.filter((r) => r.buySell.minerviniQualified).length;
     const pct = state.radarTargetTotal > 0 ? Math.min(100, Math.round((state.radarScannedCount / state.radarTargetTotal) * 100)) : 0;
     if (radarProgressBar) radarProgressBar.style.width = `${pct}%`;
+    if (state.radarScanning && scanRadarBtn) {
+      scanRadarBtn.textContent = `Scanning NSE... ${pct}%`;
+    }
 
     statusEl.textContent = state.radarScanning
-      ? `Scanning ${state.radarScannedCount} / ${state.radarTargetTotal} NSE stocks (${pct}%) · ${qualifiedCount} Minervini Stage 2 / IPO Qualified`
+      ? `Scanning ${state.radarScannedCount.toLocaleString("en-IN")} / ${state.radarTargetTotal.toLocaleString("en-IN")} (${pct}%) · ${qualifiedCount} qualified`
       : state.radarScanStatus === "paused"
-        ? `Restored partial scan: ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Saved on this device.`
-        : `Completed ${state.radarScannedCount} / ${state.radarTargetTotal} stocks · ${qualifiedCount} Minervini Qualified · Showing ${filtered.length} rows. Click any stock to open chart.`;
+        ? `Partial scan · ${state.radarScannedCount.toLocaleString("en-IN")} / ${state.radarTargetTotal.toLocaleString("en-IN")} · ${qualifiedCount} qualified`
+        : `${state.radarScannedCount.toLocaleString("en-IN")} stocks scanned · ${qualifiedCount} qualified · showing ${filtered.length}`;
 
     if (!filtered.length) {
       wrap.innerHTML = `<p class="muted-note">${
@@ -3750,8 +3798,8 @@
     });
   }
 
-  async function runMinerviniRadar() {
-    radarSection?.classList.remove("hidden");
+  async function runMinerviniRadar(options = {}) {
+    if (!options.auto) radarSection?.classList.remove("hidden");
     if (state.radarScanning) return;
 
     state.radarScanning = true;
@@ -3763,7 +3811,7 @@
     state.radarScannedCount = 0;
     if (scanRadarBtn) {
       scanRadarBtn.disabled = true;
-      scanRadarBtn.textContent = "Scanning NSE...";
+      scanRadarBtn.textContent = options.auto ? "Auto-scanning NSE..." : "Scanning NSE...";
     }
     stopRadarBtn?.classList.remove("hidden");
     radarProgressWrap?.classList.remove("hidden");
@@ -3884,15 +3932,30 @@
       await persistRadarCheckpoint(state.radarScanStatus);
       if (scanRadarBtn) {
         scanRadarBtn.disabled = false;
-        scanRadarBtn.textContent = "⚡ Scan All NSE (Minervini Buy/Sell)";
+        scanRadarBtn.textContent = "Scan All NSE";
       }
       stopRadarBtn?.classList.add("hidden");
       renderRadarTable();
+      renderQuickChips();
       syncBullopediaIntelligence();
     }
   }
 
-  scanRadarBtn?.addEventListener("click", runMinerviniRadar);
+  function scanIsStale() {
+    const meta = state.radarSaveMeta;
+    if (!meta || meta.status !== "complete" || !meta.savedAt) return true;
+    const saved = new Date(meta.savedAt);
+    const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+    if (istDay(saved) !== istDay(new Date())) return true;
+    if (getIstClock().regularHours && Date.now() - saved.getTime() > 30 * 60 * 1000) return true;
+    return false;
+  }
+
+  function maybeAutoScan() {
+    if (!state.radarScanning && scanIsStale()) runMinerviniRadar({ auto: true });
+  }
+
+  scanRadarBtn?.addEventListener("click", () => runMinerviniRadar());
   stopRadarBtn?.addEventListener("click", () => { state.radarAbort = true; });
   viewSavedScanBtn?.addEventListener("click", () => {
     radarSection?.classList.remove("hidden");
@@ -4025,7 +4088,8 @@
   renderQuickChips();
   if (searchInput) searchInput.value = bootSym.replace(".NS", "");
   initializeWatchlistEvents();
-  restoreSavedRadar();
+  restoreSavedRadar().then(maybeAutoScan).catch(maybeAutoScan);
+  setInterval(maybeAutoScan, 15 * 60 * 1000);
   ensureNseUniverse();
   loadAndAnalyze(bootSym);
 })();
