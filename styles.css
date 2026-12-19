@@ -2652,3 +2652,10 @@ body.stock-mode #strongSectorsSection { display: none; }
   .bullopedia-stat-card { padding: 11px 13px !important; }
   .bullopedia-stat-val { font-size: 17px !important; }
 }
+
+/* Radar watchlist star */
+.radar-star {
+  background: none; border: none; cursor: pointer; padding: 2px 5px 2px 0;
+  font-size: 17px; line-height: 1; color: #71717a; vertical-align: -2px;
+}
+.radar-star.on { color: #f97316; }
