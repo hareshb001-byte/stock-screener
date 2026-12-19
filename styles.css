@@ -2704,3 +2704,18 @@ body.tab-focus .index-strip { display: none !important; }
   background: linear-gradient(180deg,#0db39a,#067a68) !important;
   color: #fff !important; border-color: transparent !important; font-weight: 800;
 }
+
+/* Drawing tools: colour, width, saved edit chips + smooth chart */
+.draw-color-wrap { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.draw-color-wrap input[type="color"] {
+  width: 26px; height: 22px; border: none; background: none; padding: 0; cursor: pointer;
+}
+.saved-drawings-list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.saved-drawing-chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 999px; padding: 4px 8px; color: #e4e4e7;
+}
+.saved-drawing-chip input[type="color"] { width: 22px; height: 18px; border: none; background: none; padding: 0; cursor: pointer; }
+.saved-drawing-chip button { background: none; border: none; color: #fb7185; cursor: pointer; font-size: 12px; padding: 0; }
+.chart-overlay-svg { will-change: transform; }
