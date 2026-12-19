@@ -2686,3 +2686,9 @@ body.tab-focus #strongSectorsSection,
 body.tab-focus .hero,
 body.tab-focus .index-strip { display: none !important; }
 #bullopediaIntelligencePanel { scroll-margin-top: 150px; }
+
+/* Refresh line: date-time always fully visible */
+.feed-diagnostic {
+  white-space: normal !important; overflow: visible !important;
+  text-overflow: clip !important; line-height: 1.45;
+}
