@@ -2659,3 +2659,23 @@ body.stock-mode #strongSectorsSection { display: none; }
   font-size: 17px; line-height: 1; color: #71717a; vertical-align: -2px;
 }
 .radar-star.on { color: #f97316; }
+
+/* Clickable professional stock/sector rows */
+.bp-stock-list { display: flex; flex-direction: column; margin-top: 6px; }
+.bp-stock-row, .sector-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  background: none; border: none; border-bottom: 1px solid rgba(255,255,255,.06);
+  padding: 11px 2px; cursor: pointer; color: inherit; font: inherit; min-width: 0;
+}
+.bp-stock-row:active, .sector-row:active { background: rgba(249,115,22,.08); }
+.bp-row-right { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.bp-conviction { font-size: 16px; font-weight: 800; color: #fb923c; }
+.bp-status {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .03em; padding: 3px 8px;
+  border-radius: 999px; background: rgba(255,255,255,.06); color: #a1a1aa; white-space: nowrap;
+}
+.bp-status-good { background: rgba(8,153,129,.16); color: #34d399; }
+.bp-status-mid { background: rgba(249,115,22,.16); color: #fb923c; }
+.bp-back { margin: 4px 0 8px; }
+.watchlist-click-row { cursor: pointer; }
+.watchlist-click-row:active { background: rgba(249,115,22,.08); }
