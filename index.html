@@ -342,7 +342,7 @@
     <section class="hero" aria-label="Bullopedia introduction">
       <h2 class="hero-headline">Find <span>Stage 2 leaders</span><br />before the breakout.</h2>
       <p class="hero-sub">Minervini SEPA screening, VCP setups and near-live NSE prices — search any stock above, or start with a trending name.</p>
-      <div class="hero-chips" id="heroChips" aria-label="Trending stocks"></div>
+      <div class="hero-chips" id="heroChips" aria-label="Bullopedia picks"></div>
     </section>
 
     <section class="market-tape" aria-label="Market data diagnostics">
@@ -487,7 +487,7 @@
     </section>
 
     <div class="quick-bar">
-      <span class="quick-label">NSE Leaders Watchlist:</span>
+      <span class="quick-label">Bullopedia Picks:</span>
       <div class="quick-chips" id="quickChips"></div>
       <div class="radar-launch-group">
         <select id="radarUniverseSelect" class="radar-select" title="Choose NSE market segment to scan">
@@ -499,7 +499,7 @@
           <option value="SMALL">Small Caps (Nifty Smallcap 250)</option>
           <option value="MICRO">Small &amp; Micro Caps (Beyond Nifty 500)</option>
         </select>
-        <button id="scanRadarBtn" class="btn-radar">Scan All NSE (Minervini Buy/Sell)</button>
+        <button id="scanRadarBtn" class="btn-radar">Scan All NSE</button>
         <div class="scan-save-tools">
           <span id="scanSaveStatus" class="scan-save-status" aria-live="polite">Scans auto-save on this device</span>
           <button type="button" id="viewSavedScanBtn" class="chip-btn hidden">View saved scan</button>
@@ -510,7 +510,7 @@
     <section id="radarSection" class="card radar-section hidden">
       <div class="card-header">
         <div>
-          <h3>Minervini Stocks Only — Full NSE Buy / Sell Radar</h3>
+          <h3>Bullopedia Radar</h3>
           <span class="muted-note" id="radarStatusText">Loading NSE equity universe...</span>
         </div>
         <div class="radar-controls">
@@ -530,7 +530,7 @@
           </select>
           <label class="toggle-chip">
             <input type="checkbox" id="radarQualifiedOnly" checked />
-            <span>Minervini Qualified Only (Stage 2 / IPO Base)</span>
+            <span>Qualified only (Stage 2 / IPO)</span>
           </label>
           <button id="stopRadarBtn" class="chip-btn hidden">Stop Scan</button>
           <button id="closeRadarBtn" class="chip-btn">Hide</button>
