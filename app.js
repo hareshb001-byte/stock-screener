@@ -3103,6 +3103,54 @@
         }
       }
 
+      // Bullopedia stage drawing (like the IDEA chart): small boxed label,
+      // dead-phase base box in Stage 1, decline line in Stage 4.
+      {
+        const stageCode = Number(a?.stage?.code || 0);
+        const stageLabels = {
+          1: ["STAGE 1 — DEAD PHASE", "WAIT FOR STAGE 2"],
+          2: ["STAGE 2 — ADVANCING", ""],
+          3: ["STAGE 3 — TOPPING", "CAUTION"],
+          4: ["STAGE 4 — DECLINING", "AVOID"]
+        };
+        const label = stageLabels[stageCode];
+        if (label && displayBars.length > 40) {
+          if (stageCode === 1) {
+            const baseBars = displayBars.slice(-Math.min(260, displayBars.length));
+            const baseHigh = Math.max(...baseBars.map((b) => b.high));
+            const baseLow = Math.min(...baseBars.map((b) => b.low));
+            const x1 = chart.timeScale().timeToCoordinate(baseBars[0].time);
+            const x2 = chart.timeScale().timeToCoordinate(baseBars[baseBars.length - 1].time);
+            const y1 = candleSeries.priceToCoordinate(baseHigh);
+            const y2 = candleSeries.priceToCoordinate(baseLow);
+            if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1) {
+              svgParts.push(`<rect x="${Math.max(0, x1).toFixed(1)}" y="${y1.toFixed(1)}" width="${(Math.min(plotRight, x2) - Math.max(0, x1)).toFixed(1)}" height="${Math.max(4, y2 - y1).toFixed(1)}" fill="rgba(8, 153, 129, 0.10)" stroke="rgba(255,255,255,0.35)" stroke-width="1" />`);
+            }
+          }
+          if (stageCode === 4) {
+            const look = displayBars.slice(-Math.min(252, displayBars.length));
+            let hiIdx = 0;
+            look.forEach((b, i) => { if (b.high > look[hiIdx].high) hiIdx = i; });
+            const x1 = chart.timeScale().timeToCoordinate(look[hiIdx].time);
+            const y1 = candleSeries.priceToCoordinate(look[hiIdx].high);
+            const x2 = chart.timeScale().timeToCoordinate(look[look.length - 1].time);
+            const y2 = candleSeries.priceToCoordinate(look[look.length - 1].close);
+            if (x1 != null && y1 != null && x2 != null && y2 != null && x2 > x1 + 30) {
+              svgParts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(255,255,255,0.75)" stroke-width="1.5" />`);
+            }
+          }
+          const lines = label.filter(Boolean);
+          const boxW = Math.max(...lines.map((t) => t.length)) * 6.4 + 18;
+          const boxH = lines.length * 15 + 10;
+          const boxX = Math.max(8, plotRight - boxW - 10);
+          const boxY = 34;
+          svgParts.push(`
+            <rect x="${boxX.toFixed(1)}" y="${boxY}" width="${boxW.toFixed(1)}" height="${boxH}" fill="rgba(0,0,0,0.72)" stroke="#f59e0b" stroke-width="1" />
+            ${lines.map((t, i) => `<text x="${(boxX + boxW / 2).toFixed(1)}" y="${boxY + 17 + i * 15}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700" letter-spacing="0.4" font-family="-apple-system, Segoe UI, sans-serif">${t}</text>`).join("")}
+          `);
+        }
+      }
+
       // Supply zone: prior 52-week high area price has not cleared yet.
       if (!isWeekly && !isMonthly && displayBars.length > 60) {
         const lookback = displayBars.slice(-252, -5);
