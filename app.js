@@ -1252,6 +1252,48 @@
       </div>`).join("");
   }
 
+  function renderBullopediaAnalysis(a) {
+    const wrap = document.getElementById("bullopediaAnalysisCard");
+    if (!wrap || !state.dailyBars.length) return;
+    const bars = state.dailyBars;
+    const last = bars[bars.length - 1];
+    const sectorName = extractSectorName({ metaExtra: { sector: state.stockMeta.sector } });
+    const pillar = fivePillarScore(bars, a, state.sectorScoreMap?.get(sectorName));
+    const setup = detectBullopediaSetupLogic(bars, a, state.patterns);
+    const closes = bars.map((b) => b.close);
+    const ema20 = calcEmaLast(closes, 20);
+    const pivot = Number(a?.vcp?.pivotPrice || 0);
+    const zoneTop = bars.length > 260
+      ? Math.max(...bars.slice(-252, -5).map((b) => b.high))
+      : 0;
+    const checks = [
+      ["Stage 2 uptrend", Number(a?.stage?.code) === 2],
+      ["High RS (80+)", (a?.rs?.rsScore ?? 0) >= 80],
+      ["Linear base", (pillar?.pillars[0].value ?? 0) >= 60],
+      ["Smooth mover", (pillar?.pillars[1].value ?? 0) >= 60],
+      ["Healthy volume", (pillar?.pillars[2].value ?? 0) >= 60],
+      ["Strong sector", (pillar?.pillars[4].value ?? 0) >= 55],
+      ["Young base (#1/#2)", (a?.baseCount?.number ?? 9) <= 2],
+      ["Above 20 EMA", ema20 != null && last.close > ema20],
+      ["Near pivot (stalk zone)", pivot > 0 && last.close >= pivot * 0.94 && last.close <= pivot * 1.03]
+    ];
+    const passed = checks.filter((c) => c[1]).length;
+    wrap.classList.remove("hidden");
+    document.getElementById("analysisSetup").textContent = setup.setupName.replace(/^\d+\)\s*/, "");
+    document.getElementById("analysisLogic").textContent = setup.bullopediaLogic.replace("Bullopedia Logic: ", "");
+    document.getElementById("analysisScore").textContent = `${passed}/${checks.length}`;
+    document.getElementById("analysisChecklist").innerHTML = checks.map(([label, ok]) =>
+      `<span class="check-chip ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${label}</span>`).join("");
+    const bits = [];
+    if (pivot > 0) bits.push(last.close >= pivot
+      ? `Pivot ₹${pivot.toFixed(1)} ke upar hai — volume confirmation dekho`
+      : `Trigger: ₹${pivot.toFixed(1)} ke upar breakout`);
+    if (zoneTop > last.close && last.close > zoneTop * 0.8) {
+      bits.push(`Supply zone ₹${zoneTop.toFixed(1)} (${(((zoneTop - last.close) / last.close) * 100).toFixed(1)}% upar)`);
+    }
+    document.getElementById("analysisTrigger").textContent = bits.join(" · ");
+  }
+
   // Bullopedia notes scoring: fresh Stage 2 / young base, high RS, tight
   // VCP or flag/cup, volume dry-up or shakeout, price near the pivot.
   function bullopediaScore(r) {
@@ -2235,6 +2277,7 @@
     vBox.className = `verdict-box tone-${a.mentor.verdictTone}`;
     document.getElementById("heroVerdict").textContent = a.mentor.verdict;
     renderFivePillars(a);
+    renderBullopediaAnalysis(a);
     updateWatchlistAddButton();
   }
 
