@@ -3926,6 +3926,12 @@
       filtered = filtered.filter((r) => Boolean(r.footprints?.shakeout));
     } else if (patFilter === "EARLY_BASE") {
       filtered = filtered.filter((r) => r.baseCount && r.baseCount.number <= 2);
+    } else if (patFilter === "LINEAR") {
+      filtered = filtered.filter((r) => (fivePillarScore(r._bars, r, state.sectorScoreMap?.get(extractSectorName(r)))?.total ?? 0) >= 65);
+    } else if (patFilter === "EP") {
+      filtered = filtered.filter((r) => detectBullopediaSetupLogic(r._bars, r, r.patterns).setupName.includes("EP"));
+    } else if (patFilter === "PULLBACK") {
+      filtered = filtered.filter((r) => detectBullopediaSetupLogic(r._bars, r, r.patterns).setupName.includes("Pullback"));
     }
 
     if (sigFilter === "ACTIONABLE") {
@@ -3958,12 +3964,7 @@
       return;
     }
 
-    const sorted = [...filtered].sort((x, y) => {
-      const px = SIGNAL_PRIORITY[x.buySell.actionSignal] || 99;
-      const py = SIGNAL_PRIORITY[y.buySell.actionSignal] || 99;
-      if (px !== py) return px - py;
-      return y.passedCount - x.passedCount || (y.rs.rsScore || 0) - (x.rs.rsScore || 0);
-    });
+    const sorted = [...filtered].sort((x, y) => bullopediaScore(y) - bullopediaScore(x));
 
     wrap.innerHTML = `
       <table class="vcp-table">
@@ -3973,7 +3974,8 @@
             <th>Close</th>
             <th>Trend / Base #</th>
             <th>RS</th>
-            <th>Base Patterns & Footprints</th>
+            <th>5-Pillar</th>
+            <th>Setup</th>
             <th>Signal</th>
             <th>Buy Trigger</th>
             <th>Hard Stop (Sell)</th>
@@ -4001,7 +4003,8 @@
               <td>${fmtInr(r.lastBar.close)}<br><span class="${r.changePct >= 0 ? "price-change up" : "price-change down"}" style="font-size:11px;">${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(1)}%</span></td>
               <td style="color:${r.isIpoMode ? "var(--accent)" : r.passedCount === 8 ? "var(--green)" : r.passedCount >= 7 ? "var(--accent)" : "var(--red)"};font-weight:700;">${r.isIpoMode ? "IPO Base" : `${r.passedCount}/8`}<br><span class="muted-note">Base #${r.baseCount?.number || 1}</span></td>
               <td>${r.rs.rsScore ?? "--"}</td>
-              <td><div>${escapeHtml(r.vcp.quality)}</div><div>${patTags.join("")}</div></td>
+              <td><strong style="color:#fb923c;">${fivePillarScore(r._bars, r, state.sectorScoreMap?.get(extractSectorName(r)))?.total ?? "--"}</strong></td>
+              <td><div>${escapeHtml(detectBullopediaSetupLogic(r._bars, r, r.patterns).setupName.replace(/^\d+\)\s*/, ""))}</div><div>${patTags.join("")}</div></td>
               <td><span class="signal-pill signal-${r.buySell.actionTone}">${escapeHtml(r.buySell.actionSignal)}</span></td>
               <td>${r.buySell.buy.allowed ? fmtInr(r.buySell.buy.triggerPrice) : `<span class="muted-note">${escapeHtml(r.buySell.buy.status)}</span>`}</td>
               <td style="color:var(--red);font-weight:600;">${fmtInr(r.buySell.sell.hardStop)}</td>
