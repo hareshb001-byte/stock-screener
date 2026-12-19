@@ -1150,7 +1150,7 @@
       return;
     }
     wrap.innerHTML = top.map((s, i) => `
-      <div class="sector-row">
+      <button type="button" class="sector-row" data-strong-sector="${escapeHtml(s._baseName)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(s._baseName)}</span>
@@ -1158,7 +1158,13 @@
           <span class="sector-bar"><span style="width:${s._scoreNum}%"></span></span>
         </span>
         <span class="sector-score">${s._scoreNum}</span>
-      </div>`).join("");
+      </button>`).join("");
+    wrap.querySelectorAll("[data-strong-sector]").forEach((row) => {
+      row.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: row.dataset.strongSector } }));
+        document.getElementById("bullopediaIntelligencePanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   }
 
   function syncBullopediaIntelligence() {
@@ -2420,7 +2426,7 @@
       const stageText = quote?.stageCode ? `Stage ${quote.stageCode}` : "--";
       const asOf = quote?.asOf ? ` · ${quote.asOf}` : "";
       const reorderDisabled = state.watchlistSort !== "order";
-      return `<tr>
+      return `<tr class="watchlist-click-row" data-open-symbol="${escapeHtml(symbol)}">
         <td data-label="Symbol"><button type="button" class="watchlist-symbol" data-open-symbol="${escapeHtml(symbol)}" title="Open ${escapeHtml(symbol)} in the analyzer">${escapeHtml(symbol.replace(/\.NS$/, ""))}</button><span class="watchlist-asof">${escapeHtml(asOf)}</span></td>
         <td data-label="Company Name">${escapeHtml(meta.name || meta.longName || symbol.replace(/\.NS$/, ""))}</td>
         <td data-label="LTP" class="watchlist-number">${quote?.price == null ? "--" : fmtInr(quote.price)}</td>
@@ -2639,12 +2645,6 @@
   }
 
   function handleWatchlistPanelClick(event) {
-    const openButton = event.target.closest("[data-open-symbol]");
-    if (openButton) {
-      const symbol = openButton.dataset.openSymbol;
-      selectStock(getWatchlistMeta(symbol));
-      return;
-    }
     const removeButton = event.target.closest("[data-remove-symbol]");
     if (removeButton) {
       const list = getActiveWatchlist();
@@ -2654,6 +2654,13 @@
       return;
     }
     const moveButton = event.target.closest("[data-move-symbol]");
+    if (!removeButton && !moveButton) {
+      const openButton = event.target.closest("[data-open-symbol]");
+      if (openButton) {
+        selectStock(getWatchlistMeta(openButton.dataset.openSymbol));
+        return;
+      }
+    }
     if (moveButton && state.watchlistSort === "order") {
       const list = getActiveWatchlist();
       const index = list.symbols.indexOf(moveButton.dataset.moveSymbol);

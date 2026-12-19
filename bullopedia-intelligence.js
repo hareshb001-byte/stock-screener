@@ -226,34 +226,36 @@
       return `<p class="muted-note">No matching stocks in current feed. Run NSE Radar to populate rows.</p>`;
     }
 
-    const thead = `<tr>${COLUMNS.map((c) => {
-      const arrow = state.sortKey === c.key ? (state.sortAsc ? ' ▲' : ' ▼') : '';
-      return `<th data-sort="${c.key}">${escapeText(c.label)}${arrow}</th>`;
-    }).join('')}</tr>`;
+    const statusPill = (status) => {
+      const tone = /BREAKOUT CONFIRMED|PRE-BREAKOUT/i.test(status || '') ? 'good'
+        : /TIGHTENING/i.test(status || '') ? 'mid' : 'plain';
+      return `<span class="bp-status bp-status-${tone}">${escapeText(status || 'WATCHLIST')}</span>`;
+    };
+    return `<div class="bp-stock-list">${sliced.map((r, i) => `
+      <button type="button" class="bp-stock-row" data-open-sym="${escapeText(r.symbol)}">
+        <span class="elite-rank">${i + 1}</span>
+        <span class="elite-main">
+          <span class="elite-sym">${escapeText(r.symbol)}</span>
+          <span class="elite-sub">${escapeText(r.sector || '')} · RS ${r.rsScore ?? '--'} · Smooth ${r.smoothnessScore ?? '--'} · Tight ${r.tightnessScore ?? '--'}</span>
+        </span>
+        <span class="bp-row-right">
+          <span class="bp-conviction">${r.convictionScore ?? '--'}</span>
+          ${statusPill(r.entryStatus)}
+        </span>
+      </button>`).join('')}</div>`;
+  }
 
-    const tbody = sliced
-      .map(
-        (r) => `<tr>
-          <td><strong>${escapeText(r.symbol)}</strong></td>
-          <td>${fmtCell(escapeText(r.capCategory))}</td>
-          <td>${fmtCell(escapeText(r.sector))}</td>
-          <td>${fmtCell(r.sectorRank != null ? `#${escapeText(r.sectorRank)}` : null)}</td>
-          <td>${escapeText(r.rsBenchmark)}</td>
-          <td>${fmtCell(r.rsScore != null ? escapeText(r.rsScore) : null)}</td>
-          <td>${fmtCell(r.priorTrendScore != null ? escapeText(r.priorTrendScore) : null)}</td>
-          <td>${fmtCell(r.smoothnessScore != null ? escapeText(r.smoothnessScore) : null)}</td>
-          <td>${fmtCell(r.candleRangePct != null ? escapeText(r.candleRangePct) : null)}</td>
-          <td>${fmtCell(r.atrContraction != null ? `${escapeText(r.atrContraction)}x` : null)}</td>
-          <td>${fmtCell(r.volContraction != null ? `${escapeText(r.volContraction)}x` : null)}</td>
-          <td>${fmtCell(r.tightnessScore != null ? `${escapeText(r.tightnessScore)}/100` : null)}</td>
-          <td>${fmtCell(r.distResistancePct != null ? `${escapeText(r.distResistancePct)}%` : null)}</td>
-          <td>${fmtCell(r.convictionScore != null ? `<strong>${escapeText(r.convictionScore)}/100</strong>` : null)}</td>
-          <td>${escapeText(r.entryStatus)}</td>
-        </tr>`
-      )
-      .join('');
-
-    return `<div class="bullopedia-table-wrap"><table class="bullopedia-table"><thead>${thead}</thead><tbody>${tbody}</tbody></table></div>`;
+  function bindStockRows(contentEl) {
+    contentEl.querySelectorAll('[data-open-sym]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const sym = row.getAttribute('data-open-sym');
+        if (!sym) return;
+        const fullSym = sym.endsWith('.NS') ? sym : `${sym}.NS`;
+        window.dispatchEvent(new CustomEvent('bullopedia:selectStock', { detail: { symbol: fullSym } }));
+        const targetEl = document.getElementById('heroStrip');
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
   }
 
   function renderActiveTab() {
@@ -296,17 +298,40 @@
             </div>
           </div>`;
         break;
-      case 'sectors':
+      case 'sectors': {
+        if (state.selectedSector) {
+          titleEl.textContent = state.selectedSector;
+          const sectorStocks = state.stocks.filter((r) =>
+            String(r.sector || '').toLowerCase().includes(state.selectedSector.toLowerCase()));
+          contentEl.innerHTML = `<button type="button" class="chip-btn bp-back" id="bpSectorBack">← All sectors</button>`
+            + (sectorStocks.length ? renderTable(sectorStocks) : `<p class="muted-note">Is sector ke stocks scan mein nahi mile.</p>`);
+          document.getElementById('bpSectorBack')?.addEventListener('click', () => {
+            state.selectedSector = null;
+            renderActiveTab();
+          });
+          break;
+        }
         titleEl.textContent = 'Sector Rotation';
         const sortedSectors = [...state.sectors].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
         contentEl.innerHTML = sortedSectors.length
-          ? `<div class="bullopedia-table-wrap"><table class="bullopedia-table"><thead><tr><th>Rank</th><th>Sector</th><th>Quadrant</th><th>Strength Score</th><th>1M RS</th><th>3M RS</th><th>6M RS</th><th>% > 20 EMA</th><th>% > 50 DMA</th></tr></thead><tbody>${sortedSectors
-              .map(
-                (s) => `<tr><td><strong>#${escapeText(s.rank ?? '—')}</strong></td><td><strong>${escapeText(s.name)}</strong></td><td>${fmtCell(escapeText(s.quadrant))}</td><td>${fmtCell(escapeText(s.score))}</td><td>${fmtCell(escapeText(s.rs1m))}</td><td>${fmtCell(escapeText(s.rs3m))}</td><td>${fmtCell(escapeText(s.rs6m))}</td><td>${fmtCell(escapeText(s.above20Ema))}</td><td>${fmtCell(escapeText(s.above50Dma))}</td></tr>`
-              )
-              .join('')}</tbody></table></div>`
-          : `<p class="muted-note">Run NSE Radar to rank sectors.</p>`;
+          ? `<div class="bp-stock-list">${sortedSectors.map((sec) => `
+              <button type="button" class="bp-stock-row" data-sector="${escapeText(sec._baseName || sec.name)}">
+                <span class="elite-rank">${escapeText(sec.rank ?? '—')}</span>
+                <span class="elite-main">
+                  <span class="elite-sym">${escapeText(sec._baseName || sec.name)}</span>
+                  <span class="elite-sub">${escapeText(sec.quadrant || '')} · RS 3M ${escapeText(sec.rs3m || '--')} · ${escapeText(sec.above20Ema || '--')} above 20 EMA · tap for stocks</span>
+                </span>
+                <span class="bp-conviction">${escapeText(sec.score ?? '--')}</span>
+              </button>`).join('')}</div>`
+          : `<p class="muted-note">Scan chal raha hai — sectors yahan khud aa jayenge.</p>`;
+        contentEl.querySelectorAll('[data-sector]').forEach((row) => {
+          row.addEventListener('click', () => {
+            state.selectedSector = row.getAttribute('data-sector');
+            renderActiveTab();
+          });
+        });
         break;
+      }
       case 'sector-leaders':
         titleEl.textContent = 'Sector Leaders';
         contentEl.innerHTML = renderTable(state.stocks.filter((s) => !/LAGGING|WEAKENING/i.test(s.entryStatus)));
@@ -351,6 +376,7 @@
         break;
     }
 
+    bindStockRows(contentEl);
     contentEl.querySelectorAll('th[data-sort]').forEach((th) => {
       th.addEventListener('click', () => {
         const key = th.getAttribute('data-sort');
@@ -363,6 +389,14 @@
       });
     });
   }
+
+  window.addEventListener('bullopedia:openSector', (e) => {
+    state.activeTab = 'sectors';
+    state.selectedSector = e.detail?.sector || null;
+    document.querySelectorAll('.bullopedia-tab-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.bpTab === 'sectors'));
+    renderActiveTab();
+  });
 
   function initTabs() {
     const tabsWrap = document.getElementById('bullopediaTabs');
