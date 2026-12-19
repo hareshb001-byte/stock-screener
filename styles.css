@@ -2719,3 +2719,9 @@ body.tab-focus .index-strip { display: none !important; }
 .saved-drawing-chip input[type="color"] { width: 22px; height: 18px; border: none; background: none; padding: 0; cursor: pointer; }
 .saved-drawing-chip button { background: none; border: none; color: #fb7185; cursor: pointer; font-size: 12px; padding: 0; }
 .chart-overlay-svg { will-change: transform; }
+
+/* Trendline tap layer must receive touches while drawing */
+.chart-overlay-svg.is-drawing {
+  pointer-events: auto !important; touch-action: none !important; cursor: crosshair;
+}
+#saveSetupBtn { font-weight: 800; color: #fb923c; }
