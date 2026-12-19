@@ -2396,3 +2396,78 @@ body.chart-tools-open .sepa-clean-legend { display: flex; }
   .hero { padding: 24px 12px 20px; }
   .bottom-tab-bar { background: #050505; backdrop-filter: none; }
 }
+
+/* ===== Screenshot fixes: kill brown tint, one-row tabs, calm Elite ===== */
+html, body { background: #050505 !important; background-image: none !important; }
+.app-shell { background: transparent; }
+
+/* Tabs: single scrolling row, neutral */
+.bullopedia-intel-bar {
+  background: #101010 !important;
+  border: 1px solid rgba(255,255,255,0.09) !important;
+  box-shadow: none !important;
+  padding: 10px !important;
+}
+.bullopedia-intel-bar .bullopedia-tabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 6px;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+.bullopedia-intel-bar .bullopedia-tabs::-webkit-scrollbar { display: none; }
+.bullopedia-intel-bar .bullopedia-tab-btn {
+  flex: 0 0 auto !important;
+  border-radius: 999px !important;
+  padding: 7px 13px !important;
+  font-size: 12.5px !important;
+  background: rgba(255,255,255,0.04) !important;
+  border: 1px solid rgba(255,255,255,0.14) !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
+}
+.bullopedia-intel-bar .bullopedia-tab-btn.active {
+  background: linear-gradient(135deg, #f97316, #ea580c) !important;
+  border-color: #fb923c !important;
+  color: #fff !important;
+}
+.bullopedia-regime-badge { display: none !important; }
+
+/* Panels neutral, no navy/green gradients */
+.bullopedia-panel, #minerviniBuySection {
+  background: #101010 !important;
+  border: 1px solid rgba(255,255,255,0.09) !important;
+  box-shadow: none !important;
+  padding: 16px !important;
+}
+#minerviniBuySection .card-header h3 {
+  color: #fff !important;
+  font-size: 18px !important;
+  letter-spacing: 0 !important;
+}
+#minerviniBuySection .bullopedia-stat-card {
+  background: rgba(255,255,255,0.03) !important;
+  border: 1px solid rgba(255,255,255,0.09) !important;
+}
+#toggleMinerviniBuyBtn {
+  background: rgba(255,255,255,0.04) !important;
+  border: 1px solid rgba(255,255,255,0.16) !important;
+  color: var(--text-muted) !important;
+  font-weight: 600 !important;
+}
+#mmBuyCountBadge {
+  white-space: nowrap;
+  border-radius: 999px;
+  font-size: 11.5px;
+}
+.card-header { flex-wrap: wrap; gap: 10px; }
+
+/* Compact header + search */
+.topbar { padding-top: 6px; }
+.brand-logo { width: 36px; height: 36px; }
+.brand-wordmark { font-size: 18px; }
+.search-box { padding: 3px 4px 3px 12px; border-radius: 12px; }
+.search-box input { font-size: 14px; padding: 5px 0; }
+.btn-primary { padding: 7px 16px; font-size: 13.5px; border-radius: 9px; }
+.share-btn { font-size: 12.5px; padding: 5px 12px; }
