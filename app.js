@@ -3074,26 +3074,6 @@
           title: "Stop"
         });
       }
-      if (!isClean && a.mentor?.tradePlan?.target1R && a.buySell?.minerviniQualified) {
-        candleSeries.createPriceLine({
-          price: a.mentor.tradePlan.target1R,
-          color: "#86efac",
-          lineWidth: 1,
-          lineStyle: LightweightCharts.LineStyle.Dotted,
-          axisLabelVisible: true,
-          title: "1R"
-        });
-      }
-      if (!isClean && a.mentor?.tradePlan?.target2R && a.buySell?.minerviniQualified) {
-        candleSeries.createPriceLine({
-          price: a.mentor.tradePlan.target2R,
-          color: "#22c55e",
-          lineWidth: 1.5,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: "2R"
-        });
-      }
 
       if (!isClean && !isWeekly && !isMonthly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
@@ -3184,10 +3164,6 @@
       let svgParts = [];
       const plotRight = chart.timeScale().width() || w - 60;
 
-      if (!isClean) svgParts.push(`
-        <rect x="12" y="34" width="264" height="22" rx="6" fill="rgba(11, 15, 25, 0.94)" stroke="#facc15" stroke-width="1.2" />
-        <text x="144" y="49" text-anchor="middle" fill="#fde047" font-size="10" font-weight="800" letter-spacing=".35" font-family="Inter, Segoe UI, sans-serif">SEPA / VCP STUDY · NOT A LIVE TRADE</text>
-      `);
 
       if (!isClean && isStage2) {
         svgParts.push(`
@@ -3230,12 +3206,6 @@
       if (!isClean && showDrawings) {
         if (a.vcp?.pivotPrice) addLevelCallout(a.vcp.pivotPrice, `PIVOT ₹${a.vcp.pivotPrice.toFixed(2)}`, "#86efac", "rgba(6, 40, 25, 0.95)");
         if (a.buySell?.sell?.hardStop) addLevelCallout(a.buySell.sell.hardStop, `STOP ₹${a.buySell.sell.hardStop.toFixed(2)}`, "#fca5a5", "rgba(69, 10, 10, 0.95)");
-        if (a.buySell?.minerviniQualified && a.mentor?.tradePlan?.target1R) {
-          addLevelCallout(a.mentor.tradePlan.target1R, `TARGET 1R ₹${a.mentor.tradePlan.target1R.toFixed(2)}`, "#bbf7d0", "rgba(6, 40, 25, 0.95)");
-        }
-        if (a.buySell?.minerviniQualified && a.mentor?.tradePlan?.target2R) {
-          addLevelCallout(a.mentor.tradePlan.target2R, `TARGET 2R ₹${a.mentor.tradePlan.target2R.toFixed(2)}`, "#4ade80", "rgba(6, 40, 25, 0.95)");
-        }
       }
 
       const lastClose = displayBars[displayBars.length - 1]?.close;
