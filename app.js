@@ -3080,7 +3080,7 @@
           price: currentPrice,
           color: "#f97316",
           lineWidth: 2,
-          lineStyle: LightweightCharts.LineStyle.Solid,
+          lineStyle: LightweightCharts.LineStyle.Dotted,
           axisLabelVisible: true,
           title: "Price"
         });
