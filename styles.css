@@ -1,19 +1,19 @@
 :root {
-  --bg: #0b0f17;
-  --bg-elev: #111827;
-  --bg-card: #131c2e;
-  --bg-soft: #1a243a;
-  --border: #23304c;
-  --text: #e5ecf6;
-  --text-muted: #8ea0be;
-  --accent: #38bdf8;
+  --bg: #050505;
+  --bg-elev: #101010;
+  --bg-card: #121212;
+  --bg-soft: #1c1c1c;
+  --border: #2a2a2a;
+  --text: #f5f5f4;
+  --text-muted: #a8a29e;
+  --accent: #f97316;
   --green: #10b981;
   --green-soft: rgba(16, 185, 129, 0.14);
   --red: #f43f5e;
   --red-soft: rgba(244, 63, 94, 0.14);
   --amber: #f59e0b;
   --amber-soft: rgba(245, 158, 11, 0.14);
-  --blue-soft: rgba(56, 189, 248, 0.14);
+  --blue-soft: rgba(249, 115, 22, 0.14);
   --purple: #a855f7;
   --radius: 12px;
 }
@@ -55,7 +55,7 @@ body {
 }
 
 .brand-badge {
-  background: linear-gradient(135deg, #0ea5e9, #10b981);
+  background: linear-gradient(135deg, #f97316, #ea580c);
   color: #06101b;
   font-weight: 800;
   font-size: 13px;
@@ -2081,4 +2081,122 @@ body {
     display: inline-block;
     margin-right: 8px;
   }
+}
+
+/* ===== Bullpedia professional theme (logo-matched black & orange) ===== */
+html { scroll-behavior: smooth; }
+body { background: var(--bg); }
+
+/* Sticky professional header */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  margin: 0 -20px 12px;
+  padding: 10px 20px 0;
+  row-gap: 8px;
+}
+.brand { text-decoration: none; color: inherit; }
+.brand-logo {
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  border: 1px solid rgba(249, 115, 22, 0.45);
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.25);
+  object-fit: cover;
+  background: #000;
+}
+.brand-wordmark {
+  font-size: 24px; font-weight: 900; letter-spacing: 0.06em; line-height: 1;
+  color: #fff;
+}
+.brand-wordmark span { color: var(--accent); }
+.brand-tagline {
+  font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--text-muted); margin-top: 4px;
+}
+.main-nav {
+  flex-basis: 100%;
+  display: flex; gap: 4px; flex-wrap: wrap;
+  border-top: 1px solid rgba(249, 115, 22, 0.18);
+  padding: 6px 0;
+}
+.main-nav-link {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-muted); text-decoration: none;
+  font: inherit; font-size: 12.5px; font-weight: 600;
+  padding: 5px 10px; border-radius: 999px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.main-nav-link:hover { color: #fff; background: rgba(249, 115, 22, 0.14); }
+.btn-primary {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  border-color: #fb923c; color: #fff;
+}
+.search-box:focus-within { border-color: var(--accent); }
+
+/* Compact market-status strip (was the big diagnostics section) */
+.market-tape {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(16, 16, 16, 0.92);
+  border: 1px solid rgba(249, 115, 22, 0.22);
+  box-shadow: none;
+}
+.market-tape-heading { margin-bottom: 6px; }
+.market-status-title {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #22c55e; box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+}
+.market-tape-grid { gap: 6px; }
+.feed-stat { padding: 5px 9px; background: rgba(255, 255, 255, 0.03); }
+.feed-stat-label { font-size: 9.5px; margin-bottom: 1px; }
+.feed-stat strong { font-size: 11.5px; }
+.feed-diagnostic { margin-top: 6px; min-height: 0; font-size: 11px; }
+.refresh-data-btn { font-size: 11px; padding: 4px 10px; }
+
+/* Trust / methodology / disclaimer footer */
+.trust-section {
+  margin-top: 28px; padding: 22px;
+  border: 1px solid rgba(249, 115, 22, 0.25);
+  border-radius: 16px;
+  background: linear-gradient(160deg, #101010, #050505);
+}
+.trust-grid {
+  display: grid; gap: 22px;
+  grid-template-columns: 240px 1fr 1fr;
+}
+.trust-grid h3 {
+  font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 8px;
+}
+.trust-grid p { font-size: 13px; color: var(--text-muted); line-height: 1.65; }
+.trust-logo {
+  width: 72px; height: 72px; border-radius: 16px; object-fit: cover;
+  border: 1px solid rgba(249, 115, 22, 0.45); background: #000;
+}
+.trust-wordmark { font-size: 20px; margin-top: 10px; }
+.trust-note { margin-top: 8px; }
+.disclaimer-box {
+  margin-top: 20px; padding: 12px 14px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 10px; background: rgba(245, 158, 11, 0.07);
+  font-size: 12px; color: var(--text-muted); line-height: 1.6;
+}
+.disclaimer-box strong { color: #fbbf24; }
+.footer-bar {
+  margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 11.5px; color: var(--text-muted);
+}
+@media (max-width: 860px) {
+  .trust-grid { grid-template-columns: 1fr; }
+  .brand-logo { width: 42px; height: 42px; }
+  .brand-wordmark { font-size: 19px; }
+  .topbar { margin: 0 -12px 10px; padding: 8px 12px 0; }
 }
