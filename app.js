@@ -2814,6 +2814,13 @@
 
   document.getElementById("minerviniTechBtn")?.addEventListener("click", applyMinerviniTechnicalSetup);
 
+  state.bullopediaTech = true;
+  document.getElementById("bullopediaTechBtn")?.addEventListener("click", (event) => {
+    state.bullopediaTech = !state.bullopediaTech;
+    event.currentTarget.classList.toggle("bp-tech-on", state.bullopediaTech);
+    if (state.analysis) renderCharts(state.analysis);
+  });
+
   function renderCharts(a, studyBox = state.studyBox, patterns = state.patterns) {
     const mainContainer = document.getElementById("mainChart");
     const rsContainer = document.getElementById("rsChart");
@@ -3273,6 +3280,52 @@
             <rect x="${boxX.toFixed(1)}" y="${boxY}" width="${boxW.toFixed(1)}" height="${boxH}" fill="rgba(0,0,0,0.72)" stroke="#f59e0b" stroke-width="1" />
             ${lines.map((t, i) => `<text x="${(boxX + boxW / 2).toFixed(1)}" y="${boxY + 17 + i * 15}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700" letter-spacing="0.4" font-family="-apple-system, Segoe UI, sans-serif">${t}</text>`).join("")}
           `);
+        }
+      }
+
+      // Bullopedia Technical drawing: linear base box, mother candle,
+      // volume dry-up / accumulation labels from the framework notes.
+      if (state.bullopediaTech && displayBars.length > 40) {
+        const baseBars = displayBars.slice(-30);
+        const baseHigh = Math.max(...baseBars.map((b) => b.high));
+        const baseLow = Math.min(...baseBars.map((b) => b.low));
+        const lastClose = displayBars[displayBars.length - 1].close;
+        const rangePct = lastClose > 0 ? ((baseHigh - baseLow) / lastClose) * 100 : 99;
+        const x1 = chart.timeScale().timeToCoordinate(baseBars[0].time);
+        const x2 = chart.timeScale().timeToCoordinate(baseBars[baseBars.length - 1].time);
+        const y1 = candleSeries.priceToCoordinate(baseHigh);
+        const y2 = candleSeries.priceToCoordinate(baseLow);
+        if (x1 != null && x2 != null && y1 != null && y2 != null && x2 > x1) {
+          const linear = rangePct <= 18;
+          svgParts.push(`
+            <rect x="${Math.max(0, x1).toFixed(1)}" y="${y1.toFixed(1)}" width="${(Math.min(plotRight, x2) - Math.max(0, x1)).toFixed(1)}" height="${Math.max(4, y2 - y1).toFixed(1)}" fill="rgba(249,115,22,0.06)" stroke="rgba(249,115,22,0.65)" stroke-width="1" stroke-dasharray="5 4" />
+            <text x="${(Math.max(0, x1) + 6).toFixed(1)}" y="${(y1 - 6).toFixed(1)}" fill="#fb923c" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${linear ? "Linear Base" : "Choppy Base"} ${rangePct.toFixed(0)}%</text>
+          `);
+        }
+        const recent = displayBars.slice(-15);
+        let mother = recent[0];
+        recent.forEach((b) => { if (b.high - b.low > mother.high - mother.low) mother = b; });
+        const my = candleSeries.priceToCoordinate(mother.high);
+        const mx = chart.timeScale().timeToCoordinate(mother.time);
+        if (my != null && mx != null) {
+          svgParts.push(`
+            <line x1="${Math.max(0, mx).toFixed(1)}" y1="${my.toFixed(1)}" x2="${plotRight}" y2="${my.toFixed(1)}" stroke="rgba(255,255,255,0.55)" stroke-width="1" stroke-dasharray="2 3" />
+            <text x="${(plotRight - 4).toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="end" fill="#e4e4e7" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
+          `);
+        }
+        const vol5 = displayBars.slice(-5).reduce((sum, b) => sum + (b.volume || 0), 0) / 5;
+        const vol20 = displayBars.slice(-20).reduce((sum, b) => sum + (b.volume || 0), 0) / 20;
+        let upVol = 0;
+        let downVol = 0;
+        for (let i = displayBars.length - 20; i < displayBars.length; i++) {
+          if (displayBars[i].close >= displayBars[i - 1].close) upVol += displayBars[i].volume || 0;
+          else downVol += displayBars[i].volume || 0;
+        }
+        const volLabels = [];
+        if (vol20 > 0 && vol5 / vol20 <= 0.8) volLabels.push("Volume Dry-Up");
+        if (upVol > downVol * 1.2) volLabels.push("Accumulation");
+        if (volLabels.length) {
+          svgParts.push(`<text x="10" y="${(h - 34).toFixed(1)}" fill="#34d399" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${volLabels.join(" · ")}</text>`);
         }
       }
 
