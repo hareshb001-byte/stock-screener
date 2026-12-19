@@ -3313,6 +3313,45 @@
             <text x="${(plotRight - 4).toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="end" fill="#e4e4e7" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
           `);
         }
+        // EP marker: recent gap-up candle on strong volume.
+        for (let i = Math.max(1, displayBars.length - 60); i < displayBars.length; i++) {
+          const prevBar = displayBars[i - 1];
+          const bar = displayBars[i];
+          const gapPct = prevBar.close > 0 ? ((bar.open - prevBar.close) / prevBar.close) * 100 : 0;
+          if (gapPct >= 5 && bar.close > bar.open) {
+            const ex = chart.timeScale().timeToCoordinate(bar.time);
+            const ey = candleSeries.priceToCoordinate(bar.high);
+            if (ex != null && ey != null) {
+              svgParts.push(`
+                <circle cx="${ex.toFixed(1)}" cy="${(ey - 14).toFixed(1)}" r="11" fill="#f97316" />
+                <text x="${ex.toFixed(1)}" y="${(ey - 10.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="9" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">EP</text>
+              `);
+            }
+            break;
+          }
+        }
+        // Shakeout marker: undercut of recent low, then fast recovery.
+        {
+          const look = displayBars.slice(-40);
+          let lowIdx = 0;
+          look.forEach((b, i) => { if (b.low < look[lowIdx].low) lowIdx = i; });
+          const before = look.slice(0, lowIdx);
+          const after = look.slice(lowIdx + 1);
+          if (before.length > 8 && after.length > 2) {
+            const priorLow = Math.min(...before.map((b) => b.low));
+            const recovered = Math.max(...after.map((b) => b.close)) > look[lowIdx].low * 1.06;
+            if (look[lowIdx].low < priorLow && recovered) {
+              const sx = chart.timeScale().timeToCoordinate(look[lowIdx].time);
+              const sy = candleSeries.priceToCoordinate(look[lowIdx].low);
+              if (sx != null && sy != null) {
+                svgParts.push(`
+                  <path d="M ${sx.toFixed(1)} ${(sy + 8).toFixed(1)} l 7 10 l -14 0 z" fill="#34d399" />
+                  <text x="${sx.toFixed(1)}" y="${(sy + 32).toFixed(1)}" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Shakeout</text>
+                `);
+              }
+            }
+          }
+        }
         const vol5 = displayBars.slice(-5).reduce((sum, b) => sum + (b.volume || 0), 0) / 5;
         const vol20 = displayBars.slice(-20).reduce((sum, b) => sum + (b.volume || 0), 0) / 20;
         let upVol = 0;
