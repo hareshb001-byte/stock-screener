@@ -3467,10 +3467,27 @@
         const yR = candleSeries.priceToCoordinate(ch.rightLipPrice);
         if (xL != null && xB != null && xR != null && yL != null && yB != null && yR != null && xR > xL + 15) {
           const cy = 2 * yB - 0.5 * (yL + yR);
+          const xH = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.handleEndTime));
+          const yHandleLow = candleSeries.priceToCoordinate(ch.handleLow);
+          const yRim = candleSeries.priceToCoordinate(ch.rimPrice);
           svgParts.push(`
             <path d="M ${xL.toFixed(1)} ${yL.toFixed(1)} Q ${xB.toFixed(1)} ${cy.toFixed(1)} ${xR.toFixed(1)} ${yR.toFixed(1)}"
-                  fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 3" />
+                  fill="rgba(56, 189, 248, 0.08)" stroke="#38bdf8" stroke-width="2" />
+            <circle cx="${xL.toFixed(1)}" cy="${yL.toFixed(1)}" r="3.5" fill="#38bdf8" />
+            <circle cx="${xR.toFixed(1)}" cy="${yR.toFixed(1)}" r="3.5" fill="#38bdf8" />
+            <text x="${xB.toFixed(1)}" y="${(yB + 18).toFixed(1)}" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Cup &amp; Handle</text>
           `);
+          if (yRim != null) {
+            svgParts.push(`<line x1="${xL.toFixed(1)}" y1="${yRim.toFixed(1)}" x2="${plotRight}" y2="${yRim.toFixed(1)}" stroke="rgba(56,189,248,0.6)" stroke-width="1" stroke-dasharray="5 4" />`);
+          }
+          if (xH != null && yHandleLow != null && xH > xR + 6) {
+            const hx = (xR + xH) / 2;
+            svgParts.push(`
+              <path d="M ${xR.toFixed(1)} ${yR.toFixed(1)} Q ${hx.toFixed(1)} ${(2 * yHandleLow - yR).toFixed(1)} ${xH.toFixed(1)} ${yHandleLow.toFixed(1)}"
+                    fill="none" stroke="#fbbf24" stroke-width="2" />
+              <text x="${hx.toFixed(1)}" y="${(yHandleLow + 16).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Handle</text>
+            `);
+          }
         }
       }
 
@@ -3481,10 +3498,21 @@
         const yPS = candleSeries.priceToCoordinate(fl.poleStartPrice);
         const yPP = candleSeries.priceToCoordinate(fl.polePeakPrice);
         if (xPS != null && xPP != null && yPS != null && yPP != null) {
+          const xFE = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.flagEndTime));
+          const yUpperEnd = candleSeries.priceToCoordinate(fl.upperEndPrice);
+          const yLowerStart = candleSeries.priceToCoordinate(fl.lowerStartPrice);
+          const yLowerEnd = candleSeries.priceToCoordinate(fl.lowerEndPrice);
           svgParts.push(`
             <line x1="${xPS.toFixed(1)}" y1="${yPS.toFixed(1)}" x2="${xPP.toFixed(1)}" y2="${yPP.toFixed(1)}"
                   stroke="#a855f7" stroke-width="2.5" />
           `);
+          if (xFE != null && yUpperEnd != null && yLowerStart != null && yLowerEnd != null && xFE > xPP + 8) {
+            svgParts.push(`
+              <polygon points="${xPP.toFixed(1)},${yPP.toFixed(1)} ${xFE.toFixed(1)},${yUpperEnd.toFixed(1)} ${xFE.toFixed(1)},${yLowerEnd.toFixed(1)} ${xPP.toFixed(1)},${yLowerStart.toFixed(1)}"
+                       fill="rgba(168,85,247,0.12)" stroke="#a855f7" stroke-width="1.5" />
+              <text x="${((xPP + xFE) / 2).toFixed(1)}" y="${(Math.min(yPP, yUpperEnd) - 8).toFixed(1)}" text-anchor="middle" fill="#c084fc" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${fl.isHighTight ? "High Tight Flag" : "Flag"} -${fl.flagDepthPct.toFixed(0)}%</text>
+            `);
+          }
         }
       }
 
