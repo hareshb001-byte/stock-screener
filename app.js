@@ -329,7 +329,29 @@
     }).format(date) + " IST";
   }
 
+  function updateIndexStrip() {
+    const valueEl = document.getElementById("indexStripValue");
+    const changeEl = document.getElementById("indexStripChange");
+    const regimeEl = document.getElementById("indexStripRegime");
+    const bars = state.nifty10yBars || state.niftyDailyBars;
+    if (valueEl && bars?.length >= 2) {
+      const last = bars[bars.length - 1];
+      const prev = bars[bars.length - 2];
+      const diff = last.close - prev.close;
+      const pct = prev.close ? (diff / prev.close) * 100 : 0;
+      valueEl.textContent = last.close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (changeEl) {
+        const arrow = diff >= 0 ? "▲" : "▼";
+        changeEl.textContent = `${arrow} ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} (${diff >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+        changeEl.className = `index-strip-change ${diff >= 0 ? "up" : "down"}`;
+      }
+    }
+    const pill = document.getElementById("marketRegimePill");
+    if (regimeEl && pill?.textContent?.trim()) regimeEl.textContent = pill.textContent.trim();
+  }
+
   function renderFeedDiagnostics() {
+    updateIndexStrip();
     const sessionEl = document.getElementById("marketSessionStatus");
     const sourceEl = document.getElementById("dataSourceStatus");
     const latestBarEl = document.getElementById("latestBarDate");
@@ -1113,6 +1135,22 @@
   }
 
   function renderQuickChips() {
+    const heroChips = document.getElementById("heroChips");
+    if (heroChips) {
+      heroChips.innerHTML = "";
+      QUICK_PICKS.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hero-chip";
+        btn.textContent = item.label;
+        btn.addEventListener("click", () => {
+          const match = (window.NSE_STOCKS || []).find((s) => s.symbol === item.symbol);
+          selectStock(match || { symbol: item.symbol, name: item.label, sector: "NSE Equity" });
+          document.getElementById("heroStrip")?.scrollIntoView({ behavior: "smooth" });
+        });
+        heroChips.appendChild(btn);
+      });
+    }
     if (!quickChips) return;
     quickChips.innerHTML = "";
     QUICK_PICKS.forEach((item) => {
