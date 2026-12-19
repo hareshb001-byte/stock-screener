@@ -412,7 +412,7 @@
       diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live));
       diagnosticEl.classList.toggle("warning", !live && !state.lastRefreshError && potentiallyStale);
       diagnosticEl.textContent = live
-        ? `${clock.regularHours ? "Near-live" : "Last session"} ${fmtInr(live.price)} · Updated ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto-updates every 60 seconds" : ""}. Free feed, so quotes may still be delayed by the provider.`
+        ? `${clock.regularHours ? "Near-live" : "Last session"} ${fmtInr(live.price)} · ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto 60s" : ""}`
         : state.liveError
           ? `Near-live feed unavailable (${state.liveError}) · showing daily snapshot data and retrying automatically.`
           : state.lastRefreshError
