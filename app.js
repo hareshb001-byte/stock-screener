@@ -26,7 +26,13 @@
   const STORAGE_VIEW_KEY = "bullopedia_tv_view_v1";
   const STORAGE_WATCHLISTS_KEY = "bullopedia_personal_watchlists_v1";
   const YAHOO_RELAY_TIMEOUT_MS = 20000;
-  const SELECTED_STOCK_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+  // Free near-live feed: poll Yahoo Finance intraday bars for the selected
+  // stock once a minute during NSE hours. This is not a tick-by-tick feed
+  // and Yahoo may still delay NSE quotes, so the UI shows the market time
+  // Yahoo reports rather than claiming the price is real-time.
+  const NEAR_LIVE_POLL_INTERVAL_MS = 60 * 1000;
+  const NEAR_LIVE_ERROR_RETRY_MS = 2 * 60 * 1000;
+  const NEAR_LIVE_TIMEOUT_MS = 30 * 1000;
 
   const state = {
     symbol: "TRENT.NS",
@@ -71,6 +77,11 @@
     lastRefreshError: "",
     dataSource: "",
     refreshing: false,
+    liveQuote: null,
+    liveError: "",
+    livePollTimer: null,
+    livePollInFlight: false,
+    liveGapFillKey: "",
     watchlists: [{ id: "main", name: "Main Watchlist", symbols: [] }],
     activeWatchlistId: "main",
     watchlistFilter: "ALL",
@@ -287,6 +298,37 @@
     return weekdays;
   }
 
+  function getIstClock(date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const minutes = Number(values.hour) * 60 + Number(values.minute);
+    const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
+    return {
+      weekday,
+      minutes,
+      // 09:15-15:30 IST. A few minutes of slack after the close lets the
+      // final candle settle before polling stops for the day.
+      regularHours: weekday && minutes >= 555 && minutes <= 940
+    };
+  }
+
+  function formatIstClockTime(date) {
+    if (!date) return "--";
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23"
+    }).format(date) + " IST";
+  }
+
   function renderFeedDiagnostics() {
     const sessionEl = document.getElementById("marketSessionStatus");
     const sourceEl = document.getElementById("dataSourceStatus");
@@ -295,28 +337,21 @@
     const diagnosticEl = document.getElementById("feedDiagnosticText");
     const staticMode = state.staticMode;
 
+    const clock = getIstClock();
     if (sessionEl) {
-      const parts = new Intl.DateTimeFormat("en-IN", {
-        timeZone: "Asia/Kolkata",
-        weekday: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(new Date());
-      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-      const minutes = Number(values.hour) * 60 + Number(values.minute);
-      const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
-      sessionEl.textContent = weekday && minutes >= 555 && minutes <= 930
-        ? "Regular trading hours"
-        : "Outside regular hours";
+      sessionEl.textContent = clock.regularHours
+        ? "● Near-live · regular hours"
+        : "Market closed · last session";
     }
 
     if (sourceEl) {
-      sourceEl.textContent = state.dataSource || (staticMode === null
-        ? "Connecting…"
-        : staticMode
-          ? "GitHub Pages snapshot"
-          : "Yahoo Finance via local API");
+      sourceEl.textContent = state.liveQuote
+        ? state.liveQuote.source
+        : state.dataSource || (staticMode === null
+          ? "Connecting…"
+          : staticMode
+            ? "GitHub Pages snapshot"
+            : "Yahoo Finance via local API");
     }
 
     const latestBar = state.fullDailyBars[state.fullDailyBars.length - 1];
@@ -326,21 +361,30 @@
       latestBarEl.textContent = latestBar?.time || "Waiting for data";
       latestBarEl.classList.toggle("stale", potentiallyStale);
     }
-    if (updatedEl) updatedEl.textContent = formatIstTime(state.lastDataRefresh);
+    if (updatedEl) {
+      updatedEl.textContent = state.liveQuote
+        ? formatIstClockTime(state.liveQuote.fetchedAt)
+        : formatIstTime(state.lastDataRefresh);
+    }
     if (refreshDataBtn) {
       refreshDataBtn.disabled = state.refreshing;
       refreshDataBtn.textContent = state.refreshing ? "Refreshing…" : "↻ Refresh data";
     }
     if (diagnosticEl) {
-      diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError));
-      diagnosticEl.classList.toggle("warning", !state.lastRefreshError && potentiallyStale);
-      diagnosticEl.textContent = state.lastRefreshError
-        ? `Refresh issue: ${state.lastRefreshError} · displaying the last loaded data where available.`
-        : potentiallyStale
-          ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
-        : state.lastDataRefresh
-          ? "Yahoo Finance daily OHLCV · delayed data · selected-stock refresh checks every 30 minutes during regular NSE hours."
-          : "Connecting to the market data source…";
+      const live = state.liveQuote;
+      diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live));
+      diagnosticEl.classList.toggle("warning", !live && !state.lastRefreshError && potentiallyStale);
+      diagnosticEl.textContent = live
+        ? `${clock.regularHours ? "Near-live" : "Last session"} ${fmtInr(live.price)} · market time ${formatIstClockTime(live.marketTime)} · checked ${formatIstClockTime(live.fetchedAt)}${clock.regularHours ? " · auto-updates every 60 seconds" : ""}. Free feed, so quotes may still be delayed by the provider.`
+        : state.liveError
+          ? `Near-live feed unavailable (${state.liveError}) · showing daily snapshot data and retrying automatically.`
+          : state.lastRefreshError
+            ? `Refresh issue: ${state.lastRefreshError} · displaying the last loaded data where available.`
+            : potentiallyStale
+              ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
+              : state.lastDataRefresh
+                ? "Daily history loaded · fetching the near-live price for the selected stock…"
+                : "Connecting to the market data source…";
     }
   }
 
@@ -1151,7 +1195,7 @@
     }
     if (state.staticMode) {
       const sp = serverStatus?.querySelector("span:last-child");
-      if (sp) sp.textContent = "Market data · delayed";
+      if (sp) sp.textContent = "Market data · near-live";
     }
     renderFeedDiagnostics();
     return state.staticMode;
@@ -1347,6 +1391,21 @@
             const snapJson = await snapRes.json();
             if (snapJson?.chart?.result?.[0]) {
               const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              // Leader files hold the long history but refresh rarely;
+              // overlay the daily shard so recent candles are not stale.
+              try {
+                const sMap = await ensureShardMap();
+                const shardName = sMap[cleanSym];
+                if (shardName) {
+                  const shard = await fetchShard(shardName);
+                  if (Array.isArray(shard[cleanSym]) && shard[cleanSym].length) {
+                    parsed.bars = mergeLiveBars(
+                      parsed.bars,
+                      compactBarsToParsed(cleanSym, shard[cleanSym]).bars
+                    );
+                  }
+                }
+              } catch {}
               parsed.dataSource = "GitHub Pages snapshot";
               state.chartMemCache.set(key, parsed);
               return parsed;
@@ -1391,6 +1450,326 @@
     parsed.dataSource = "Yahoo Finance via local API";
     state.chartMemCache.set(key, parsed);
     return parsed;
+  }
+
+  // ---- Free near-live quote for the selected stock ----
+  // Primary source is TradingView's public scanner endpoint, which sends
+  // CORS headers and returns the current session OHLCV in one small request.
+  // Yahoo intraday bars (via the existing relay / local API) are the
+  // fallback and can also fill a few missing daily candles. Neither is a
+  // tick feed: we poll once a minute and show the provider's market time.
+
+  function istDateFromEpochSeconds(seconds) {
+    const ist = new Date(Number(seconds) * 1000 + 5.5 * 3600 * 1000);
+    const yyyy = ist.getUTCFullYear();
+    const mm = String(ist.getUTCMonth() + 1).padStart(2, "0");
+    const dd = String(ist.getUTCDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function tradingViewTicker(symbol) {
+    const clean = String(symbol || "").trim().toUpperCase();
+    if (clean === "^NSEI") return "NSE:NIFTY";
+    if (!clean || clean.startsWith("^")) return null;
+    // TradingView keeps "&" (M&M) but turns "-" into "_" (BAJAJ_AUTO).
+    const base = clean.replace(/\.(NS|BO)$/, "").replace(/-/g, "_");
+    return `NSE:${base}`;
+  }
+
+  async function fetchTradingViewQuotes(symbols) {
+    const tickerToSymbol = new Map();
+    for (const symbol of symbols) {
+      const ticker = tradingViewTicker(symbol);
+      if (ticker) tickerToSymbol.set(ticker, symbol);
+    }
+    if (!tickerToSymbol.size) return new Map();
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), NEAR_LIVE_TIMEOUT_MS);
+    try {
+      const res = await fetch("https://scanner.tradingview.com/india/scan", {
+        method: "POST",
+        signal: ctrl.signal,
+        // text/plain keeps this a CORS "simple request": the scanner's
+        // preflight response does not allow a JSON content-type header.
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({
+          symbols: { tickers: [...tickerToSymbol.keys()], query: { types: [] } },
+          columns: ["close", "open", "high", "low", "volume", "change", "update_time", "time"]
+        })
+      });
+      if (!res.ok) throw new Error(`TradingView scanner returned ${res.status}`);
+      const json = await res.json();
+      const quotes = new Map();
+      for (const row of json?.data || []) {
+        const symbol = tickerToSymbol.get(row.s);
+        const [close, open, high, low, volume, changePct, updateTime, barTime] = row.d || [];
+        if (!symbol || !Number.isFinite(Number(close)) || Number(close) <= 0) continue;
+        const sessionDate = Number.isFinite(Number(barTime)) && Number(barTime) > 0
+          ? istDateFromEpochSeconds(barTime)
+          : istDateFromEpochSeconds(updateTime || Date.now() / 1000);
+        const bar = {
+          time: sessionDate,
+          open: Number.isFinite(Number(open)) ? Number(open) : Number(close),
+          high: Number.isFinite(Number(high)) ? Number(high) : Number(close),
+          low: Number.isFinite(Number(low)) ? Number(low) : Number(close),
+          close: Number(close),
+          adjClose: Number(close),
+          volume: Number.isFinite(Number(volume)) ? Number(volume) : 0
+        };
+        quotes.set(symbol, {
+          symbol,
+          price: bar.close,
+          changePct: Number.isFinite(Number(changePct)) ? Number(changePct) : null,
+          bars: [bar],
+          sessionDate,
+          marketTime: Number.isFinite(Number(updateTime)) && Number(updateTime) > 0
+            ? new Date(Number(updateTime) * 1000)
+            : new Date(),
+          fetchedAt: new Date(),
+          source: "TradingView near-live"
+        });
+      }
+      return quotes;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function aggregateYahooIntraday(symbol, json) {
+    const result = json?.chart?.result?.[0];
+    const timestamps = result?.timestamp || [];
+    const quote = result?.indicators?.quote?.[0] || {};
+    const byDate = new Map();
+    for (let i = 0; i < timestamps.length; i++) {
+      const open = Number(quote.open?.[i]);
+      const high = Number(quote.high?.[i]);
+      const low = Number(quote.low?.[i]);
+      const close = Number(quote.close?.[i]);
+      if (![open, high, low, close].every(Number.isFinite) || close <= 0) continue;
+      const date = istDateFromEpochSeconds(timestamps[i]);
+      const existing = byDate.get(date);
+      if (!existing) {
+        byDate.set(date, {
+          time: date, open, high, low, close, adjClose: close,
+          volume: Number(quote.volume?.[i] || 0)
+        });
+      } else {
+        existing.high = Math.max(existing.high, high);
+        existing.low = Math.min(existing.low, low);
+        existing.close = close;
+        existing.adjClose = close;
+        existing.volume += Number(quote.volume?.[i] || 0);
+      }
+    }
+    const bars = [...byDate.values()].sort((a, b) => a.time.localeCompare(b.time));
+    if (!bars.length) throw new Error("No intraday bars returned");
+    const round2 = (value) => Math.round(value * 100) / 100;
+    for (const bar of bars) {
+      bar.open = round2(bar.open);
+      bar.high = round2(bar.high);
+      bar.low = round2(bar.low);
+      bar.close = round2(bar.close);
+      bar.adjClose = bar.close;
+    }
+    const meta = result.meta || {};
+    const marketPrice = Number(meta.regularMarketPrice);
+    if (Number.isFinite(marketPrice) && marketPrice > 0) {
+      const last = bars[bars.length - 1];
+      last.close = marketPrice;
+      last.adjClose = marketPrice;
+      last.high = Math.max(last.high, marketPrice);
+      last.low = Math.min(last.low, marketPrice);
+    }
+    const lastBar = bars[bars.length - 1];
+    return {
+      symbol,
+      price: lastBar.close,
+      changePct: null,
+      bars,
+      sessionDate: lastBar.time,
+      marketTime: Number.isFinite(Number(meta.regularMarketTime))
+        ? new Date(Number(meta.regularMarketTime) * 1000)
+        : new Date(),
+      fetchedAt: new Date(),
+      source: "Yahoo Finance near-live"
+    };
+  }
+
+  async function fetchYahooNearLiveQuote(symbol, { fillGaps = false } = {}) {
+    const cleanSym = symbol.trim().toUpperCase();
+    // First fetch for a stock pulls 5 days of 5-minute bars so a stale
+    // snapshot gets its missing daily candles filled in; later polls only
+    // need today's 1-minute bars.
+    const range = fillGaps ? "5d" : "1d";
+    const interval = fillGaps ? "5m" : "1m";
+    const isStatic = await detectBackendMode();
+    let json;
+    if (isStatic) {
+      const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(cleanSym)}?range=${range}&interval=${interval}&includePrePost=false&_=${Date.now()}`;
+      json = await fetchYahooViaRelay(yUrl);
+    } else {
+      const res = await fetch(
+        `/api/chart?symbol=${encodeURIComponent(cleanSym)}&range=${range}&interval=${interval}&refresh=1`,
+        { cache: "no-store" }
+      );
+      json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Local market data API unavailable");
+    }
+    return aggregateYahooIntraday(cleanSym, json);
+  }
+
+  async function fetchNearLiveQuote(symbol) {
+    const errors = [];
+    try {
+      // Fetch Nifty 50 in the same batch so RS/regime use the same
+      // near-live session as the selected stock.
+      const quotes = await fetchTradingViewQuotes([symbol, "^NSEI"]);
+      const quote = quotes.get(symbol);
+      if (quote) {
+        quote.benchmarkBar = quotes.get("^NSEI")?.bars?.[0] || null;
+        return quote;
+      }
+      errors.push("TradingView returned no quote");
+    } catch (err) {
+      errors.push(err?.name === "AbortError" ? "TradingView timed out" : (err.message || "TradingView unavailable"));
+    }
+    try {
+      return await fetchYahooNearLiveQuote(symbol, {
+        fillGaps: state.liveQuote?.symbol !== symbol
+      });
+    } catch (err) {
+      errors.push(err.message || "Yahoo relay unavailable");
+    }
+    throw new Error(errors.join(" · "));
+  }
+
+  function mergeLiveBars(existingBars, liveBars) {
+    const byDate = new Map(existingBars.map((bar) => [bar.time, { ...bar }]));
+    for (const live of liveBars) {
+      const existing = byDate.get(live.time);
+      if (!existing) {
+        byDate.set(live.time, { ...live });
+      } else {
+        byDate.set(live.time, {
+          ...existing,
+          open: live.open || existing.open,
+          high: Math.max(existing.high, live.high),
+          low: Math.min(existing.low, live.low),
+          close: live.close,
+          adjClose: live.close,
+          volume: Math.max(existing.volume || 0, live.volume || 0)
+        });
+      }
+    }
+    return [...byDate.values()].sort((a, b) => a.time.localeCompare(b.time));
+  }
+
+  function applyNearLiveQuote(quote) {
+    if (!quote || quote.symbol !== state.symbol || !state.fullDailyBars.length) return;
+    const wasAtLatest = state.studyIndex >= state.fullDailyBars.length - 1;
+    const previousLast = state.fullDailyBars[state.fullDailyBars.length - 1];
+    state.fullDailyBars = mergeLiveBars(state.fullDailyBars, quote.bars);
+    if (quote.benchmarkBar) {
+      if (state.nifty10yBars?.length) {
+        state.nifty10yBars = mergeLiveBars(state.nifty10yBars, [quote.benchmarkBar]);
+        state.niftyDailyBars = state.nifty10yBars.slice(-520);
+      } else if (state.niftyDailyBars?.length) {
+        state.niftyDailyBars = mergeLiveBars(state.niftyDailyBars, [quote.benchmarkBar]);
+      }
+    }
+    if (wasAtLatest) state.studyIndex = state.fullDailyBars.length - 1;
+    state.liveQuote = quote;
+    state.liveError = "";
+    state.lastDataRefresh = quote.fetchedAt;
+    state.dataSource = quote.source;
+
+    const newLast = state.fullDailyBars[state.fullDailyBars.length - 1];
+    const barChanged = !previousLast
+      || previousLast.time !== newLast.time
+      || previousLast.close !== newLast.close
+      || previousLast.high !== newLast.high
+      || previousLast.low !== newLast.low
+      || previousLast.volume !== newLast.volume;
+    const drawing = state.drawMode !== "none" || Boolean(state.draftTrendStart);
+    if (wasAtLatest && barChanged && !drawing) {
+      runStudySlice();
+    } else {
+      updateStudyControls();
+    }
+    renderFeedDiagnostics();
+  }
+
+  // The near-live quote only carries the latest session. If the daily
+  // snapshot is older than that by more than one session, fill the missing
+  // candles from Yahoo intraday history in the background so the chart has
+  // no hole in it. Failure here is harmless: the live price already shows.
+  async function fillLiveGap(symbol, quote) {
+    const bars = state.fullDailyBars;
+    if (!bars.length || symbol !== state.symbol) return;
+    const previousBar = bars[bars.length - 2];
+    if (!previousBar || previousBar.time >= quote.sessionDate) return;
+    let missingWeekdays = 0;
+    for (
+      let day = new Date(`${previousBar.time}T00:00:00Z`).getTime() + 86400000;
+      day < new Date(`${quote.sessionDate}T00:00:00Z`).getTime();
+      day += 86400000
+    ) {
+      const weekday = new Date(day).getUTCDay();
+      if (weekday !== 0 && weekday !== 6) missingWeekdays++;
+    }
+    if (!missingWeekdays) return;
+    const key = `${symbol}|${quote.sessionDate}`;
+    if (state.liveGapFillKey === key) return;
+    state.liveGapFillKey = key;
+    try {
+      const yahooQuote = await fetchYahooNearLiveQuote(symbol, { fillGaps: true });
+      if (symbol !== state.symbol) return;
+      const wasAtLatest = state.studyIndex >= state.fullDailyBars.length - 1;
+      state.fullDailyBars = mergeLiveBars(state.fullDailyBars, yahooQuote.bars);
+      // Re-apply the live session bar so its price wins over Yahoo's.
+      state.fullDailyBars = mergeLiveBars(state.fullDailyBars, quote.bars);
+      if (wasAtLatest) {
+        state.studyIndex = state.fullDailyBars.length - 1;
+        if (state.drawMode === "none" && !state.draftTrendStart) runStudySlice();
+      }
+      renderFeedDiagnostics();
+    } catch {}
+  }
+
+  async function refreshNearLive(symbol = state.symbol) {
+    if (state.livePollInFlight || !symbol || document.hidden) return;
+    state.livePollInFlight = true;
+    try {
+      const quote = await fetchNearLiveQuote(symbol);
+      if (symbol === state.symbol) {
+        applyNearLiveQuote(quote);
+        fillLiveGap(symbol, quote);
+      }
+    } catch (err) {
+      if (symbol === state.symbol) {
+        state.liveError = err.message || "near-live feed unavailable";
+        renderFeedDiagnostics();
+      }
+    } finally {
+      state.livePollInFlight = false;
+    }
+  }
+
+  function scheduleNearLivePolling() {
+    if (state.livePollTimer) clearTimeout(state.livePollTimer);
+    const delay = state.liveError ? NEAR_LIVE_ERROR_RETRY_MS : NEAR_LIVE_POLL_INTERVAL_MS;
+    state.livePollTimer = setTimeout(async () => {
+      // Poll only during NSE hours; the one fetch on stock load already
+      // covers the last close when the market is shut. The timer keeps
+      // running so polling starts by itself at the 09:15 open.
+      if (getIstClock().regularHours && state.analysis && !state.refreshing) {
+        await refreshNearLive(state.symbol);
+      } else {
+        renderFeedDiagnostics();
+      }
+      scheduleNearLivePolling();
+    }, delay);
   }
 
   async function ensureNiftyBars(range = "2y", { refresh = false } = {}) {
@@ -1517,6 +1896,10 @@
   async function loadAndAnalyze(symbol, { refresh = false } = {}) {
     showAlert("");
     setLoading(true);
+    if (state.liveQuote?.symbol !== symbol) {
+      state.liveQuote = null;
+      state.liveError = "";
+    }
     const preservedStudyDate = refresh && state.symbol === symbol
       ? state.dailyBars[state.dailyBars.length - 1]?.time
       : null;
@@ -1570,6 +1953,10 @@
         state.studyIndex = preservedIndex === -1 ? stockRes.bars.length - 1 : preservedIndex;
       }
       runStudySlice();
+      // Overlay the near-live session candle on the daily history, then
+      // keep polling every minute while the market is open.
+      scheduleNearLivePolling();
+      refreshNearLive(symbol);
     } catch (err) {
       state.lastRefreshError = err.message || "Data source unavailable";
       serverStatus?.classList.add("offline");
@@ -1622,7 +2009,10 @@
     chEl.textContent = `${a.changePct >= 0 ? "+" : ""}${a.changePct.toFixed(2)}%`;
     chEl.className = "price-change " + (a.changePct >= 0 ? "up" : "down");
 
-    document.getElementById("heroDate").textContent = `NSE Close · ${a.lastBar.time}`;
+    const live = state.liveQuote?.symbol === state.symbol ? state.liveQuote : null;
+    document.getElementById("heroDate").textContent = live && live.sessionDate === a.lastBar.time
+      ? `${getIstClock().regularHours ? "Near-live" : "Last session"} · ${a.lastBar.time} · ${formatIstClockTime(live.marketTime)}`
+      : `NSE Close · ${a.lastBar.time}`;
 
     const trendEl = document.getElementById("heroTrendScore");
     trendEl.textContent = `${a.passedCount} / 8`;
@@ -1812,7 +2202,7 @@
           ? `Updating market data… ${loaded}/${count}`
           : failed
             ? `${loaded}/${count} quotes loaded · ${failed} unavailable${dateText}`
-            : `${count} stock${count === 1 ? "" : "s"} · delayed daily feed${dateText}`;
+            : `${count} stock${count === 1 ? "" : "s"} · near-live prices${dateText}`;
       }
     }
   }
@@ -1891,6 +2281,25 @@
     });
     try {
       await Promise.all(workers);
+      // Overlay near-live prices on the daily-history quotes in one batch
+      // request, so watchlist prices are current even when the snapshot
+      // behind the RS/setup fields is a day or two old.
+      try {
+        const liveQuotes = await fetchTradingViewQuotes(list.symbols);
+        if (requestId === state.watchlistLoadRequestId) {
+          for (const [symbol, live] of liveQuotes) {
+            const existing = state.watchlistQuotes.get(symbol);
+            if (!existing) continue;
+            state.watchlistQuotes.set(symbol, {
+              ...existing,
+              price: live.price,
+              changePct: live.changePct ?? existing.changePct,
+              volume: live.bars[0]?.volume ?? existing.volume,
+              asOf: live.sessionDate
+            });
+          }
+        }
+      } catch {}
     } finally {
       if (requestId === state.watchlistLoadRequestId) {
         state.watchlistLoading = false;
@@ -3514,23 +3923,14 @@
     loadAndAnalyze(state.symbol, { refresh: true });
   });
 
-  setInterval(() => {
-    renderFeedDiagnostics();
-    if (state.refreshing || !state.analysis || !state.lastRefreshAttempt) return;
-    const parts = new Intl.DateTimeFormat("en-IN", {
-      timeZone: "Asia/Kolkata",
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23"
-    }).formatToParts(new Date());
-    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    const minutes = Number(values.hour) * 60 + Number(values.minute);
-    const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
-    const regularHours = weekday && minutes >= 555 && minutes <= 930;
-    const refreshDue = Date.now() - state.lastRefreshAttempt >= SELECTED_STOCK_REFRESH_INTERVAL_MS;
-    if (regularHours && refreshDue) loadAndAnalyze(state.symbol, { refresh: true });
-  }, 60 * 1000);
+  // Near-live polling is scheduled by scheduleNearLivePolling() after each
+  // stock load. When the tab comes back to the foreground during market
+  // hours, refresh straight away instead of waiting for the next poll.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && getIstClock().regularHours && state.analysis && !state.refreshing) {
+      refreshNearLive(state.symbol);
+    }
+  });
 
   const savedPrefs = loadCurrentViewPrefs();
   if (savedPrefs?.timeframe && ["D", "W", "M"].includes(savedPrefs.timeframe)) {
