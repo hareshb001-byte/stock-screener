@@ -480,11 +480,25 @@
     saveDrawingsMap(map);
   }
 
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togPatterns", "togStageMarkers"];
   function saveCurrentViewPrefs() {
     try {
+      const toggles = {};
+      TECH_TOGGLE_IDS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) toggles[id] = Boolean(el.checked);
+      });
       localStorage.setItem(
         STORAGE_VIEW_KEY,
-        JSON.stringify({ timeframe: state.timeframe, visibleDays: state.visibleDays })
+        JSON.stringify({
+          timeframe: state.timeframe,
+          visibleDays: state.visibleDays,
+          toggles,
+          bullopediaTech: state.bullopediaTech !== false,
+          minerviniTech: Boolean(state.minerviniTech),
+          drawColor: document.getElementById("drawColorInput")?.value || "#f97316",
+          drawWidth: document.getElementById("drawWidthSelect")?.value || "2"
+        })
       );
     } catch {}
   }
@@ -2820,6 +2834,7 @@
   document.getElementById("bullopediaTechBtn")?.addEventListener("click", (event) => {
     state.bullopediaTech = !state.bullopediaTech;
     event.currentTarget.classList.toggle("bp-tech-on", state.bullopediaTech);
+    saveCurrentViewPrefs();
     if (state.analysis) renderCharts(state.analysis);
   });
 
@@ -3515,7 +3530,8 @@
 
     if (overlaySvg) {
       overlaySvg.classList.toggle("is-drawing", state.drawMode !== "none");
-      overlaySvg.onclick = (ev) => {
+      overlaySvg.onpointerdown = (ev) => {
+        ev.preventDefault();
         if (state.drawMode === "none" || !displayBars.length) return;
         const rect = overlaySvg.getBoundingClientRect();
         const px = ev.clientX - rect.left;
@@ -3928,6 +3944,16 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
+  document.getElementById("saveSetupBtn")?.addEventListener("click", (event) => {
+    saveCurrentViewPrefs();
+    const btn = event.currentTarget;
+    const old = btn.textContent;
+    btn.textContent = "✓ Saved";
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  });
+  document.getElementById("drawColorInput")?.addEventListener("change", saveCurrentViewPrefs);
+  document.getElementById("drawWidthSelect")?.addEventListener("change", saveCurrentViewPrefs);
+
   document.getElementById("clearDrawingsBtn")?.addEventListener("click", () => {
     state.draftTrendStart = null;
     setStockDrawings(state.symbol, []);
@@ -3942,6 +3968,7 @@
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
+        saveCurrentViewPrefs();
         if (state.analysis) renderCharts(state.analysis);
       });
     }
@@ -4458,6 +4485,28 @@
     const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;
     b.classList.toggle("active", Boolean(match));
   });
+  if (savedPrefs?.toggles) {
+    Object.entries(savedPrefs.toggles).forEach(([id, on]) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(on);
+    });
+  }
+  if (typeof savedPrefs?.bullopediaTech === "boolean") {
+    state.bullopediaTech = savedPrefs.bullopediaTech;
+    document.getElementById("bullopediaTechBtn")?.classList.toggle("bp-tech-on", state.bullopediaTech);
+  }
+  if (savedPrefs?.minerviniTech) {
+    state.minerviniTech = true;
+    document.getElementById("minerviniTechBtn")?.classList.add("min-tech-on");
+  }
+  if (savedPrefs?.drawColor) {
+    const colorEl = document.getElementById("drawColorInput");
+    if (colorEl) colorEl.value = savedPrefs.drawColor;
+  }
+  if (savedPrefs?.drawWidth) {
+    const widthEl = document.getElementById("drawWidthSelect");
+    if (widthEl) widthEl.value = savedPrefs.drawWidth;
+  }
 
   const chartToolsToggle = document.getElementById("chartToolsToggle");
   if (chartToolsToggle) {
