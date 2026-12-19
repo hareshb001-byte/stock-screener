@@ -2600,3 +2600,14 @@ body.chart-tools-open .study-bar { display: flex !important; }
 .sector-bar > span { display: block; height: 100%; background: #f97316; border-radius: 999px; }
 .sector-score { flex: 0 0 auto; font-size: 17px; font-weight: 800; color: #fb923c; }
 body.stock-mode #strongSectorsSection { display: none; }
+
+/* Bullopedia 5-Pillar Score */
+#fivePillarCard { padding: 14px 16px !important; border-radius: 16px; margin: 14px 0; }
+.pillar-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pillar-head h3 { font-size: 16px !important; color: #fff; margin: 0 0 2px; }
+.pillar-total { font-size: 30px; font-weight: 800; color: #fb923c; }
+.pillar-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+.pillar-name { flex: 0 0 92px; color: #d4d4d8; }
+.pillar-bar { flex: 1; height: 6px; background: rgba(255,255,255,.08); border-radius: 999px; overflow: hidden; }
+.pillar-bar > span { display: block; height: 100%; background: #f97316; border-radius: 999px; }
+.pillar-value { flex: 0 0 28px; text-align: right; font-weight: 700; color: #fff; }
