@@ -270,25 +270,34 @@
 
     switch (state.activeTab) {
       case 'regime':
-        titleEl.textContent = '1. Market Regime Dashboard (Smallcap 100 & Broad Breadth)';
+        titleEl.textContent = 'Market Regime';
+        const regimeCard = (label, raw) => {
+          const text = String(raw || '—');
+          const pct = text.match(/([\d.]+)%/);
+          const tone = /FAVOURABLE|ABOVE RISING/i.test(text) ? 'good'
+            : /CAUTIOUS|WEAK|BELOW/i.test(text) ? 'bad' : 'mid';
+          const word = /FAVOURABLE/i.test(text) ? 'Favourable'
+            : /CAUTIOUS/i.test(text) ? 'Cautious'
+            : /MIXED/i.test(text) ? 'Mixed' : text;
+          return `<div class="bullopedia-stat-card">
+              <span class="bullopedia-stat-label">${label}</span>
+              <span class="bullopedia-stat-val tone-${tone}"><i class="regime-dot"></i>${escapeText(word)}</span>
+              ${pct ? `<span class="bullopedia-stat-sub">${pct[1]}% stocks above 10 EMA</span>` : ''}
+            </div>`;
+        };
         contentEl.innerHTML = `
           <div class="bullopedia-grid-3">
-            <div class="bullopedia-stat-card">
-              <span class="bullopedia-stat-label">Nifty Smallcap 100 vs 10 EMA</span>
-              <span class="bullopedia-stat-val">${fmtCell(escapeText(reg.smallcapRegime))}</span>
-            </div>
-            <div class="bullopedia-stat-card">
-              <span class="bullopedia-stat-label">Midcap 100 Trend</span>
-              <span class="bullopedia-stat-val">${fmtCell(escapeText(reg.midcapTrend))}</span>
-            </div>
+            ${regimeCard('Smallcap 100 Breadth', reg.smallcapRegime)}
+            ${regimeCard('Midcap Breadth', reg.midcapTrend)}
             <div class="bullopedia-stat-card">
               <span class="bullopedia-stat-label">Universe Above 10 EMA</span>
               <span class="bullopedia-stat-val">${fmtCell(reg.above10EmaPct != null ? `${escapeText(reg.above10EmaPct)}%` : null)}</span>
+              <span class="bullopedia-stat-sub">of all NSE stocks scanned</span>
             </div>
           </div>`;
         break;
       case 'sectors':
-        titleEl.textContent = '2. Sector Rotation Radar (Leading / Improving / Weakening / Lagging)';
+        titleEl.textContent = 'Sector Rotation';
         const sortedSectors = [...state.sectors].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
         contentEl.innerHTML = sortedSectors.length
           ? `<div class="bullopedia-table-wrap"><table class="bullopedia-table"><thead><tr><th>Rank</th><th>Sector</th><th>Quadrant</th><th>Strength Score</th><th>1M RS</th><th>3M RS</th><th>6M RS</th><th>% > 20 EMA</th><th>% > 50 DMA</th></tr></thead><tbody>${sortedSectors
@@ -299,45 +308,45 @@
           : `<p class="muted-note">Run NSE Radar to rank sectors.</p>`;
         break;
       case 'sector-leaders':
-        titleEl.textContent = '3. Top Sector Leaders (Rank #1 First)';
+        titleEl.textContent = 'Sector Leaders';
         contentEl.innerHTML = renderTable(state.stocks.filter((s) => !/LAGGING|WEAKENING/i.test(s.entryStatus)));
         break;
       case 'smooth-movers':
-        titleEl.textContent = '4. Smooth Fast Movers (Highest Smoothness First)';
+        titleEl.textContent = 'Smooth Movers';
         contentEl.innerHTML = renderTable(
           state.stocks.filter((s) => s.smoothnessScore == null || s.smoothnessScore >= 70)
         );
         break;
       case 'institutional':
-        titleEl.textContent = '5. Institutional Footprint (Price & Volume Contraction Signals)';
+        titleEl.textContent = 'Institutional Footprint';
         contentEl.innerHTML = renderTable(state.stocks);
         break;
       case 'rs-leaders':
-        titleEl.textContent = '6. Dynamic Relative Strength Leaders (Highest RS First)';
+        titleEl.textContent = 'RS Leaders';
         contentEl.innerHTML = renderTable(state.stocks);
         break;
       case 'tight-consolidation':
-        titleEl.textContent = '7. Tight Consolidation Scanner (Tightest First)';
+        titleEl.textContent = 'Tight Consolidation';
         contentEl.innerHTML = renderTable(
           state.stocks.filter((s) => s.tightnessScore == null || s.tightnessScore >= 70)
         );
         break;
       case 'pre-breakout':
-        titleEl.textContent = '8. Pre-Breakout Radar (Top 10–20 Tight Candidates)';
+        titleEl.textContent = 'Pre-Breakout Radar';
         contentEl.innerHTML = renderTable(
           state.stocks.filter((s) => ['PRE-BREAKOUT', 'TIGHTENING', 'WATCHLIST'].includes(s.entryStatus)),
           20
         );
         break;
       case 'breakout-confirmed':
-        titleEl.textContent = '9. Breakout Confirmation';
+        titleEl.textContent = 'Breakout Confirmation';
         contentEl.innerHTML = renderTable(
           state.stocks.filter((s) => s.entryStatus === 'BREAKOUT CONFIRMED')
         );
         break;
       case 'watchlist':
       default:
-        titleEl.textContent = '10. Final High-Conviction Watchlist';
+        titleEl.textContent = 'High-Conviction Watchlist';
         contentEl.innerHTML = renderTable(state.stocks);
         break;
     }
