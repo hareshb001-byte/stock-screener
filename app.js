@@ -3995,6 +3995,7 @@
               return `
             <tr class="radar-row" data-sym="${escapeHtml(r.symbol)}">
               <td>
+                <button type="button" class="radar-star ${getActiveWatchlist()?.symbols.includes(r.symbol) ? "on" : ""}" data-star="${escapeHtml(r.symbol)}" title="Watchlist mein add/remove karo" aria-label="Toggle watchlist">${getActiveWatchlist()?.symbols.includes(r.symbol) ? "★" : "☆"}</button>
                 <strong>${escapeHtml(r.symbol.replace(".NS", ""))}</strong>
                 ${r.metaExtra?.isIpo ? `<span class="seg-badge seg-ipo">IPO</span>` : ""}
                 <span class="seg-badge">${escapeHtml(r.metaExtra?.capSegment || "NSE")}</span>
@@ -4014,6 +4015,23 @@
         </tbody>
       </table>
     `;
+
+    wrap.querySelectorAll(".radar-star").forEach((btn) => {
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const sym = btn.dataset.star;
+        const list = getActiveWatchlist();
+        if (!list || !sym) return;
+        const idx = list.symbols.indexOf(sym);
+        if (idx >= 0) list.symbols.splice(idx, 1);
+        else list.symbols.push(sym);
+        saveWatchlists();
+        btn.classList.toggle("on", idx < 0);
+        btn.textContent = idx < 0 ? "★" : "☆";
+        renderWatchlistPanel();
+        updateWatchlistAddButton();
+      });
+    });
 
     wrap.querySelectorAll(".radar-row").forEach((row) => {
       row.addEventListener("click", () => {
