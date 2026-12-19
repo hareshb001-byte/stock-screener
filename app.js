@@ -497,7 +497,8 @@
           bullopediaTech: state.bullopediaTech !== false,
           minerviniTech: Boolean(state.minerviniTech),
           drawColor: document.getElementById("drawColorInput")?.value || "#f97316",
-          drawWidth: document.getElementById("drawWidthSelect")?.value || "2"
+          drawWidth: document.getElementById("drawWidthSelect")?.value || "2",
+          toolsOpen: document.body.classList.contains("chart-tools-open")
         })
       );
     } catch {}
@@ -4489,12 +4490,28 @@
     if (widthEl) widthEl.value = savedPrefs.drawWidth;
   }
 
+  if (savedPrefs?.toolsOpen) {
+    document.body.classList.add("chart-tools-open");
+    const toggleEl = document.getElementById("chartToolsToggle");
+    if (toggleEl) {
+      toggleEl.setAttribute("aria-expanded", "true");
+      toggleEl.textContent = "Hide tools";
+    }
+  }
+  // Auto-save chart layout whenever the page is left or hidden.
+  window.addEventListener("pagehide", saveCurrentViewPrefs);
+  window.addEventListener("beforeunload", saveCurrentViewPrefs);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) saveCurrentViewPrefs();
+  });
+
   const chartToolsToggle = document.getElementById("chartToolsToggle");
   if (chartToolsToggle) {
     chartToolsToggle.addEventListener("click", () => {
       const open = document.body.classList.toggle("chart-tools-open");
       chartToolsToggle.setAttribute("aria-expanded", String(open));
       chartToolsToggle.textContent = open ? "Hide tools" : "Indicators & tools";
+      saveCurrentViewPrefs();
     });
   }
 
