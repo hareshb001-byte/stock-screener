@@ -393,6 +393,7 @@
   window.addEventListener('bullopedia:openSector', (e) => {
     state.activeTab = 'sectors';
     state.selectedSector = e.detail?.sector || null;
+    document.body.classList.add('tab-focus');
     document.querySelectorAll('.bullopedia-tab-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.bpTab === 'sectors'));
     renderActiveTab();
@@ -412,7 +413,11 @@
       }
       tabsWrap.querySelectorAll('.bullopedia-tab-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      state.selectedSector = null;
+      document.body.classList.add('tab-focus');
       renderActiveTab();
+      document.getElementById('bullopediaIntelligencePanel')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 

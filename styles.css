@@ -2679,3 +2679,10 @@ body.stock-mode #strongSectorsSection { display: none; }
 .bp-back { margin: 4px 0 8px; }
 .watchlist-click-row { cursor: pointer; }
 .watchlist-click-row:active { background: rgba(249,115,22,.08); }
+
+/* Tab focus: opened tab comes up, home sections hide */
+body.tab-focus #minerviniBuySection,
+body.tab-focus #strongSectorsSection,
+body.tab-focus .hero,
+body.tab-focus .index-strip { display: none !important; }
+#bullopediaIntelligencePanel { scroll-margin-top: 150px; }
