@@ -154,39 +154,28 @@
           }));
 
     if (badgeEl) {
-      badgeEl.textContent = `${list.length} / 6 Elite Buy Slots`;
+      badgeEl.textContent = `${list.length} picks`;
     }
 
     if (!list.length) {
-      gridEl.innerHTML = `<p class="muted-note">Run "Scan All NSE" to select the limited Minervini buy setups (top sector rank + strong cap-matched RS + tight risk).</p>`;
+      gridEl.innerHTML = `<p class="muted-note">Scan chal raha hai — top Bullopedia setups yahan khud aa jayenge.</p>`;
       return;
     }
 
     gridEl.innerHTML = list
-      .map((item) => {
-        const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : 'Tight Stop';
-        const buyZoneText = escapeText(item.buyZoneText || 'Pivot to +4%');
-        const stopText = escapeText(item.stopText || 'Contraction Low');
+      .map((item, idx) => {
+        const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : 'Tight';
         const verdict = escapeText(item.buyAction || 'STALK PIVOT');
-        const secRankText = item.sectorRank != null ? `Sec #${escapeText(item.sectorRank)}` : 'Sec —';
-        const rsLine = item.rsScore != null
-          ? `${escapeText(item.rsScore)} (${escapeText(item.rsBenchmark || 'Cap')})`
-          : escapeText(item.rsBenchmark || '—');
-
+        const rsText = item.rsScore != null ? `RS ${escapeText(item.rsScore)}` : 'RS —';
         return `
-          <div class="bullopedia-stat-card" data-buy-sym="${escapeText(item.symbol)}" style="cursor:pointer;" title="Click to open ${escapeText(item.symbol)} chart &amp; full data">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="font-size:15px;">${escapeText(item.symbol)}</strong>
-              <span class="tag-pill">${verdict}</span>
-            </div>
-            <div class="muted-note" style="margin-top:4px;">${escapeText(item.sector || 'NSE')} · <strong>${secRankText}</strong> (${escapeText(item.sectorQuadrant || '—')})</div>
-            <div style="margin-top:8px;font-size:12px;line-height:1.55;">
-              <div><strong>Cap RS:</strong> ${rsLine}</div>
-              <div><strong>Buy Zone:</strong> ${buyZoneText}</div>
-              <div><strong>Hard Stop:</strong> ${stopText} (Risk: <strong>${escapeText(riskText)}</strong>)</div>
-              <div><strong>Selection Edge:</strong> ${escapeText(item.whyReason || 'Top sector & tight consolidation')}</div>
-            </div>
-            <div style="margin-top:6px;font-size:11px;color:#34d399;font-weight:600;">Tap to open chart &amp; full data ↓</div>
+          <div class="elite-row" data-buy-sym="${escapeText(item.symbol)}" title="Open ${escapeText(item.symbol)} chart">
+            <span class="elite-rank">${idx + 1}</span>
+            <span class="elite-main">
+              <span class="elite-sym">${escapeText(item.symbol)}</span>
+              <span class="elite-sub">${escapeText(item.sector || 'NSE')} · Buy ${escapeText(item.buyZoneText || 'Pivot to +4%')} · Stop ${escapeText(item.stopText || 'Contraction Low')} (${escapeText(riskText)})</span>
+            </span>
+            <span class="elite-rs">${rsText}</span>
+            <span class="elite-verdict">${verdict}</span>
           </div>
         `;
       })
