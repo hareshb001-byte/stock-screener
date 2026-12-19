@@ -2782,7 +2782,9 @@
     takeawayEl.textContent = studyBox.takeaway;
   }
 
-  function applyMinerviniTechnicalSetup() {
+  function applyMinerviniTechnicalSetup(event) {
+    state.minerviniTech = !state.minerviniTech;
+    event?.currentTarget?.classList.toggle("min-tech-on", state.minerviniTech);
     const toggleIdsToEnable = [
       "togEma10",
       "togEma20",
@@ -2799,12 +2801,12 @@
     }
 
     state.timeframe = "D";
-    state.visibleDays = 130;
+    state.visibleDays = state.minerviniTech ? 252 : 130;
     saveCurrentViewPrefs();
 
     document.querySelectorAll(".tf-btn").forEach((b) => {
-      const is1Y = b.dataset.tf === "D" && Number(b.dataset.days) === 252;
-      b.classList.toggle("active", is1Y);
+      const isActive = b.dataset.tf === "D" && Number(b.dataset.days) === state.visibleDays;
+      b.classList.toggle("active", isActive);
     });
 
     if (state.analysis) {
@@ -2829,7 +2831,7 @@
     const studyBanner = document.getElementById("chartStudyBanner");
     if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
 
-    const isClean = true; // professional clean chart is the only mode
+    const isClean = !state.minerviniTech; // Minervini Technical shows full SEPA study drawing
     const showPatterns = Boolean(document.getElementById("togPatterns")?.checked);
 
     if (state.mainChart) {
