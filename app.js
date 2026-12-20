@@ -4327,6 +4327,21 @@
       renderRadarTable();
 
       const isStatic = await detectBackendMode();
+      // Market hours: overlay today's live bar on every stock before scanning,
+      // so breakouts are caught intraday, not only after close.
+      let liveQuotes = new Map();
+      if (getIstClock().regularHours) {
+        try {
+          const symbols = targets.map((t) => t.symbol);
+          for (let i = 0; i < symbols.length; i += 500) {
+            const batch = await fetchTradingViewQuotes(symbols.slice(i, i + 500));
+            batch.forEach((q, sym) => liveQuotes.set(sym, q));
+          }
+          if (statusTextEl && liveQuotes.size) {
+            statusTextEl.textContent = `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila`;
+          }
+        } catch {}
+      }
       if (isStatic) {
         const sMap = await ensureShardMap();
         const shardGroups = new Map();
@@ -4355,6 +4370,13 @@
                 if (!Array.isArray(rawArr) || rawArr.length < 25) continue;
                 try {
                   const parsed = compactBarsToParsed(item.symbol, rawArr);
+                  const live = liveQuotes.get(item.symbol);
+                  if (live?.bars?.[0]) {
+                    const liveBar = live.bars[0];
+                    const lastIdx = parsed.bars.length - 1;
+                    if (parsed.bars[lastIdx]?.time === liveBar.time) parsed.bars[lastIdx] = liveBar;
+                    else if (!parsed.bars[lastIdx] || liveBar.time > parsed.bars[lastIdx].time) parsed.bars.push(liveBar);
+                  }
                   const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
                     symbol: item.symbol,
                     shortName: item.symbol,
@@ -4438,7 +4460,7 @@
     const saved = new Date(meta.savedAt);
     const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
     if (istDay(saved) !== istDay(new Date())) return true;
-    if (getIstClock().regularHours && Date.now() - saved.getTime() > 30 * 60 * 1000) return true;
+    if (getIstClock().regularHours && Date.now() - saved.getTime() > 15 * 60 * 1000) return true;
     return false;
   }
 
