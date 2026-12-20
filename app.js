@@ -1273,6 +1273,29 @@
     document.getElementById("toggleStage2Btn")?.click();
   }
 
+
+  // Hide/Show for every home section, state saved
+  ["strongSectorsSection", "bullopediaIntelligencePanel"].forEach((id) => {
+    const section = document.getElementById(id);
+    const header = section?.querySelector(".card-header");
+    if (!section || !header || header.querySelector("[data-hide-toggle]")) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip-btn";
+    btn.dataset.hideToggle = id;
+    btn.textContent = "Hide";
+    header.appendChild(btn);
+    const apply = (hide) => {
+      [...section.children].forEach((child) => {
+        if (child !== header) child.style.display = hide ? "none" : "";
+      });
+      btn.textContent = hide ? "Show" : "Hide";
+      try { localStorage.setItem("bullopediaHide_" + id, hide ? "1" : "0"); } catch {}
+    };
+    btn.addEventListener("click", () => apply(btn.textContent === "Hide"));
+    if (localStorage.getItem("bullopediaHide_" + id) === "1") apply(true);
+  });
+
   async function renderStage2() {
     if (stage2Loaded) return;
     stage2Loaded = true;
