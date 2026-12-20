@@ -1517,6 +1517,43 @@
     });
   }
 
+
+  function renderGuruCommentary(sectors) {
+    const wrap = document.getElementById("guruCommentary");
+    const body = document.getElementById("guruBody");
+    if (!wrap || !body) return;
+    const bars = state.niftyDailyBars || state.nifty10yBars;
+    if (!bars || bars.length < 220 || !(state.radarResults || []).length) return;
+    const reg = window.MinerviniEngine.computeNiftyRegime(bars);
+    const gateText = reg.tone === "success" ? "Gate OPEN hai — leaders par full size chalega."
+      : reg.tone === "warning" ? "Gate HALF hai — sirf A+ VCP, chhota size, test trade style."
+      : "Gate BAND hai — naye buy mat karo, cash rakho, watchlist banao.";
+    const leading = (sectors || []).filter((s) => s.quadrant === "LEADING").slice(0, 3).map((s) => s._baseName);
+    const improving = (sectors || []).filter((s) => s.quadrant === "IMPROVING").slice(0, 3).map((s) => s._baseName);
+    const focus = (state.radarResults || [])
+      .filter((r) => r.buySell?.minerviniQualified && (r.passedCount || 0) >= 7)
+      .sort((a, b) => (b.rs?.rsScore || 0) - (a.rs?.rsScore || 0))
+      .slice(0, 5);
+    const today = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }).format(new Date());
+    document.getElementById("guruNote").textContent = `Minervini style roz ka haal · ${today} IST · auto update`;
+    body.innerHTML = `
+      <p style="margin:4px 0;"><strong>Market:</strong> ${gateText}</p>
+      <p style="margin:4px 0;"><strong>Leading sector:</strong> ${leading.length ? leading.join(", ") : "koi nahi — paisa ghum raha hai"}</p>
+      <p style="margin:4px 0;"><strong>Improving (rotation yahan se):</strong> ${improving.length ? improving.join(", ") : "--"}</p>
+      <p style="margin:8px 0 4px;"><strong>🎯 Focus List (Top ${focus.length}):</strong></p>
+      ${focus.map((r, i) => `<button type="button" class="bp-stock-row" data-guru-sym="${escapeHtml(r.symbol)}">
+        <span class="elite-rank">${i + 1}</span>
+        <span class="elite-main"><span class="elite-sym">${escapeHtml(String(r.symbol).replace(/\.(NS|BO)$/, ""))}</span>
+        <span class="elite-sub">RS ${r.rs?.rsScore ?? "--"} · TT ${r.passedCount}/8 · ${escapeHtml(extractSectorName(r))}</span></span>
+        <span class="bp-conviction">₹${Number(r.lastBar?.close || 0).toLocaleString("en-IN")}</span>
+      </button>`).join("")}
+      <p class="muted-note" style="margin-top:6px;">Ye auto commentary hai, buy signal nahi — chart khud dekho, risk pehle decide karo.</p>`;
+    wrap.hidden = false;
+    body.querySelectorAll("[data-guru-sym]").forEach((row) => {
+      row.addEventListener("click", () => selectStock(getWatchlistMeta(row.dataset.guruSym)));
+    });
+  }
+
   function syncBullopediaIntelligence() {
     renderMarketGate();
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
@@ -1524,6 +1561,7 @@
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
     state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
     renderStrongSectors(sectors);
+    renderGuruCommentary(sectors);
     renderStage2();
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
