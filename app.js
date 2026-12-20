@@ -3292,8 +3292,8 @@
         fontFamily: "-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
       },
       grid: {
-        vertLines: { color: "rgba(42, 46, 57, 0.22)" },
-        horzLines: { color: "rgba(42, 46, 57, 0.22)" }
+        vertLines: { visible: false },
+        horzLines: { color: "rgba(42, 46, 57, 0.16)" }
       },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
@@ -3304,17 +3304,16 @@
         borderColor: "rgba(42, 46, 57, 0.6)",
         scaleMargins: { top: 0.08, bottom: 0.2 }
       },
-      timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 4 }
+      timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(4, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(30, state.visibleDays || 130))), minBarSpacing: 2.5 }
     });
     state.mainChart = chart;
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: "#089981",
-      downColor: "#f23645",
-      borderUpColor: "#089981",
-      borderDownColor: "#f23645",
-      wickUpColor: "#089981",
-      wickDownColor: "#f23645"
+      upColor: "#26a69a",
+      downColor: "#ef5350",
+      borderVisible: false,
+      wickUpColor: "#26a69a",
+      wickDownColor: "#ef5350"
     });
     candleSeries.setData(displayBars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
 
