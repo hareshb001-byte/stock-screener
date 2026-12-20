@@ -4436,8 +4436,14 @@
     runStudySlice();
   });
 
-  capitalInput?.addEventListener("input", updateSizer);
-  riskInput?.addEventListener("input", updateSizer);
+  try {
+    const savedCap = localStorage.getItem("bullopediaCapital");
+    const savedRisk = localStorage.getItem("bullopediaRiskPct");
+    if (savedCap && capitalInput) capitalInput.value = savedCap;
+    if (savedRisk && riskInput) riskInput.value = savedRisk;
+  } catch {}
+  capitalInput?.addEventListener("input", () => { try { localStorage.setItem("bullopediaCapital", capitalInput.value); } catch {} updateSizer(); });
+  riskInput?.addEventListener("input", () => { try { localStorage.setItem("bullopediaRiskPct", riskInput.value); } catch {} updateSizer(); });
 
   const SIGNAL_PRIORITY = {
     "BUY NOW": 1,
