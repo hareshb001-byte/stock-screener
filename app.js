@@ -1256,6 +1256,21 @@
     applyFilter("all");
   }
 
+  document.getElementById("toggleStage2Btn")?.addEventListener("click", (e) => {
+    const list = document.getElementById("stage2List");
+    const filters = document.getElementById("stage2Filters");
+    const more = document.getElementById("stage2MoreBtn");
+    const hide = list.style.display !== "none";
+    list.style.display = hide ? "none" : "";
+    if (filters) filters.style.display = hide ? "none" : "flex";
+    if (more) more.style.display = hide ? "none" : "";
+    e.currentTarget.textContent = hide ? "Show" : "Hide";
+    try { localStorage.setItem("bullopediaStage2Hidden", hide ? "1" : "0"); } catch {}
+  });
+  if (localStorage.getItem("bullopediaStage2Hidden") === "1") {
+    document.getElementById("toggleStage2Btn")?.click();
+  }
+
   async function renderStage2() {
     if (stage2Loaded) return;
     stage2Loaded = true;
