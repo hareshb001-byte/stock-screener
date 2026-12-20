@@ -2784,3 +2784,17 @@ body.market-gate-closed [data-filter="buy"] { opacity:.45; }
 .main-chart { height: 62vh !important; min-height: 480px; }
 @media (max-width: 640px) { .main-chart { height: 58vh !important; min-height: 440px; } }
 body.clean-tv .main-chart { height: 78vh !important; min-height: 520px; }
+
+/* Saare heading ek style — professional */
+.bullopedia-panel h3, .card h3, .bullopedia-panel h2, .card h2,
+#strongSectorsSection h3, #minerviniBuySection h3, #bullopediaIntelligencePanel h3 {
+  color: #fb923c !important;
+  font-size: 17px !important;
+  font-weight: 800 !important;
+  letter-spacing: .01em;
+  margin: 0 0 2px !important;
+}
+.card-header .muted-note, .bullopedia-panel .muted-note { font-size: 12.5px; color: #a1a1aa; }
+.bullopedia-panel, .card { border-radius: 16px !important; border: 1px solid rgba(255,255,255,.07) !important; }
+.elite-sym { font-size: 15px !important; font-weight: 800 !important; }
+.elite-sub { font-size: 12px !important; color: #a1a1aa !important; }
