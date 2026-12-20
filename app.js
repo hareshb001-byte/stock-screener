@@ -1420,7 +1420,11 @@
       const x = Math.max(4, Math.min(96, 50 + s._rs3mNum * 2.2));
       const y = Math.max(6, Math.min(94, 50 - (s._accel || 0) * 3));
       const color = s.quadrant === "LEADING" ? "#34d399" : s.quadrant === "IMPROVING" ? "#38bdf8" : s.quadrant === "WEAKENING" ? "#fb923c" : "#f87171";
-      const initials = s._baseName.split(/\s+/).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+      const quadShort = (name) => {
+        const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Metals & Mining": "Metals", "Power": "Power", "Chemicals": "Chemicals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty" };
+        return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 10);
+      };
+      const initials = quadShort(s._baseName);
       return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}" style="left:${x}%;top:${y}%;background:${color};">${initials}</button>`;
     };
     const quadHtml = `

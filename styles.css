@@ -2768,3 +2768,5 @@ body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; 
   border-radius: 999px; border: 2px solid rgba(0,0,0,.55); color: #0a0a0a; font-size: 9.5px; font-weight: 900;
   cursor: pointer; animation: quadPulse 2.4s ease-in-out infinite; }
 @keyframes quadPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,.18); } 50% { box-shadow: 0 0 0 7px rgba(255,255,255,0); } }
+
+.quad-dot { min-width: 0 !important; height: 22px !important; padding: 0 8px !important; font-size: 10px !important; white-space: nowrap; }
