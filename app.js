@@ -364,6 +364,13 @@
     }
     const pill = document.getElementById("marketRegimePill");
     if (regimeEl && pill?.textContent?.trim()) regimeEl.textContent = pill.textContent.trim();
+    try {
+      if (valueEl?.textContent && valueEl.textContent !== "--") {
+        localStorage.setItem("bullopediaNiftyStrip", JSON.stringify({
+          v: valueEl.textContent, c: changeEl?.textContent || "", r: regimeEl?.textContent || ""
+        }));
+      }
+    } catch {}
   }
 
   function renderFeedDiagnostics() {
@@ -1218,6 +1225,7 @@
 
   let stage2Loaded = false;
   function paintStage2(stocks, label) {
+    try { if (stocks?.length) localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: stocks.slice(0, 400), label })); } catch {}
     const wrap = document.getElementById("stage2List");
     if (!wrap || !stocks.length) return;
     const badge = document.getElementById("stage2CountBadge");
@@ -5008,6 +5016,19 @@
   renderQuickChips();
   if (searchInput) searchInput.value = "";
   initializeWatchlistEvents();
+  try {
+    const savedStrip = JSON.parse(localStorage.getItem("bullopediaNiftyStrip") || "null");
+    if (savedStrip) {
+      const v = document.getElementById("indexStripValue");
+      const c = document.getElementById("indexStripChange");
+      const r = document.getElementById("indexStripRegime");
+      if (v && savedStrip.v) v.textContent = savedStrip.v;
+      if (c && savedStrip.c) c.textContent = savedStrip.c;
+      if (r && savedStrip.r) r.textContent = savedStrip.r;
+    }
+    const savedStage2 = JSON.parse(localStorage.getItem("bullopediaStage2Cache") || "null");
+    if (savedStage2?.stocks?.length) paintStage2(savedStage2.stocks, savedStage2.label || "");
+  } catch {}
   restoreSavedRadar().then(() => setTimeout(maybeAutoScan, 2500)).catch(() => setTimeout(maybeAutoScan, 2500));
   setInterval(maybeAutoScan, 15 * 60 * 1000);
   if ("serviceWorker" in navigator) {
