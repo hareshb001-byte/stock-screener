@@ -313,8 +313,24 @@
         }
         titleEl.textContent = 'Sector Rotation';
         const sortedSectors = [...state.sectors].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+        const quadDot = (sec) => {
+          const x = Math.max(4, Math.min(96, 50 + (sec._rs3mNum || 0) * 2.2));
+          const y = Math.max(6, Math.min(94, 50 - (sec._accel || 0) * 3));
+          const color = sec.quadrant === 'LEADING' ? '#34d399' : sec.quadrant === 'IMPROVING' ? '#38bdf8' : sec.quadrant === 'WEAKENING' ? '#fb923c' : '#f87171';
+          const initials = String(sec._baseName || sec.name || '').split(/\s+/).map((w) => w[0]).join('').slice(0, 3).toUpperCase();
+          return `<button type="button" class="quad-dot" data-sector="${escapeText(sec._baseName || sec.name)}" title="${escapeText(sec._baseName || sec.name)} · ${escapeText(sec.quadrant || '')}" style="left:${x}%;top:${y}%;background:${color};">${initials}</button>`;
+        };
+        const quadHtml = sortedSectors.length ? `
+          <div class="sector-quad">
+            <span class="quad-label quad-tl">IMPROVING</span>
+            <span class="quad-label quad-tr">LEADING</span>
+            <span class="quad-label quad-bl">LAGGING</span>
+            <span class="quad-label quad-br">WEAKENING</span>
+            ${sortedSectors.filter((s) => (s._count ?? 99) >= 8 && s._rs3mNum != null).slice(0, 14).map(quadDot).join('')}
+          </div>
+          <p class="muted-note" style="margin:6px 0 4px;">Dot par tap karo — sector ke stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.</p>` : '';
         contentEl.innerHTML = sortedSectors.length
-          ? `<div class="bp-stock-list">${sortedSectors.map((sec) => `
+          ? quadHtml + `<div class="bp-stock-list">${sortedSectors.map((sec) => `
               <button type="button" class="bp-stock-row" data-sector="${escapeText(sec._baseName || sec.name)}">
                 <span class="elite-rank">${escapeText(sec.rank ?? '—')}</span>
                 <span class="elite-main">
