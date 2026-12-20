@@ -2736,3 +2736,6 @@ body.clean-tv .main-chart { height: 68vh !important; min-height: 420px; }
 body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; }
 
 .stage2-standalone { margin-bottom: 18px; }
+
+#toggleStage2Btn { background: #f97316 !important; color: #fff !important; border-color: transparent !important; font-weight: 800; }
+#stage2CountBadge { background: rgba(249,115,22,.16) !important; color: #fb923c !important; }
