@@ -1655,6 +1655,26 @@
       bits.push(`Supply zone ₹${zoneTop.toFixed(1)} (${(((zoneTop - last.close) / last.close) * 100).toFixed(1)}% upar)`);
     }
     document.getElementById("analysisTrigger").textContent = bits.join(" · ");
+    // Minervini Sell Rules
+    const sma50 = calcSmaLast(closes, 50);
+    const ema10 = calcEmaLast(closes, 10);
+    const ext50 = sma50 ? ((last.close - sma50) / sma50) * 100 : 0;
+    const last5 = bars.slice(-5);
+    const bigDown = last5.some((b, i) => i > 0 && ((b.close - last5[i-1].close) / last5[i-1].close) * 100 <= -4);
+    const sellChecks = [
+      ["20 EMA ke upar (trend safe)", ema20 != null && last.close > ema20],
+      ["50 SMA ke upar", sma50 != null && last.close > sma50],
+      ["Climax nahi (50 SMA se 25% se kam upar)", ext50 < 25],
+      ["Badi girawat wala din nahi (5 din)", !bigDown],
+      ["Stage 2 mein hai (3/4 nahi)", Number(a?.stage?.code) === 2]
+    ];
+    const sellOk = sellChecks.filter((c) => c[1]).length;
+    const verdict = sellOk === 5 ? "🟢 HOLD — koi sell signal nahi"
+      : sellOk >= 3 ? "🟠 DHYAAN DO — kuch sell signal aa rahe hain"
+      : "🔴 SELL / EXIT — Minervini sell rules trigger ho rahe hain";
+    const sellEl = document.getElementById("sellRules");
+    if (sellEl) sellEl.innerHTML = `<strong>Minervini Sell Rules — ${verdict}</strong><div class="analysis-checklist" style="margin-top:6px;">` +
+      sellChecks.map(([label, ok]) => `<span class="check-chip ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${label}</span>`).join("") + "</div>";
   }
 
   // Bullopedia notes scoring: fresh Stage 2 / young base, high RS, tight
