@@ -2734,3 +2734,5 @@ body.clean-tv .study-bar, body.clean-tv #drawToolsGroup, body.clean-tv .toolbar-
 body.clean-tv #bullopediaTechBtn, body.clean-tv #minerviniTechBtn, body.clean-tv #chartToolsToggle { display: none !important; }
 body.clean-tv .main-chart { height: 68vh !important; min-height: 420px; }
 body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; }
+
+.stage2-standalone { border: 1px solid rgba(249,115,22,.45) !important; box-shadow: 0 0 0 1px rgba(249,115,22,.12), 0 10px 30px rgba(0,0,0,.35); margin-bottom: 18px; }
