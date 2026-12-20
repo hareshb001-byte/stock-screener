@@ -1295,6 +1295,14 @@
         vol: r.indicators?.current?.volRatio != null ? Math.round(r.indicators.current.volRatio * 100) / 100 : null
       });
     }
+    // Day % from TradingView (shard prev-close can be stale after corporate actions)
+    try {
+      const quotes = await fetchTradingViewQuotes(out.map((s) => s.s + ".NS"));
+      for (const s of out) {
+        const q = quotes.get(s.s + ".NS");
+        if (q && q.changePct != null) { s.p = Math.round(q.changePct * 100) / 100; s.c = q.price; }
+      }
+    } catch {}
     out.sort((x, y) => y.p - x.p);
     if (out.length) {
       const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
