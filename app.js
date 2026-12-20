@@ -4105,6 +4105,15 @@
       if (!res.ok) throw new Error("Failed to fetch full NSE equity universe");
       const data = await res.json();
       const stocks = data?.stocks || [];
+      try {
+        const secRes = await fetch("./sectors.json");
+        if (secRes.ok) {
+          const sectorMap = await secRes.json();
+          for (const s of stocks) {
+            if (sectorMap[s.symbol]) s.sector = sectorMap[s.symbol];
+          }
+        }
+      } catch {}
       if (stocks.length) {
         state.nseUniverse = stocks;
         const existingMap = new Map((window.NSE_STOCKS || []).map((s) => [s.symbol, s]));
