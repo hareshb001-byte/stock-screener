@@ -256,6 +256,7 @@
       renderRadarTable();
       syncBullopediaIntelligence();
       renderQuickChips();
+      if (state.radarScanStatus === "complete") computeStage2FromRadar();
       return meta;
     } catch (error) {
       state.radarSaveError = error.message || "Saved scan could not be restored.";
@@ -1156,6 +1157,115 @@
     };
   }
 
+
+  let stage2Loaded = false;
+  function paintStage2(stocks, label) {
+    const wrap = document.getElementById("stage2List");
+    if (!wrap || !stocks.length) return;
+    const badge = document.getElementById("stage2CountBadge");
+    if (badge) badge.textContent = stocks.length + " stocks";
+    const note = document.getElementById("stage2Note");
+    if (note && label) note.textContent = label;
+    const rowHtml = (st, i) => `
+      <button type="button" class="sector-row" data-stage2-symbol="${escapeHtml(st.s)}">
+        <span class="elite-rank">${i + 1}</span>
+        <span class="elite-main">
+          <span class="elite-sym">${escapeHtml(st.s)}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}</span>
+        </span>
+        <span class="elite-rs">₹${Number(st.c).toLocaleString("en-IN")}</span>
+        <span class="elite-verdict" style="${st.p < 0 ? "color:#f23645;background:rgba(242,54,69,.12);" : ""}">${st.p >= 0 ? "+" : ""}${Number(st.p).toFixed(2)}%</span>
+      </button>`;
+    const paint = (list) => {
+      wrap.innerHTML = list.map(rowHtml).join("");
+      wrap.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
+        row.addEventListener("click", () => selectStock(getWatchlistMeta(row.dataset.stage2Symbol + ".NS")));
+      });
+    };
+    paint(stocks.slice(0, 25));
+    const moreBtn = document.getElementById("stage2MoreBtn");
+    if (moreBtn) {
+      moreBtn.hidden = stocks.length <= 25;
+      moreBtn.textContent = "Saare " + stocks.length + " stocks dekho";
+      moreBtn.onclick = () => { paint(stocks); moreBtn.hidden = true; };
+    }
+  }
+
+  async function renderStage2() {
+    if (stage2Loaded) return;
+    stage2Loaded = true;
+    try {
+      const res = await fetch("./stage2.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      paintStage2(data.stocks || [], "Chartink scanner ke stocks · " + (data.updated || "") + " · tap = chart khulega");
+    } catch {}
+  }
+
+  // Bullopedia Stage 2 = Haresh's Chartink "Combined Winners" criteria,
+  // recomputed on every scan (intraday bars included in market hours):
+  // A1: close/close(22d ago) > 1.2 | A2: close/close(66d ago) >= 1.3 |
+  // B: mcap >= 1000cr, close > 0.75 x 252d high, above 50 SMA.
+  // All: above 200 SMA and close x 20d avg volume > 10 crore.
+  async function computeStage2FromRadar() {
+    const results = (state.radarResults || []).filter((r) => Array.isArray(r._bars) && r._bars.length >= 200);
+    if (results.length < 1000) return;
+    const mcap = new Map();
+    try {
+      const symbols = results.map((r) => r.metaExtra?.symbol || r.symbol);
+      for (let i = 0; i < symbols.length; i += 500) {
+        const chunk = symbols.slice(i, i + 500);
+        const tickerToSymbol = new Map(chunk.map((s) => [tradingViewTicker(s), s]).filter(([t]) => t));
+        const res = await fetch("https://scanner.tradingview.com/india/scan", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({
+            symbols: { tickers: [...tickerToSymbol.keys()], query: { types: [] } },
+            columns: ["market_cap_basic"]
+          })
+        });
+        if (!res.ok) continue;
+        const json = await res.json();
+        for (const row of json?.data || []) {
+          const sym = tickerToSymbol.get(row.s);
+          if (sym && Number.isFinite(Number(row.d?.[0]))) mcap.set(sym, Number(row.d[0]));
+        }
+      }
+    } catch {}
+    const sma = (arr, k) => arr.slice(-k).reduce((a, b) => a + b, 0) / k;
+    const out = [];
+    for (const r of results) {
+      const bars = r._bars;
+      const closes = bars.map((b) => b.close);
+      const highs = bars.map((b) => b.high);
+      const vols = bars.map((b) => b.volume || 0);
+      const n = closes.length;
+      const close = closes[n - 1];
+      if (!(close > 0)) continue;
+      const liquid = close * sma(vols, 20) > 1e8;
+      const above200 = close > sma(closes, 200);
+      if (!liquid || !above200) continue;
+      const a1 = n > 22 && close / closes[n - 23] > 1.2;
+      const a2 = n > 66 && close / closes[n - 67] >= 1.3;
+      const sym = r.metaExtra?.symbol || r.symbol;
+      const capCr = (mcap.get(sym) || 0) / 1e7;
+      const b = capCr >= 1000 && close > 0.75 * Math.max(...highs.slice(-253, -1)) && close > sma(closes, 50);
+      if (!(a1 || a2 || b)) continue;
+      const prev = closes[n - 2] || close;
+      out.push({
+        s: String(sym).replace(/\.NS$/, ""),
+        n: r.metaExtra?.name || "",
+        c: Math.round(close * 100) / 100,
+        p: Math.round(((close / prev) - 1) * 10000) / 100
+      });
+    }
+    out.sort((x, y) => y.p - x.p);
+    if (out.length) {
+      const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
+      paintStage2(out, "Chartink criteria · refresh " + when + " IST · tap = chart khulega");
+    }
+  }
+
   function renderStrongSectors(sectors) {
     const wrap = document.getElementById("strongSectorsList");
     if (!wrap) return;
@@ -1188,6 +1298,7 @@
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
     state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
     renderStrongSectors(sectors);
+    renderStage2();
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
     const rows = [];
