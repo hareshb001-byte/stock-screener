@@ -4401,8 +4401,11 @@
             })
           );
           await persistRadarCheckpoint("running");
-          renderRadarTable();
-          syncBullopediaIntelligence();
+          if (!state._lastScanSync || Date.now() - state._lastScanSync > 2500) {
+            state._lastScanSync = Date.now();
+            renderRadarTable();
+            syncBullopediaIntelligence();
+          }
         }
         state.radarScannedCount += unsharded.length;
       } else {
