@@ -1171,7 +1171,7 @@
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · TT ${st.tt}/8 · RS ${st.rs ?? "--"}${st.vcp ? " · VCP" : ""}${st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
         </span>
         <span class="elite-rs">₹${Number(st.c).toLocaleString("en-IN")}</span>
         <span class="elite-verdict" style="${st.p < 0 ? "color:#f23645;background:rgba(242,54,69,.12);" : ""}">${st.p >= 0 ? "+" : ""}${Number(st.p).toFixed(2)}%</span>
@@ -1182,13 +1182,44 @@
         row.addEventListener("click", () => selectStock(getWatchlistMeta(row.dataset.stage2Symbol + ".NS")));
       });
     };
-    paint(stocks.slice(0, 25));
-    const moreBtn = document.getElementById("stage2MoreBtn");
-    if (moreBtn) {
-      moreBtn.hidden = stocks.length <= 25;
-      moreBtn.textContent = "Saare " + stocks.length + " stocks dekho";
-      moreBtn.onclick = () => { paint(stocks); moreBtn.hidden = true; };
+    const hasMinervini = stocks.some((s) => s.tt != null);
+    const filters = [
+      ["all", "Sab", () => true],
+      ["tt8", "Minervini 8/8", (s) => s.tt === 8],
+      ["qual", "7/8 + RS 70", (s) => s.tt >= 7 && s.rs >= 70],
+      ["vcp", "VCP", (s) => s.vcp],
+      ["pivot", "Pivot paas", (s) => s.dist != null && s.dist >= -8 && s.dist <= 5],
+      ["breakout", "Breakout", (s) => s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35],
+      ["rs90", "RS 90+", (s) => s.rs >= 90]
+    ];
+    let chipBar = document.getElementById("stage2Filters");
+    if (!chipBar) {
+      chipBar = document.createElement("div");
+      chipBar.id = "stage2Filters";
+      chipBar.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;";
+      wrap.parentNode.insertBefore(chipBar, wrap);
     }
+    const applyFilter = (key) => {
+      const f = filters.find(([k]) => k === key) || filters[0];
+      const list = stocks.filter(f[2]);
+      chipBar.querySelectorAll("button").forEach((b) => {
+        const active = b.dataset.filter === key;
+        b.style.background = active ? "#f97316" : "rgba(255,255,255,.06)";
+        b.style.color = active ? "#fff" : "#d4d4d4";
+      });
+      paint(list.slice(0, 25));
+      const moreBtn = document.getElementById("stage2MoreBtn");
+      if (moreBtn) {
+        moreBtn.hidden = list.length <= 25;
+        moreBtn.textContent = "Saare " + list.length + " stocks dekho";
+        moreBtn.onclick = () => { paint(list); moreBtn.hidden = true; };
+      }
+      if (!list.length) wrap.innerHTML = `<p class="muted-note">Is filter mein abhi koi stock nahi hai.</p>`;
+    };
+    chipBar.innerHTML = filters.map(([k, label, fn]) =>
+      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${stocks.filter(fn).length}</button>`).join("");
+    chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
+    applyFilter("all");
   }
 
   async function renderStage2() {
@@ -1256,7 +1287,12 @@
         s: String(sym).replace(/\.NS$/, ""),
         n: r.metaExtra?.name || "",
         c: Math.round(close * 100) / 100,
-        p: Math.round(((close / prev) - 1) * 10000) / 100
+        p: Math.round(((close / prev) - 1) * 10000) / 100,
+        tt: r.passedCount ?? null,
+        rs: r.rs?.rsScore ?? null,
+        vcp: !!r.vcp?.detected,
+        dist: r.distFromPivotPct != null ? Math.round(r.distFromPivotPct * 10) / 10 : null,
+        vol: r.indicators?.current?.volRatio != null ? Math.round(r.indicators.current.volRatio * 100) / 100 : null
       });
     }
     out.sort((x, y) => y.p - x.p);
