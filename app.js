@@ -1167,16 +1167,22 @@
     if (badge) badge.textContent = stocks.length + " stocks";
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
-    const rowHtml = (st, i) => `
-      <button type="button" class="sector-row" data-stage2-symbol="${escapeHtml(st.s)}">
+    const rowHtml = (st, i) => {
+      const status = st.tight ? "VCP TIGHT" : st.buy ? "BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
+      const tone = st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
+      return `
+      <button type="button" class="bp-stock-row" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · TT ${st.tt}/8 · RS ${st.rs ?? "--"}${st.vcp ? " · VCP" : ""}${st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
         </span>
-        <span class="elite-rs">₹${Number(st.c).toLocaleString("en-IN")}</span>
-        <span class="elite-verdict" style="${st.p < 0 ? "color:#f23645;background:rgba(242,54,69,.12);" : ""}">${st.p >= 0 ? "+" : ""}${Number(st.p).toFixed(2)}%</span>
+        <span class="bp-row-right">
+          <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
+          <span class="bp-status ${tone}">${status}</span>
+        </span>
       </button>`;
+    };
     const paint = (list) => {
       wrap.innerHTML = list.map(rowHtml).join("");
       wrap.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
