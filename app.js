@@ -729,10 +729,46 @@
   }
 
   function extractSectorName(r) {
+    const sym = String(r?.symbol || "").replace(/\.(NS|BO)$/, "");
+    const THEME = {
+      HAL: "Defence", BEL: "Defence", BDL: "Defence", MAZDOCK: "Defence", GRSE: "Defence",
+      COCHINSHIP: "Defence", BHARATFORG: "Defence", SOLARINDS: "Defence", DATAPATTNS: "Defence",
+      PARAS: "Defence", ASTRAMICRO: "Defence", ZENTEC: "Defence", MTARTECH: "Defence",
+      MIDHANI: "Defence", BEML: "Defence", DCXINDIA: "Defence", IDEAFORGE: "Defence",
+      APOLLO: "Defence", UNIMECH: "Defence", AVANTEL: "Defence",
+      IRFC: "Railways", RVNL: "Railways", IRCON: "Railways", RAILTEL: "Railways",
+      TITAGARH: "Railways", TEXRAIL: "Railways", JWL: "Railways", IRCTC: "Railways",
+      CONCOR: "Railways", RITES: "Railways", KERNEX: "Railways", HBLENGINE: "Railways"
+      , SBIN: "PSU Banks", PNB: "PSU Banks", BANKBARODA: "PSU Banks", CANBK: "PSU Banks",
+      UNIONBANK: "PSU Banks", INDIANB: "PSU Banks", IOB: "PSU Banks", UCOBANK: "PSU Banks",
+      MAHABANK: "PSU Banks", CENTRALBK: "PSU Banks", PSB: "PSU Banks", BANKINDIA: "PSU Banks",
+      SUNPHARMA: "Pharma", DRREDDY: "Pharma", CIPLA: "Pharma", DIVISLAB: "Pharma",
+      TORNTPHARM: "Pharma", LUPIN: "Pharma", AUROPHARMA: "Pharma", ALKEM: "Pharma",
+      ZYDUSLIFE: "Pharma", MANKIND: "Pharma", GLENMARK: "Pharma", IPCALAB: "Pharma",
+      LAURUSLABS: "Pharma", JBCHEPHARM: "Pharma", ABBOTINDIA: "Pharma", PFIZER: "Pharma",
+      GLAXO: "Pharma", SANOFI: "Pharma", ERIS: "Pharma", AJANTPHARM: "Pharma",
+      NATCOPHARM: "Pharma", GRANULES: "Pharma", WOCKPHARMA: "Pharma", BIOCON: "Pharma", SYNGENE: "Pharma",
+      APOLLOHOSP: "Hospitals", MAXHEALTH: "Hospitals", FORTIS: "Hospitals", NH: "Hospitals",
+      ASTERDM: "Hospitals", KIMS: "Hospitals", RAINBOW: "Hospitals", MEDANTA: "Hospitals",
+      SHALBY: "Hospitals", YATHARTH: "Hospitals", PARKHOSPS: "Hospitals"
+    };
+    if (THEME[sym]) return THEME[sym];
     const rawSec = r?.metaExtra?.sector || r?.sector || "";
     const cleaned = String(rawSec).split("·").pop().trim();
     if (cleaned && cleaned.toLowerCase() !== "nse equity" && cleaned.toLowerCase() !== "nse") {
-      return cleaned;
+      // NSE ke 22 macro sectors mein map karo
+      const NSE22 = {
+        "Process Industries": "Chemicals", "Producer Manufacturing": "Capital Goods",
+        "Finance": "Financial Services", "Non-Energy Minerals": "Metals & Mining",
+        "Technology Services": "Information Technology", "Industrial Services": "Services",
+        "Health Technology": "Healthcare", "Health Services": "Healthcare",
+        "Consumer Non-Durables": "Fast Moving Consumer Goods",
+        "Commercial Services": "Services", "Distribution Services": "Services",
+        "Electronic Technology": "Capital Goods", "Transportation": "Services",
+        "Retail Trade": "Consumer Services", "Energy Minerals": "Oil Gas & Consumable Fuels",
+        "Communications": "Telecommunication", "Miscellaneous": "Diversified"
+      };
+      return NSE22[cleaned] || cleaned;
     }
     const cap = r?.metaExtra?.capSegment;
     if (cap) return `${cap} Universe`;
@@ -1415,7 +1451,7 @@
       wrap.innerHTML = `<p class="muted-note">Scan chal raha hai — strong sectors yahan khud aa jayenge.</p>`;
       return;
     }
-    const quadSectors = (sectors || []).filter((s) => s._count >= 8 && s._rs3mNum != null).slice(0, 14);
+    const quadSectors = (sectors || []).filter((s) => s._count >= 8 && s._rs3mNum != null).slice(0, 22);
     const dot = (s) => {
       const x = Math.max(4, Math.min(96, 50 + s._rs3mNum * 2.2));
       const y = Math.max(6, Math.min(94, 50 - (s._accel || 0) * 3));

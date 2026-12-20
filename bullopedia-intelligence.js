@@ -330,7 +330,7 @@
             <span class="quad-label quad-tr">LEADING</span>
             <span class="quad-label quad-bl">LAGGING</span>
             <span class="quad-label quad-br">WEAKENING</span>
-            ${sortedSectors.filter((s) => (s._count ?? 99) >= 8 && s._rs3mNum != null).slice(0, 14).map(quadDot).join('')}
+            ${sortedSectors.filter((s) => (s._count ?? 99) >= 8 && s._rs3mNum != null).slice(0, 22).map(quadDot).join('')}
           </div>
           <p class="muted-note" style="margin:6px 0 4px;">Dot par tap karo — sector ke stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.</p>` : '';
         contentEl.innerHTML = sortedSectors.length
