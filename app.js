@@ -1185,12 +1185,15 @@
     const hasMinervini = stocks.some((s) => s.tt != null);
     const filters = [
       ["all", "Sab", () => true],
-      ["tt8", "Minervini 8/8", (s) => s.tt === 8],
-      ["qual", "7/8 + RS 70", (s) => s.tt >= 7 && s.rs >= 70],
-      ["vcp", "VCP", (s) => s.vcp],
-      ["pivot", "Pivot paas", (s) => s.dist != null && s.dist >= -8 && s.dist <= 5],
-      ["breakout", "Breakout", (s) => s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35],
-      ["rs90", "RS 90+", (s) => s.rs >= 90]
+      ["sepa", "SEPA Qualified", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
+      ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
+      ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
+      ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
+      ["buy", "Breakout Buy", (s) => s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35)],
+      ["rs90", "RS Leader 90+", (s) => s.rs >= 90],
+      ["fresh", "Fresh Base #1", (s) => s.stage === 2 && s.base === 1 && s.tt >= 7],
+      ["pocket", "Pocket Pivot", (s) => s.pocket > 0 && s.tt >= 7],
+      ["dryup", "Volume Dry-Up", (s) => s.tt >= 7 && s.vol != null && s.vol <= 0.7 && s.dist != null && s.dist >= -8 && s.dist <= 2]
     ];
     let chipBar = document.getElementById("stage2Filters");
     if (!chipBar) {
@@ -1292,7 +1295,11 @@
         rs: r.rs?.rsScore ?? null,
         vcp: !!r.vcp?.detected,
         dist: r.distFromPivotPct != null ? Math.round(r.distFromPivotPct * 10) / 10 : null,
-        vol: r.indicators?.current?.volRatio != null ? Math.round(r.indicators.current.volRatio * 100) / 100 : null
+        vol: r.indicators?.current?.volRatio != null ? Math.round(r.indicators.current.volRatio * 100) / 100 : null,
+        stage: r.stage?.code ?? null,
+        base: r.baseCount?.number ?? null,
+        pocket: r.indicators?.current?.pocketPivots ?? 0,
+        buy: !!r.buySell?.buy?.allowed
       });
     }
     // Day % from TradingView (shard prev-close can be stale after corporate actions)
