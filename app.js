@@ -1629,7 +1629,7 @@
     state.symbol = meta.symbol;
     state.stockMeta = meta;
     state.draftTrendStart = null;
-    if (searchInput) searchInput.value = meta.symbol.replace(".NS", "");
+    if (searchInput) searchInput.value = "";
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("symbol", meta.symbol.replace(".NS", ""));
@@ -4650,7 +4650,7 @@
   const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
   state.symbol = bootSym;
   renderQuickChips();
-  if (searchInput) searchInput.value = bootSym.replace(".NS", "");
+  if (searchInput) searchInput.value = "";
   initializeWatchlistEvents();
   restoreSavedRadar().then(maybeAutoScan).catch(maybeAutoScan);
   setInterval(maybeAutoScan, 15 * 60 * 1000);
