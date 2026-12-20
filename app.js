@@ -1215,6 +1215,7 @@
     const hasMinervini = stocks.some((s) => s.tt != null);
     const filters = [
       ["all", "Sab", () => true],
+      ["top20", "🏆 Daily Top 20", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["sepa", "SEPA Qualified", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
@@ -1235,7 +1236,8 @@
     }
     const applyFilter = (key) => {
       const f = filters.find(([k]) => k === key) || filters[0];
-      const list = stocks.filter(f[2]);
+      let list = stocks.filter(f[2]);
+      if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
       chipBar.querySelectorAll("button").forEach((b) => {
         const active = b.dataset.filter === key;
         b.style.background = active ? "#f97316" : "rgba(255,255,255,.06)";
@@ -1251,7 +1253,7 @@
       if (!list.length) wrap.innerHTML = `<p class="muted-note">Is filter mein abhi koi stock nahi hai.</p>`;
     };
     chipBar.innerHTML = filters.map(([k, label, fn]) =>
-      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${stocks.filter(fn).length}</button>`).join("");
+      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
     chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
     applyFilter("all");
   }
@@ -1349,7 +1351,14 @@
         pocket: r.indicators?.current?.pocketPivots ?? 0,
         buy: !!r.buySell?.buy?.allowed,
         tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
-        range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null
+        range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
+        entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
+        sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
+        score: Math.round(((r.passedCount || 0) * 10 + (r.rs?.rsScore || 0)
+          + (r.vcp?.detected ? 15 : 0)
+          + ((r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5) ? 25 : 0)
+          - Math.abs(r.distFromPivotPct ?? 10) * 2
+          + ((state.sectorScoreMap?.get(extractSectorName(r)) || 0) / 2)) * 10) / 10
       });
     }
     // Day % from TradingView (shard prev-close can be stale after corporate actions)
