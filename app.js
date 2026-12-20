@@ -4715,9 +4715,9 @@
         }
 
         const shardNames = Array.from(shardGroups.keys());
-        for (let i = 0; i < shardNames.length; i += 4) {
+        for (let i = 0; i < shardNames.length; i += 10) {
           if (state.radarAbort) break;
-          const batchShards = shardNames.slice(i, i + 4);
+          const batchShards = shardNames.slice(i, i + 10);
           await Promise.allSettled(
             batchShards.map(async (sn) => {
               const shard = await fetchShard(sn);
@@ -5008,8 +5008,11 @@
   renderQuickChips();
   if (searchInput) searchInput.value = "";
   initializeWatchlistEvents();
-  restoreSavedRadar().then(maybeAutoScan).catch(maybeAutoScan);
+  restoreSavedRadar().then(() => setTimeout(maybeAutoScan, 2500)).catch(() => setTimeout(maybeAutoScan, 2500));
   setInterval(maybeAutoScan, 15 * 60 * 1000);
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
   ensureNseUniverse();
   loadAndAnalyze(bootSym);
 })();
