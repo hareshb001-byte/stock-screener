@@ -3814,7 +3814,7 @@
         }
       }
 
-      if (showPatterns && patterns?.cupHandle) {
+      if (showPatterns && patterns?.cupHandle && !patterns?.flagPattern) {
         const ch = patterns.cupHandle;
         const xL = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.leftLipTime));
         const xB = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.bottomTime));
@@ -3873,7 +3873,8 @@
         }
       }
 
-      if (showPatterns && displayBars.length > 60) {
+      if (showPatterns && displayBars.length > 60 && !patterns?.cupHandle && !patterns?.flagPattern) {
+        let patternDrawn = false;
         const bars = displayBars;
         const n = bars.length;
         // Double Bottom: two similar lows with a middle peak, recent 120 bars.
@@ -3894,6 +3895,7 @@
               candleSeries.priceToCoordinate(p)
             ]);
             if (pts.every(([x, y]) => x != null && y != null)) {
+              patternDrawn = true;
               svgParts.push(`
                 <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}" fill="none" stroke="#22d3ee" stroke-width="2" />
                 <line x1="${pts[0][0].toFixed(1)}" y1="${pts[1][1].toFixed(1)}" x2="${plotRight}" y2="${pts[1][1].toFixed(1)}" stroke="rgba(34,211,238,0.55)" stroke-width="1" stroke-dasharray="5 4" />
@@ -3910,13 +3912,14 @@
           const touches = slice.filter((b) => b.high >= resistance * 0.985).length;
           const firstLow = Math.min(...slice.slice(0, 20).map((b) => b.low));
           const lastLow = Math.min(...slice.slice(-20).map((b) => b.low));
-          if (touches >= 2 && lastLow > firstLow * 1.03 && bars[n - 1].close > resistance * 0.93) {
+          if (!patternDrawn && touches >= 2 && lastLow > firstLow * 1.03 && bars[n - 1].close > resistance * 0.93) {
             const x1 = chart.timeScale().logicalToCoordinate(start);
             const x2 = chart.timeScale().logicalToCoordinate(n - 1);
             const yR = candleSeries.priceToCoordinate(resistance);
             const yL1 = candleSeries.priceToCoordinate(firstLow);
             const yL2 = candleSeries.priceToCoordinate(lastLow);
             if (x1 != null && x2 != null && yR != null && yL1 != null && yL2 != null) {
+              patternDrawn = true;
               svgParts.push(`
                 <polygon points="${x1.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yL2.toFixed(1)}" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5" />
                 <line x1="${x1.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#fbbf24" stroke-width="1.5" />
@@ -3925,8 +3928,8 @@
             }
           }
         }
-        // Inside bars: small dot above candle, recent 40 bars.
-        for (let i = Math.max(1, n - 40); i < n; i++) {
+        // Inside bars: sirf tab jab koi bada pattern nahi — chart clean rahe
+        for (let i = Math.max(1, n - 40); !patternDrawn && i < n; i++) {
           if (bars[i].high <= bars[i - 1].high && bars[i].low >= bars[i - 1].low) {
             const x = chart.timeScale().logicalToCoordinate(i);
             const y = candleSeries.priceToCoordinate(bars[i].high);
