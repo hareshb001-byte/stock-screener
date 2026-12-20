@@ -852,7 +852,9 @@
         _breakdowns: breakdowns,
         _pctQualified: pctQualified,
         _count: items.length,
-        _scoreNum: score
+        _scoreNum: score,
+        _rs3mNum: rs3m,
+        _accel: accel
       });
     }
 
@@ -1413,7 +1415,24 @@
       wrap.innerHTML = `<p class="muted-note">Scan chal raha hai — strong sectors yahan khud aa jayenge.</p>`;
       return;
     }
-    wrap.innerHTML = top.map((s, i) => `
+    const quadSectors = (sectors || []).filter((s) => s._count >= 8 && s._rs3mNum != null).slice(0, 14);
+    const dot = (s) => {
+      const x = Math.max(4, Math.min(96, 50 + s._rs3mNum * 2.2));
+      const y = Math.max(6, Math.min(94, 50 - (s._accel || 0) * 3));
+      const color = s.quadrant === "LEADING" ? "#34d399" : s.quadrant === "IMPROVING" ? "#38bdf8" : s.quadrant === "WEAKENING" ? "#fb923c" : "#f87171";
+      const initials = s._baseName.split(/\s+/).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
+      return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}" style="left:${x}%;top:${y}%;background:${color};">${initials}</button>`;
+    };
+    const quadHtml = `
+      <div class="sector-quad">
+        <span class="quad-label quad-tl">IMPROVING</span>
+        <span class="quad-label quad-tr">LEADING</span>
+        <span class="quad-label quad-bl">LAGGING</span>
+        <span class="quad-label quad-br">WEAKENING</span>
+        ${quadSectors.map(dot).join("")}
+      </div>
+      <p class="muted-note" style="margin:6px 0 4px;">Dot par tap karo — sector ke stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.</p>`;
+    wrap.innerHTML = quadHtml + top.map((s, i) => `
       <button type="button" class="sector-row" data-strong-sector="${escapeHtml(s._baseName)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
