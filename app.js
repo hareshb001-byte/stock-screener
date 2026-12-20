@@ -1010,6 +1010,25 @@
     };
   }
 
+
+  function renderMarketGate() {
+    const el = document.getElementById("marketGate");
+    if (!el || !window.MinerviniEngine?.computeNiftyRegime) return;
+    const bars = state.niftyDailyBars || state.nifty10yBars;
+    if (!bars || bars.length < 220) return;
+    const reg = window.MinerviniEngine.computeNiftyRegime(bars);
+    const map = {
+      success: ["🟢 MARKET GATE OPEN — Stage 2 uptrend", "Minervini: buy leaders, full position size chalega."],
+      warning: ["🟠 MARKET GATE HALF — Pullback / Selective", "Minervini: sirf A+ VCP, chhota size."],
+      danger: ["🔴 MARKET GATE BAND — Correction", "Minervini: naye buy mat karo, cash rakho. Watchlist banao, breakout ka wait karo."]
+    };
+    const [title, sub] = map[reg.tone] || map.warning;
+    el.hidden = false;
+    el.className = "market-gate gate-" + reg.tone;
+    el.innerHTML = `<strong>${title}</strong><span>${sub}</span>`;
+    document.body.classList.toggle("market-gate-closed", reg.tone === "danger");
+  }
+
   function buildRegimeSnapshot() {
     const scBars = state.smallcapBars;
     const mcBars = state.midcapBars;
@@ -1491,6 +1510,7 @@
   }
 
   function syncBullopediaIntelligence() {
+    renderMarketGate();
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
