@@ -1183,57 +1183,33 @@
       });
     };
     const toggleStage2Detail = (row) => {
-      const sym = row.dataset.stage2Symbol;
-      const existing = row.nextElementSibling;
-      if (existing && existing.classList.contains("stage2-detail")) { existing.remove(); return; }
-      wrap.querySelectorAll(".stage2-detail").forEach((d) => d.remove());
-      const a = state.stage2Analysis?.get(sym);
-      const detail = document.createElement("div");
-      detail.className = "stage2-detail";
-      detail.style.cssText = "padding:12px 4px 16px;border-bottom:1px solid rgba(255,255,255,.08);";
-      if (!a) {
-        detail.innerHTML = `<p class="muted-note">Scan complete hone par detail yahan khulegi.</p>
-          <button type="button" class="chip-btn" data-open-full>Poora chart kholo</button>`;
-      } else {
-        const pivot = a.vcp?.pivotPrice, sl = a.vcp?.stopLoss;
-        const cell = (label, val) => `<div style="flex:1 1 30%;min-width:90px;"><div style="font-size:10.5px;color:#9a9a9a;text-transform:uppercase;letter-spacing:.04em;">${label}</div><div style="font-size:14px;font-weight:800;color:#fff;">${val}</div></div>`;
-        detail.innerHTML = `
-          <canvas width="640" height="180" style="width:100%;height:110px;display:block;margin-bottom:10px;"></canvas>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-            ${cell("Stage", a.stage?.code ?? "--")}
-            ${cell("Trend Template", (a.passedCount ?? "--") + "/8")}
-            ${cell("RS", a.rs?.rsScore ?? "--")}
-            ${cell("VCP", a.vcp?.detected ? (a.vcp.quality || "Yes") : "Nahi")}
-            ${cell("Base", "#" + (a.baseCount?.number ?? "--"))}
-            ${cell("Pivot se", a.distFromPivotPct != null ? (a.distFromPivotPct >= 0 ? "+" : "") + a.distFromPivotPct.toFixed(1) + "%" : "--")}
-            ${cell("Entry (Pivot)", pivot ? "₹" + pivot.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "--")}
-            ${cell("Stop Loss", sl ? "₹" + sl.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "--")}
-            ${cell("Volume", a.indicators?.current?.volRatio != null ? a.indicators.current.volRatio.toFixed(2) + "x" : "--")}
-          </div>
-          <button type="button" class="chip-btn" data-open-full style="background:#f97316;color:#fff;font-weight:800;">Poora chart kholo →</button>`;
-        const cv = detail.querySelector("canvas");
-        const bars = (a._bars || []).slice(-120);
-        if (cv && bars.length > 5) {
-          const ctx = cv.getContext("2d");
-          const closes = bars.map((b) => b.close);
-          const min = Math.min(...closes), max = Math.max(...closes);
-          ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2.5; ctx.beginPath();
-          closes.forEach((c, i) => {
-            const x = (i / (closes.length - 1)) * (cv.width - 8) + 4;
-            const y = cv.height - 8 - ((c - min) / (max - min || 1)) * (cv.height - 16);
-            i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-          });
-          ctx.stroke();
-          if (pivot && pivot >= min && pivot <= max) {
-            const y = cv.height - 8 - ((pivot - min) / (max - min || 1)) * (cv.height - 16);
-            ctx.strokeStyle = "#00c853"; ctx.setLineDash([6, 5]); ctx.beginPath();
-            ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke();
-          }
-        }
+      // Full Bullopedia stock data opens below the list (chart + analysis),
+      // list stays visible so the next stock is one tap away.
+      let host = document.getElementById("stage2InlineHost");
+      if (!host) {
+        host = document.createElement("div");
+        host.id = "stage2InlineHost";
+        document.getElementById("stage2Section")?.after(host);
       }
-      detail.querySelector("[data-open-full]")?.addEventListener("click", () => selectStock(getWatchlistMeta(sym + ".NS")));
-      row.after(detail);
-      detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (!state._analyzerHome) {
+        state._analyzerHome = ["heroStrip", "fivePillarCard", "bullopediaAnalysisCard"].map((id) => {
+          const node = document.getElementById(id);
+          const marker = document.createComment("home:" + id);
+          node?.parentNode?.insertBefore(marker, node);
+          return { node, marker };
+        });
+        const main = document.querySelector("main.workspace");
+        const marker = document.createComment("home:workspace");
+        main?.parentNode?.insertBefore(marker, main);
+        state._analyzerHome.push({ node: main, marker });
+      }
+      state._analyzerHome.forEach(({ node }) => { if (node) host.appendChild(node); });
+      selectStock(getWatchlistMeta(row.dataset.stage2Symbol + ".NS"));
+      document.body.classList.remove("stock-mode");
+      setTimeout(() => {
+        window.dispatchEvent(new Event("resize"));
+        host.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 350);
     };
     const hasMinervini = stocks.some((s) => s.tt != null);
     const filters = [
