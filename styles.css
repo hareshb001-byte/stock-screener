@@ -2739,3 +2739,13 @@ body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; 
 
 #toggleStage2Btn { background: #f97316 !important; color: #fff !important; border-color: transparent !important; font-weight: 800; }
 #stage2CountBadge { background: rgba(249,115,22,.16) !important; color: #fb923c !important; }
+
+/* Front page saaf: hero + diagnostics compact */
+.hero { padding: 10px 4px 4px !important; }
+.hero-headline { font-size: clamp(20px, 5.5vw, 30px) !important; line-height: 1.15 !important; margin: 0 0 4px !important; }
+.hero-sub { display: none !important; }
+.hero-chips { margin-top: 6px !important; }
+.market-tape { padding: 10px 12px !important; margin-bottom: 12px !important; }
+.market-tape-grid { display: none !important; }
+.feed-diagnostic { margin: 4px 0 0 !important; font-size: 12px !important; }
+.market-status-title { font-size: 14px !important; }
