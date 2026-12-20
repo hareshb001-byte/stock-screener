@@ -499,7 +499,8 @@
           minerviniTech: Boolean(state.minerviniTech),
           drawColor: document.getElementById("drawColorInput")?.value || "#f97316",
           drawWidth: document.getElementById("drawWidthSelect")?.value || "2",
-          toolsOpen: document.body.classList.contains("chart-tools-open")
+          toolsOpen: document.body.classList.contains("chart-tools-open"),
+          cleanTv: document.body.classList.contains("clean-tv")
         })
       );
     } catch {}
@@ -4825,6 +4826,13 @@
   window.addEventListener("beforeunload", saveCurrentViewPrefs);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) saveCurrentViewPrefs();
+  });
+
+  if (savedPrefs?.cleanTv) document.body.classList.add("clean-tv");
+  document.getElementById("cleanTvBtn")?.addEventListener("click", () => {
+    document.body.classList.toggle("clean-tv");
+    saveCurrentViewPrefs();
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
   });
 
   const chartToolsToggle = document.getElementById("chartToolsToggle");
