@@ -2779,3 +2779,8 @@ body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; 
 body.market-gate-closed [data-filter="buy"] { opacity:.45; }
 
 .sell-rules { margin-top:10px; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); font-size:13px; }
+
+/* Chart aur bada */
+.main-chart { height: 62vh !important; min-height: 480px; }
+@media (max-width: 640px) { .main-chart { height: 58vh !important; min-height: 440px; } }
+body.clean-tv .main-chart { height: 78vh !important; min-height: 520px; }
