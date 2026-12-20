@@ -1188,6 +1188,7 @@
       ["sepa", "SEPA Qualified", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
+      ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
       ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
       ["buy", "Breakout Buy", (s) => s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35)],
       ["rs90", "RS Leader 90+", (s) => s.rs >= 90],
@@ -1299,7 +1300,9 @@
         stage: r.stage?.code ?? null,
         base: r.baseCount?.number ?? null,
         pocket: r.indicators?.current?.pocketPivots ?? 0,
-        buy: !!r.buySell?.buy?.allowed
+        buy: !!r.buySell?.buy?.allowed,
+        tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
+        range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null
       });
     }
     // Day % from TradingView (shard prev-close can be stale after corporate actions)
