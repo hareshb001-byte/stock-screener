@@ -1298,7 +1298,8 @@
     return {
       symbol: analysis.symbol.replace(".NS", ""),
       capCategory,
-      sector: rawSec,
+      sector: secName,
+      sectorRaw: rawSec,
       sectorRank,
       rsBenchmark,
       rsScore: capRs.rsScore ?? analysis.rs?.rsScore ?? null,
