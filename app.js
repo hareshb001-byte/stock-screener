@@ -3420,7 +3420,9 @@
     if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
 
     const isClean = !state.minerviniTech; // Minervini Technical shows full SEPA study drawing
-    const showPatterns = Boolean(document.getElementById("togPatterns")?.checked);
+    const showPatterns = Boolean(document.getElementById("togPatterns")?.checked) && !isMonthlyTf() && !isYearlyTf();
+    function isMonthlyTf(){return state.timeframe==="M";}
+    function isYearlyTf(){return state.timeframe==="Y";}
 
     if (state.mainChart) {
       state.mainChart.remove();
@@ -3573,6 +3575,19 @@
     const sma50Period = isYearly ? 5 : isMonthly ? 3 : isWeekly ? 10 : 50;
     const sma150Period = isYearly ? 8 : isMonthly ? 7 : isWeekly ? 30 : 150;
     const sma200Period = isYearly ? 10 : isWeekly ? 40 : isMonthly ? 10 : 200;
+    const tfUnit = isYearly ? "Y" : isMonthly ? "M" : isWeekly ? "W" : "D";
+    const maLabels = isWeekly || isMonthly || isYearly ? {
+      togEma10: `${ema10Period}${tfUnit} EMA`, togEma20: `${ema20Period}${tfUnit} EMA`,
+      togSma50: `${sma50Period}${tfUnit} SMA`, togSma150: `${sma150Period}${tfUnit} SMA`,
+      togSma200: `${sma200Period}${tfUnit} SMA`, togVolAvg: `${isYearly ? 5 : isMonthly ? 3 : 10}${tfUnit} Vol Avg`
+    } : { togEma10: "10 EMA", togEma20: "20 EMA", togSma50: "50 SMA", togSma150: "150 SMA", togSma200: "200 SMA", togVolAvg: "50D Vol Avg" };
+    document.querySelectorAll(".ma-label").forEach((el) => { if (maLabels[el.dataset.ma]) el.textContent = maLabels[el.dataset.ma]; });
+    const tfNoteEl = document.getElementById("tfDrawingNote");
+    if (tfNoteEl) {
+      const showNote = isMonthly || isYearly;
+      tfNoteEl.classList.toggle("hidden", !showNote);
+      if (showNote) tfNoteEl.textContent = `${isYearly ? "12 Month" : "Monthly"} par Pattern/Consolidation drawing Daily/Weekly par dikhega — yahan MA (asli period label ke saath) + Entry/SL/Price hai.`;
+    }
 
     if (document.getElementById("togVolAvg")?.checked) {
       const volAvgOut = [];
@@ -3594,7 +3609,7 @@
     }
 
     // Thick & dark 10 EMA and 20 EMA lines
-    if (document.getElementById("togEma10")?.checked) {
+    if (document.getElementById("togEma10")?.checked && ema10Period > 1) {
       const e10 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e10.setData(calcEma(displayBars, ema10Period));
     }
@@ -3886,12 +3901,12 @@
 
       // Bullopedia Technical drawing: linear base box, mother candle,
       // volume dry-up / accumulation labels from the framework notes.
-      if (state.bullopediaTech && displayBars.length > 40) {
+      if (state.bullopediaTech && displayBars.length > (isMonthly || isYearly ? 8 : 40)) {
         // Linear / Choppy Base box+label — tools toggle (default ON).
         // OFF hides only this box; consolidation/supply/mother candle stay.
         const showBaseBox = document.getElementById("togBaseBox")?.checked !== false;
         if (showBaseBox) {
-        const baseBars = displayBars.slice(-30);
+        const baseBars = displayBars.slice(-(isYearly ? 5 : isMonthly ? 6 : isWeekly ? 12 : 30));
         const baseHigh = Math.max(...baseBars.map((b) => b.high));
         const baseLow = Math.min(...baseBars.map((b) => b.low));
         const lastClose = displayBars[displayBars.length - 1].close;
@@ -3964,7 +3979,7 @@
             }
           }
         }
-        const recent = displayBars.slice(-15);
+        const recent = displayBars.slice(-(isYearly ? 4 : isMonthly ? 6 : isWeekly ? 8 : 15));
         let mother = recent[0];
         recent.forEach((b) => { if (b.high - b.low > mother.high - mother.low) mother = b; });
         const my = candleSeries.priceToCoordinate(mother.high);
@@ -3976,7 +3991,7 @@
           `);
         }
         // EP marker: recent gap-up candle on strong volume.
-        for (let i = Math.max(1, displayBars.length - 60); i < displayBars.length; i++) {
+        for (let i = Math.max(1, displayBars.length - (isMonthly || isYearly ? 12 : isWeekly ? 26 : 60)); i < displayBars.length; i++) {
           const prevBar = displayBars[i - 1];
           const bar = displayBars[i];
           const gapPct = prevBar.close > 0 ? ((bar.open - prevBar.close) / prevBar.close) * 100 : 0;
@@ -3994,7 +4009,7 @@
         }
         // Shakeout marker: undercut of recent low, then fast recovery.
         {
-          const look = displayBars.slice(-40);
+          const look = displayBars.slice(-(isMonthly || isYearly ? 12 : isWeekly ? 20 : 40));
           let lowIdx = 0;
           look.forEach((b, i) => { if (b.low < look[lowIdx].low) lowIdx = i; });
           const before = look.slice(0, lowIdx);
@@ -4014,11 +4029,13 @@
             }
           }
         }
-        const vol5 = displayBars.slice(-5).reduce((sum, b) => sum + (b.volume || 0), 0) / 5;
-        const vol20 = displayBars.slice(-20).reduce((sum, b) => sum + (b.volume || 0), 0) / 20;
+        const volShort = isMonthly || isYearly ? 3 : isWeekly ? 4 : 5;
+        const volLong = isMonthly || isYearly ? 8 : isWeekly ? 10 : 20;
+        const vol5 = displayBars.slice(-volShort).reduce((sum, b) => sum + (b.volume || 0), 0) / volShort;
+        const vol20 = displayBars.slice(-volLong).reduce((sum, b) => sum + (b.volume || 0), 0) / volLong;
         let upVol = 0;
         let downVol = 0;
-        for (let i = displayBars.length - 20; i < displayBars.length; i++) {
+        for (let i = Math.max(1, displayBars.length - volLong); i < displayBars.length; i++) {
           if (displayBars[i].close >= displayBars[i - 1].close) upVol += displayBars[i].volume || 0;
           else downVol += displayBars[i].volume || 0;
         }
@@ -4329,9 +4346,9 @@
         ? `12M Excess (${capRs.excess12M >= 0 ? "+" : ""}${capRs.excess12M.toFixed(1)}%)`
         : "Cap RS";
       if (rsNoteEl) {
-        rsNoteEl.textContent = capRs.rsNewHigh
+        rsNoteEl.textContent = (capRs.rsNewHigh
           ? `RS new 52W high · ${bench.label} · ${exText}`
-          : `${bench.label} · ${exText}`;
+          : `${bench.label} · ${exText}`) + (isWeekly || isMonthly || isYearly ? " · Daily RS line" : "");
       }
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
