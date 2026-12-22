@@ -2299,6 +2299,43 @@
     return ageMs < 4 * 24 * 60 * 60 * 1000;
   }
 
+
+  // Market Breadth tile: advances/declines from the NSE official snapshot,
+  // scanner radar as fallback. Compact, no extra network load.
+  function renderMarketBreadth() {
+    const el = document.getElementById("marketBreadth");
+    if (!el) return;
+    let adv = 0, dec = 0, unch = 0, source = "";
+    const quotes = state.nseLive?.quotes;
+    if (quotes && Object.keys(quotes).length > 100) {
+      for (const q of Object.values(quotes)) {
+        const pct = Array.isArray(q) ? q[5] : q?.changePct;
+        if (!Number.isFinite(pct)) continue;
+        if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
+      }
+      const t = new Date(state.nseLive.updatedAt);
+      source = "NSE official · " + new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(t) + " IST";
+    } else if (state.radarResults?.length > 100) {
+      for (const r of state.radarResults) {
+        const pct = r.changePct;
+        if (!Number.isFinite(pct)) continue;
+        if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
+      }
+      source = "Scanner data";
+    }
+    const total = adv + dec + unch;
+    if (total < 100) { el.hidden = true; return; }
+    el.hidden = false;
+    const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
+    set("breadthAdv", adv.toLocaleString("en-IN"));
+    set("breadthDec", dec.toLocaleString("en-IN"));
+    set("breadthUnch", unch.toLocaleString("en-IN"));
+    set("breadthAD", dec ? (adv / dec).toFixed(2) : "—");
+    set("breadthSource", source);
+    const bar = (id, n) => { const b = document.getElementById(id); if (b) b.style.width = (n / total * 100).toFixed(1) + "%"; };
+    bar("breadthAdvBar", adv); bar("breadthUnchBar", unch); bar("breadthDecBar", dec);
+  }
+
   async function fetchNseLive() {
     try {
       const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-cache" });
@@ -2307,6 +2344,7 @@
       if (!data?.quotes || !Object.keys(data.quotes).length) return;
       state.nseLive = data;
       renderFeedDiagnostics();
+      renderMarketBreadth();
     } catch {}
   }
 
