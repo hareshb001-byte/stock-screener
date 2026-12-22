@@ -78,6 +78,7 @@
     dataSource: "",
     refreshing: false,
     liveQuote: null,
+    nseLive: null,
     liveError: "",
     livePollTimer: null,
     livePollInFlight: false,
@@ -350,7 +351,15 @@
     const changeEl = document.getElementById("indexStripChange");
     const regimeEl = document.getElementById("indexStripRegime");
     const bars = state.nifty10yBars || state.niftyDailyBars;
-    if (valueEl && bars?.length >= 2) {
+    const nseNifty = state.nseLive?.indices?.["NIFTY 50"];
+    if (valueEl && nseNifty?.last > 0 && nseLiveIsFresh()) {
+      valueEl.textContent = nseNifty.last.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (changeEl && nseNifty.change != null) {
+        const arrow = nseNifty.change >= 0 ? "▲" : "▼";
+        changeEl.textContent = `${arrow} ${nseNifty.change >= 0 ? "+" : ""}${nseNifty.change.toFixed(2)} (${nseNifty.changePct >= 0 ? "+" : ""}${(nseNifty.changePct || 0).toFixed(2)}%)`;
+        changeEl.className = `index-strip-change ${nseNifty.change >= 0 ? "up" : "down"}`;
+      }
+    } else if (valueEl && bars?.length >= 2) {
       const last = bars[bars.length - 1];
       const prev = bars[bars.length - 2];
       const diff = last.close - prev.close;
@@ -419,8 +428,11 @@
       const live = state.liveQuote;
       diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live));
       diagnosticEl.classList.toggle("warning", !live && !state.lastRefreshError && potentiallyStale);
+      const nseSuffix = nseLiveIsFresh()
+        ? ` · NSE official ${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(state.nseLive.updatedAt))} IST`
+        : "";
       diagnosticEl.textContent = live
-        ? `${clock.regularHours ? "Near-live" : "Last session"} · ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto 60s" : ""}`
+        ? `${clock.regularHours ? "Near-live" : "Last session"} · ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto 60s" : ""}${nseSuffix}`
         : state.liveError
           ? `Near-live feed unavailable (${state.liveError}) · showing daily snapshot data and retrying automatically.`
           : state.lastRefreshError
@@ -428,7 +440,7 @@
             : potentiallyStale
               ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
               : state.lastDataRefresh
-                ? "Daily history loaded · fetching the near-live price for the selected stock…"
+                ? `Daily history loaded · fetching the near-live price for the selected stock…${nseSuffix}`
                 : "Connecting to the market data source…";
     }
   }
@@ -1535,9 +1547,14 @@
           + ((state.sectorScoreMap?.get(extractSectorName(r)) || 0) / 2)) * 10) / 10
       });
     }
-    // Day % from TradingView (shard prev-close can be stale after corporate actions)
+    // Day % from NSE official snapshot, TradingView fallback
+    // (shard prev-close can be stale after corporate actions)
     try {
-      const quotes = await fetchTradingViewQuotes(out.map((s) => s.s + ".NS"));
+      const quotes = nseLiveQuotes(out.map((s) => s.s + ".NS"));
+      const missing = out.map((s) => s.s + ".NS").filter((sym) => !quotes.has(sym));
+      if (missing.length) {
+        (await fetchTradingViewQuotes(missing)).forEach((q, sym) => quotes.set(sym, q));
+      }
       for (const s of out) {
         const q = quotes.get(s.s + ".NS");
         if (q && q.changePct != null) { s.p = Math.round(q.changePct * 100) / 100; s.c = q.price; }
@@ -2250,6 +2267,60 @@
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  // Official NSE snapshot (data/nse-live.json), refreshed by a GitHub
+  // workflow calling NSE's MCP server. Same-origin file because the MCP
+  // endpoint's CORS only allows NSE domains. TradingView stays as fallback.
+  function nseLiveIsFresh() {
+    const t = Date.parse(state.nseLive?.updatedAt || "");
+    if (!Number.isFinite(t)) return false;
+    const ageMs = Date.now() - t;
+    if (getIstClock().regularHours) return ageMs < 60 * 60 * 1000;
+    return ageMs < 4 * 24 * 60 * 60 * 1000;
+  }
+
+  async function fetchNseLive() {
+    try {
+      const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-cache" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.quotes || !Object.keys(data.quotes).length) return;
+      state.nseLive = data;
+      renderFeedDiagnostics();
+    } catch {}
+  }
+
+  // Map of "SYMBOL.NS" -> quote in the same shape fetchTradingViewQuotes
+  // returns, for symbols present in the fresh NSE snapshot.
+  function nseLiveQuotes(symbols) {
+    const out = new Map();
+    if (!nseLiveIsFresh() || !getIstClock().regularHours) return out;
+    const sessionDate = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+    for (const symbol of symbols) {
+      const base = String(symbol || "").replace(/\.(NS|BO)$/, "");
+      const q = state.nseLive.quotes[base];
+      if (!Array.isArray(q) || !(q[0] > 0)) continue;
+      const [ltp, open, high, low, , changePct, volume] = q;
+      out.set(symbol, {
+        symbol,
+        price: ltp,
+        changePct: Number.isFinite(changePct) ? changePct : null,
+        bars: [{
+          time: sessionDate,
+          open: open > 0 ? open : ltp,
+          high: high > 0 ? high : ltp,
+          low: low > 0 ? low : ltp,
+          close: ltp,
+          adjClose: ltp,
+          volume: volume || 0
+        }],
+        sessionDate,
+        fetchedAt: new Date(state.nseLive.updatedAt),
+        source: "NSE official"
+      });
+    }
+    return out;
   }
 
   function aggregateYahooIntraday(symbol, json) {
@@ -4870,12 +4941,18 @@
       if (getIstClock().regularHours) {
         try {
           const symbols = targets.map((t) => t.symbol);
-          for (let i = 0; i < symbols.length; i += 500) {
-            const batch = await fetchTradingViewQuotes(symbols.slice(i, i + 500));
+          await fetchNseLive();
+          nseLiveQuotes(symbols).forEach((q, sym) => liveQuotes.set(sym, q));
+          const nseCount = liveQuotes.size;
+          const missing = symbols.filter((s) => !liveQuotes.has(s));
+          for (let i = 0; i < missing.length; i += 500) {
+            const batch = await fetchTradingViewQuotes(missing.slice(i, i + 500));
             batch.forEach((q, sym) => liveQuotes.set(sym, q));
           }
           if (statusTextEl && liveQuotes.size) {
-            statusTextEl.textContent = `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila`;
+            statusTextEl.textContent = nseCount
+              ? `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila (${nseCount} NSE official)`
+              : `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila`;
           }
         } catch {}
       }
@@ -5208,6 +5285,8 @@
   } catch {}
   restoreSavedRadar().then(() => setTimeout(maybeAutoScan, 2500)).catch(() => setTimeout(maybeAutoScan, 2500));
   setInterval(maybeAutoScan, 15 * 60 * 1000);
+  fetchNseLive();
+  setInterval(() => { if (getIstClock().regularHours) fetchNseLive(); }, 5 * 60 * 1000);
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
