@@ -5015,8 +5015,12 @@
     state.timeframe = savedPrefs.timeframe;
   }
   if (typeof savedPrefs?.visibleDays === "number" && savedPrefs.visibleDays > 0) {
-    state.visibleDays = savedPrefs.visibleDays > 252 ? 130 : savedPrefs.visibleDays;
-    if (state.visibleDays === 130) state.timeframe = "D";
+    // Migrate old 3M/6M/1Y saves to Daily/Yearly; keep Weekly/Monthly as-is.
+    if (state.timeframe === "W" || state.timeframe === "M") {
+      state.visibleDays = 2600;
+    } else {
+      state.visibleDays = savedPrefs.visibleDays >= 252 ? 252 : 130;
+    }
   }
   document.querySelectorAll(".tf-btn").forEach((b) => {
     const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;
