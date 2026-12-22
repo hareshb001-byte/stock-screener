@@ -3670,7 +3670,8 @@
         }
         // Consolidation tight-range box (Haresh reference image): dashed
         // teal box around recent small tight candles above a rising 20 EMA.
-        // Only draws on a genuine tight range — loose/choppy = no box.
+        // Genuine base only (~11% of universe; ALIVUS-type 12% linear
+        // bases included) — loose/choppy/downtrend = no box.
         if (!isWeekly && !isMonthly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
@@ -3679,11 +3680,12 @@
           let ema = bars[0].close;
           const emaArr = bars.map((b) => (ema = b.close * k + ema * (1 - k)));
           const emaRising = emaArr[n - 1] > emaArr[n - 6];
+          const sma50 = bars.slice(-50).reduce((sum, b) => sum + b.close, 0) / 50;
           let best = null;
           // Window ends at last bar (still consolidating) or one before
           // (last candle = breakout candle outside the box).
           for (const end of [n - 1, n - 2]) {
-            for (let len = 15; len >= 5; len--) {
+            for (let len = 20; len >= 5; len--) {
               const win = bars.slice(end - len + 1, end + 1);
               const hi = Math.max(...win.map((b) => b.high));
               const lo = Math.min(...win.map((b) => b.low));
@@ -3691,9 +3693,10 @@
               const rangePctC = mid > 0 ? ((hi - lo) / mid) * 100 : 99;
               const avgCandle = win.reduce((s, b) => s + ((b.high - b.low) / b.close) * 100, 0) / len;
               const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
-              const maxRange = len <= 7 ? 7 : 9;
-              if (rangePctC > maxRange || avgCandle > 2.6 || drift > 4.5) continue;
-              if (!emaRising || win[len - 1].close < emaArr[end] * 0.99) continue;
+              const maxRange = len <= 7 ? 10 : 12;
+              if (rangePctC > maxRange || avgCandle > 3.4 || drift > 7) continue;
+              if (!emaRising || win[len - 1].close < emaArr[end] * 0.98) continue;
+              if (bars[n - 1].close < sma50 * 0.97) continue;
               const breakout = end === n - 2 && bars[n - 1].close > hi * 1.003 && bars[n - 1].close > bars[n - 1].open;
               if (end === n - 2 && !breakout) continue;
               const score = len * 1.2 - rangePctC + (breakout ? 3 : 0);
