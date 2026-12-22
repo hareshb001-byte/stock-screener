@@ -57,7 +57,7 @@
     radarSaveMeta: null,
     radarSaveError: "",
     timeframe: "D",
-    visibleDays: 130,
+    visibleDays: 100,
     drawMode: "none",
     draftTrendStart: null,
     mainChart: null,
@@ -3368,6 +3368,12 @@
     takeawayEl.textContent = studyBox.takeaway;
   }
 
+  function syncTimeframeButtons() {
+    document.querySelectorAll(".tf-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tf === state.timeframe);
+    });
+  }
+
   function applyMinerviniTechnicalSetup(event) {
     state.minerviniTech = !state.minerviniTech;
     event?.currentTarget?.classList.toggle("min-tech-on", state.minerviniTech);
@@ -3386,14 +3392,9 @@
       if (el) el.checked = true;
     }
 
-    state.timeframe = "D";
-    state.visibleDays = state.minerviniTech ? 252 : 130;
+    // Minervini Technical sirf drawing/toggles badalta hai, timeframe nahi.
     saveCurrentViewPrefs();
-
-    document.querySelectorAll(".tf-btn").forEach((b) => {
-      const isActive = b.dataset.tf === "D" && Number(b.dataset.days) === state.visibleDays;
-      b.classList.toggle("active", isActive);
-    });
+    syncTimeframeButtons();
 
     if (state.analysis) {
       renderCharts(state.analysis);
@@ -3513,6 +3514,7 @@
       return out;
     }
 
+    const barsToShow = isYearly || isMonthly ? displayBars.length : isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
     const chart = LightweightCharts.createChart(mainContainer, {
       layout: {
         background: { color: "#0a0a0a" },
@@ -3533,7 +3535,7 @@
         borderColor: "rgba(42, 46, 57, 0.6)",
         scaleMargins: { top: 0.04, bottom: 0.12 }
       },
-      timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(4, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(30, state.visibleDays || 130))), minBarSpacing: 2.5 }
+      timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(3, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(10, Math.min(barsToShow, displayBars.length)))), minBarSpacing: 2.5 }
     });
     state.mainChart = chart;
 
@@ -3733,7 +3735,6 @@
       topTicker.innerHTML = `<strong>${escapeHtml(String(a.symbol).replace(".NS", ""))}</strong> · 12M · ${displayBars.length} yearly candles${yearlyLoading ? " · history load ho raha hai…" : ""}`;
       topTicker.classList.remove("hidden");
     }
-    const barsToShow = isYearly ? displayBars.length : isMonthly ? Math.ceil(state.visibleDays / 21) : isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
     if (displayBars.length > barsToShow) {
       chart.timeScale().setVisibleLogicalRange({
         from: displayBars.length - barsToShow,
@@ -4624,9 +4625,8 @@
 
   document.querySelectorAll(".tf-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tf-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       state.timeframe = btn.dataset.tf;
+      syncTimeframeButtons();
       state.visibleDays = Number(btn.dataset.days);
       saveCurrentViewPrefs();
       if (state.analysis) renderCharts(state.analysis);
@@ -5255,18 +5255,15 @@
   }
   if (typeof savedPrefs?.visibleDays === "number" && savedPrefs.visibleDays > 0) {
     // Migrate old 3M/6M/1Y saves to Daily/Yearly; keep Weekly/Monthly as-is.
-    if (state.timeframe === "W" || state.timeframe === "M") {
-      state.visibleDays = 2600;
-    } else if (state.timeframe === "Y") {
-      state.visibleDays = 9999;
+    if (state.timeframe === "W") {
+      state.visibleDays = 300; // ~60 weekly candles
+    } else if (state.timeframe === "M" || state.timeframe === "Y") {
+      state.visibleDays = 9999; // fit all monthly/yearly candles
     } else {
-      state.visibleDays = savedPrefs.visibleDays >= 252 ? 252 : 130;
+      state.visibleDays = 100; // phone-sane daily window
     }
   }
-  document.querySelectorAll(".tf-btn").forEach((b) => {
-    const match = b.dataset.tf === state.timeframe && Number(b.dataset.days) === state.visibleDays;
-    b.classList.toggle("active", Boolean(match));
-  });
+  syncTimeframeButtons();
   if (savedPrefs?.toggles) {
     Object.entries(savedPrefs.toggles).forEach(([id, on]) => {
       const el = document.getElementById(id);
