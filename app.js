@@ -2777,6 +2777,48 @@
   }
 
 
+
+  // SEPA "E" — Earnings: TradingView fundamentals (verified columns), cached 1 din.
+  async function renderEarnings(symbol) {
+    const el = document.getElementById("verdictEarnings");
+    if (!el) return;
+    const clean = String(symbol || "").replace(".NS", "");
+    const cacheKey = "bullopediaEarnings_" + clean;
+    let d = null;
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached && Date.now() - cached.at < 24 * 60 * 60 * 1000) d = cached.data;
+    } catch {}
+    if (!d) {
+      try {
+        const ticker = tradingViewTicker(symbol);
+        const res = await fetch("https://scanner.tradingview.com/india/scan", {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({
+            symbols: { tickers: [ticker], query: { types: [] } },
+            columns: ["total_revenue_yoy_growth_ttm", "net_income_yoy_growth_ttm", "earnings_per_share_diluted_ttm", "return_on_equity", "price_earnings_ttm"]
+          })
+        });
+        const json = await res.json();
+        const row = json?.data?.[0]?.d;
+        if (row) {
+          d = { sales: row[0], profit: row[1], eps: row[2], roe: row[3], pe: row[4] };
+          try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), data: d })); } catch {}
+        }
+      } catch {}
+    }
+    if (state.symbol !== symbol) return;
+    if (!d || (d.sales == null && d.profit == null)) {
+      el.innerHTML = `<span class="muted-note">📈 Earnings (SEPA E): data nahi mila</span>`;
+      return;
+    }
+    const fmt = (v) => v == null ? "--" : `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}%`;
+    const strong = (d.sales ?? -99) >= 20 && (d.profit ?? -99) >= 20;
+    const ok = (d.sales ?? -99) >= 10 && (d.profit ?? -99) >= 10;
+    const chip = strong ? "🟢 Earnings Strong" : ok ? "🟠 Earnings Theek" : "🔴 Earnings Kamzor";
+    el.innerHTML = `<strong>${chip}</strong> · Sales growth ${fmt(d.sales)} · Profit growth ${fmt(d.profit)}${d.eps != null ? ` · EPS ₹${Number(d.eps).toFixed(1)}` : ""}${d.roe != null ? ` · ROE ${Number(d.roe).toFixed(1)}%` : ""} <span class="muted-note">(saal-dar-saal, TTM)</span>`;
+  }
   function renderVerdictCard(a, rsRank) {
     const grid = document.getElementById("verdictGrid");
     if (!grid) return;
@@ -2794,6 +2836,7 @@
       { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" }
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
+    renderEarnings(a.symbol);
   }
   function renderHero(a) {
     document.getElementById("heroSymbol").textContent = a.symbol;
