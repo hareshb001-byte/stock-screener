@@ -548,6 +548,86 @@
     return Array.from(map.values());
   }
 
+  function toYearlyBars(dailyBars) {
+    if (!Array.isArray(dailyBars) || !dailyBars.length) return [];
+    const map = new Map();
+    for (const b of dailyBars) {
+      if (!b?.time) continue;
+      const yearKey = String(b.time).slice(0, 4) + "-01-01";
+      const existing = map.get(yearKey);
+      if (!existing) {
+        map.set(yearKey, { time: yearKey, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 });
+      } else {
+        existing.high = Math.max(existing.high, b.high);
+        existing.low = Math.min(existing.low, b.low);
+        existing.close = b.close;
+        existing.volume += b.volume || 0;
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  const yearlyBarsCache = new Map();
+  const yearlyFetchInFlight = new Set();
+
+  function mergeYearlyWithLocal(yearlyBars, dailyBars) {
+    const local = toYearlyBars(dailyBars);
+    if (!local.length) return yearlyBars;
+    const map = new Map(yearlyBars.map((b) => [b.time, { ...b }]));
+    for (const lb of local) {
+      const existing = map.get(lb.time);
+      if (!existing) {
+        map.set(lb.time, lb);
+      } else if (lb.time === local[local.length - 1].time) {
+        // Current year: local daily data is fresher (near-live merged).
+        existing.high = Math.max(existing.high, lb.high);
+        existing.low = Math.min(existing.low, lb.low);
+        existing.close = lb.close;
+        existing.volume = Math.max(existing.volume || 0, lb.volume || 0);
+      }
+    }
+    return Array.from(map.values()).sort((x, y) => (x.time < y.time ? -1 : 1));
+  }
+
+  async function fetchYearlyHistory(symbol) {
+    const clean = String(symbol || "").replace(/\.NS$/i, "").replace(/\.BO$/i, "");
+    if (!clean || yearlyFetchInFlight.has(clean)) return;
+    yearlyFetchInFlight.add(clean);
+    try {
+      const cacheKey = `bullopediaYearly_${clean}`;
+      try {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+        if (cached?.bars?.length > 2 && cached.date === new Date().toISOString().slice(0, 10)) {
+          yearlyBarsCache.set(clean, cached.bars);
+          return;
+        }
+      } catch {}
+      const to = new Date().toISOString().slice(0, 10);
+      const res = await fetch(`https://api.tejhq.dev/v1/ohlcv/nse/${encodeURIComponent(clean)}?from=1990-01-01&to=${to}`);
+      if (!res.ok) throw new Error(`yearly history ${res.status}`);
+      const json = await res.json();
+      const rows = (json?.data || []).map((r) => ({
+        time: r.date, open: Number(r.open), high: Number(r.high),
+        low: Number(r.low), close: Number(r.close), volume: Number(r.volume || 0)
+      })).filter((r) => r.time && isFinite(r.close));
+      const yearly = toYearlyBars(rows);
+      if (yearly.length > 2) {
+        yearlyBarsCache.set(clean, yearly);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ date: to, bars: yearly }));
+        } catch {}
+      }
+    } catch {
+      // Fallback stays: yearly candles aggregated from local daily data.
+    } finally {
+      yearlyFetchInFlight.delete(clean);
+      if (state.timeframe === "Y" && state.analysis &&
+          String(state.symbol || "").replace(/\.NS$/i, "") === clean) {
+        renderCharts(state.analysis);
+      }
+    }
+  }
+
   function calcEmaLast(values, period) {
     if (!Array.isArray(values) || values.length < period) return null;
     const k = 2 / (period + 1);
@@ -3221,12 +3301,27 @@
     const tf = state.timeframe;
     const isWeekly = tf === "W";
     const isMonthly = tf === "M";
+    const isYearly = tf === "Y";
     const dailyBars = state.dailyBars;
-    const displayBars = isMonthly
-      ? toMonthlyBars(dailyBars)
-      : isWeekly
-      ? window.MinerviniEngine.toWeeklyBars(dailyBars)
-      : dailyBars;
+    let yearlyLoading = false;
+    let displayBars;
+    if (isYearly) {
+      const cleanSym = String(state.symbol || a.symbol || "").replace(/\.NS$/i, "");
+      const cachedYearly = yearlyBarsCache.get(cleanSym);
+      if (cachedYearly?.length) {
+        displayBars = mergeYearlyWithLocal(cachedYearly, dailyBars);
+      } else {
+        displayBars = toYearlyBars(dailyBars);
+        yearlyLoading = true;
+        fetchYearlyHistory(state.symbol || a.symbol);
+      }
+    } else {
+      displayBars = isMonthly
+        ? toMonthlyBars(dailyBars)
+        : isWeekly
+        ? window.MinerviniEngine.toWeeklyBars(dailyBars)
+        : dailyBars;
+    }
     if (!displayBars.length) return;
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
@@ -3338,16 +3433,16 @@
       }))
     );
 
-    const ema10Period = isMonthly ? 1 : isWeekly ? 2 : 10;
-    const ema20Period = isMonthly ? 2 : isWeekly ? 4 : 20;
-    const sma50Period = isMonthly ? 3 : isWeekly ? 10 : 50;
-    const sma150Period = isMonthly ? 7 : isWeekly ? 30 : 150;
-    const sma200Period = isMonthly ? 10 : isWeekly ? 40 : 200;
+    const ema10Period = isYearly ? 2 : isMonthly ? 1 : isWeekly ? 2 : 10;
+    const ema20Period = isYearly ? 3 : isMonthly ? 2 : isWeekly ? 4 : 20;
+    const sma50Period = isYearly ? 5 : isMonthly ? 3 : isWeekly ? 10 : 50;
+    const sma150Period = isYearly ? 8 : isMonthly ? 7 : isWeekly ? 30 : 150;
+    const sma200Period = isYearly ? 10 : isWeekly ? 40 : isMonthly ? 10 : 200;
 
     if (document.getElementById("togVolAvg")?.checked) {
       const volAvgOut = [];
       let vSum = 0;
-      const vp = isMonthly ? 3 : isWeekly ? 10 : 50;
+      const vp = isYearly ? 5 : isMonthly ? 3 : isWeekly ? 10 : 50;
       for (let i = 0; i < displayBars.length; i++) {
         vSum += displayBars[i].volume;
         if (i >= vp) vSum -= displayBars[i - vp].volume;
@@ -3402,7 +3497,7 @@
     const showStageHist = Boolean(document.getElementById("togStageMarkers")?.checked);
     const allMarkers = [];
 
-    if (showStageHist && !isWeekly && !isMonthly && window.MinerviniEngine.computeHistoricalMarkers) {
+    if (showStageHist && !isWeekly && !isMonthly && !isYearly && window.MinerviniEngine.computeHistoricalMarkers) {
       const s50Arr = new Array(displayBars.length).fill(null);
       const s150Arr = new Array(displayBars.length).fill(null);
       const s200Arr = new Array(displayBars.length).fill(null);
@@ -3446,7 +3541,7 @@
         });
       }
 
-      if (!isClean && !isWeekly && !isMonthly && a.vcp.contractions.length) {
+      if (!isClean && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           allMarkers.push({
             time: c.troughTime,
@@ -3473,7 +3568,7 @@
       candleSeries.setMarkers(dedupMarkers);
     }
 
-    const tfTag = isMonthly ? "M" : isWeekly ? "W" : "D";
+    const tfTag = isYearly ? "12M" : isMonthly ? "M" : isWeekly ? "W" : "D";
     const lastDisp = displayBars[displayBars.length - 1];
     studyBanner?.classList.add("hidden");
     if (isClean && lastDisp) {
@@ -3501,7 +3596,11 @@
       }
     }
 
-    const barsToShow = isMonthly ? Math.ceil(state.visibleDays / 21) : isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
+    if (isYearly && topTicker) {
+      topTicker.innerHTML = `<strong>${escapeHtml(String(a.symbol).replace(".NS", ""))}</strong> · 12M · ${displayBars.length} yearly candles${yearlyLoading ? " · history load ho raha hai…" : ""}`;
+      topTicker.classList.remove("hidden");
+    }
+    const barsToShow = isYearly ? displayBars.length : isMonthly ? Math.ceil(state.visibleDays / 21) : isWeekly ? Math.ceil(state.visibleDays / 5) : state.visibleDays;
     if (displayBars.length > barsToShow) {
       chart.timeScale().setVisibleLogicalRange({
         from: displayBars.length - barsToShow,
@@ -3543,7 +3642,7 @@
         `);
       }
 
-      if (!isClean && isStage2 && !isWeekly && !isMonthly) {
+      if (!isClean && isStage2 && !isWeekly && !isMonthly && !isYearly) {
         const trendLine = calcSma(displayBars, 50);
         const startIndex = Math.max(0, trendLine.length - state.visibleDays);
         const endIndex = Math.min(trendLine.length - 1, startIndex + Math.max(8, Math.round(state.visibleDays * 0.2)));
@@ -3587,7 +3686,7 @@
         pivot > 0 &&
         lastClose >= pivot &&
         volumeRatio >= 1.35;
-      if (!isClean && !isWeekly && !isMonthly && triggerActive) {
+      if (!isClean && !isWeekly && !isMonthly && !isYearly && triggerActive) {
         const lastBar = displayBars[displayBars.length - 1];
         const x = chart.timeScale().timeToCoordinate(lastBar.time);
         const y = candleSeries.priceToCoordinate(lastBar.high);
@@ -3679,7 +3778,7 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        if (!isWeekly && !isMonthly && displayBars.length > 60) {
+        if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
           // 20 EMA (rising check) from closes
@@ -3798,7 +3897,7 @@
       }
 
       // Supply zone: prior 52-week high area price has not cleared yet.
-      if (!isWeekly && !isMonthly && displayBars.length > 60) {
+      if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
         const lookback = displayBars.slice(-252, -5);
         const zoneTop = Math.max(...lookback.map((b) => b.high));
         const lastCloseNow = displayBars[displayBars.length - 1].close;
@@ -3840,7 +3939,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && a.vcp.contractions && a.vcp.contractions.length) {
+      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -3858,7 +3957,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
+      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -4102,13 +4201,13 @@
       }
 
       const initRange = chart.timeScale().getVisibleLogicalRange();
-      if (initRange && !isWeekly && !isMonthly) {
+      if (initRange && !isWeekly && !isMonthly && !isYearly) {
         rsChart.timeScale().setVisibleLogicalRange(initRange);
       } else {
         rsChart.timeScale().fitContent();
       }
 
-      if (!isWeekly && !isMonthly) {
+      if (!isWeekly && !isMonthly && !isYearly) {
         let syncing = false;
         chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
           if (syncing || !range) return;
@@ -5011,13 +5110,15 @@
   });
 
   const savedPrefs = loadCurrentViewPrefs();
-  if (savedPrefs?.timeframe && ["D", "W", "M"].includes(savedPrefs.timeframe)) {
+  if (savedPrefs?.timeframe && ["D", "W", "M", "Y"].includes(savedPrefs.timeframe)) {
     state.timeframe = savedPrefs.timeframe;
   }
   if (typeof savedPrefs?.visibleDays === "number" && savedPrefs.visibleDays > 0) {
     // Migrate old 3M/6M/1Y saves to Daily/Yearly; keep Weekly/Monthly as-is.
     if (state.timeframe === "W" || state.timeframe === "M") {
       state.visibleDays = 2600;
+    } else if (state.timeframe === "Y") {
+      state.visibleDays = 9999;
     } else {
       state.visibleDays = savedPrefs.visibleDays >= 252 ? 252 : 130;
     }
