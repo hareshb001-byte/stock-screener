@@ -3668,6 +3668,59 @@
             <text x="${(Math.max(0, x1) + 6).toFixed(1)}" y="${(y1 - 6).toFixed(1)}" fill="#fb923c" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${linear ? "Linear Base" : "Choppy Base"} ${rangePct.toFixed(0)}%</text>
           `);
         }
+        // Consolidation tight-range box (Haresh reference image): dashed
+        // teal box around recent small tight candles above a rising 20 EMA.
+        // Only draws on a genuine tight range — loose/choppy = no box.
+        if (!isWeekly && !isMonthly && displayBars.length > 60) {
+          const bars = displayBars;
+          const n = bars.length;
+          // 20 EMA (rising check) from closes
+          const k = 2 / 21;
+          let ema = bars[0].close;
+          const emaArr = bars.map((b) => (ema = b.close * k + ema * (1 - k)));
+          const emaRising = emaArr[n - 1] > emaArr[n - 6];
+          let best = null;
+          // Window ends at last bar (still consolidating) or one before
+          // (last candle = breakout candle outside the box).
+          for (const end of [n - 1, n - 2]) {
+            for (let len = 15; len >= 5; len--) {
+              const win = bars.slice(end - len + 1, end + 1);
+              const hi = Math.max(...win.map((b) => b.high));
+              const lo = Math.min(...win.map((b) => b.low));
+              const mid = (hi + lo) / 2;
+              const rangePctC = mid > 0 ? ((hi - lo) / mid) * 100 : 99;
+              const avgCandle = win.reduce((s, b) => s + ((b.high - b.low) / b.close) * 100, 0) / len;
+              const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
+              const maxRange = len <= 7 ? 7 : 9;
+              if (rangePctC > maxRange || avgCandle > 2.6 || drift > 4.5) continue;
+              if (!emaRising || win[len - 1].close < emaArr[end] * 0.99) continue;
+              const breakout = end === n - 2 && bars[n - 1].close > hi * 1.003 && bars[n - 1].close > bars[n - 1].open;
+              if (end === n - 2 && !breakout) continue;
+              const score = len * 1.2 - rangePctC + (breakout ? 3 : 0);
+              if (!best || score > best.score) best = { start: end - len + 1, end, hi, lo, rangePctC, breakout, score };
+            }
+          }
+          if (best) {
+            const cx1 = chart.timeScale().logicalToCoordinate(best.start);
+            const cx2 = chart.timeScale().logicalToCoordinate(best.end);
+            const cy1 = candleSeries.priceToCoordinate(best.hi);
+            const cy2 = candleSeries.priceToCoordinate(best.lo);
+            if (cx1 != null && cx2 != null && cy1 != null && cy2 != null && cx2 > cx1 + 18) {
+              const pad = 7;
+              svgParts.push(`
+                <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1.6" stroke-dasharray="6 4" />
+                <text x="${Math.max(2, cx1 - pad).toFixed(1)}" y="${(cy1 - pad - 5).toFixed(1)}" fill="#2dd4bf" font-size="10.5" font-weight="800" letter-spacing="0.6" font-family="-apple-system, Segoe UI, sans-serif">CONSOLIDATION · ${best.rangePctC.toFixed(1)}% tight</text>
+              `);
+              if (best.breakout) {
+                const bx = chart.timeScale().logicalToCoordinate(n - 1);
+                const by = candleSeries.priceToCoordinate(bars[n - 1].high);
+                if (bx != null && by != null) {
+                  svgParts.push(`<text x="${Math.min(plotRight - 4, bx).toFixed(1)}" y="${(by - 10).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="10.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">BREAKOUT ↑</text>`);
+                }
+              }
+            }
+          }
+        }
         const recent = displayBars.slice(-15);
         let mother = recent[0];
         recent.forEach((b) => { if (b.high - b.low > mother.high - mother.low) mother = b; });
