@@ -1634,6 +1634,32 @@
   }
 
 
+
+  function renderSectorHeatmap(sectors) {
+    const wrap = document.getElementById("sectorHeatmap");
+    const grid = document.getElementById("heatmapGrid");
+    if (!wrap || !grid) return;
+    const list = (sectors || []).filter((s) => s._count >= 8).slice(0, 24);
+    if (list.length < 4) { wrap.hidden = true; return; }
+    const short = (name) => {
+      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Metals & Mining": "Metals", "Healthcare": "Health" };
+      return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 12);
+    };
+    const heat = (score) => score >= 55 ? "hot" : score >= 45 ? "warm" : score >= 35 ? "cool" : "cold";
+    grid.innerHTML = list.map((s) => `
+      <button type="button" class="heat-tile heat-${heat(s._scoreNum)}" data-heat-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}">
+        <span class="heat-name">${escapeHtml(short(s._baseName))}</span>
+        <span class="heat-meta">${s._scoreNum}${s.rs3m ? " · RS " + s.rs3m : ""}</span>
+      </button>`).join("");
+    wrap.hidden = false;
+    grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
+      tile.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
+        document.getElementById("bullopediaIntelligencePanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
   function syncBullopediaIntelligence() {
     renderMarketGate();
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
@@ -1641,6 +1667,7 @@
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
     state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
     renderStrongSectors(sectors);
+    renderSectorHeatmap(sectors);
     renderStage2();
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 

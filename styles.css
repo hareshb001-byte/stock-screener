@@ -2995,3 +2995,34 @@ button:active, .chip-btn:active, .hero-chip:active, .bullopedia-tab-btn:active,
   .market-gate.gate-success, .market-gate.gate-warning, .market-gate.gate-danger,
   .bp-breakout-row, .bp-breakout-row .bp-status-good { animation: none !important; }
 }
+
+/* ===== Sector Heatmap tile (Haresh choice, 23 Dec) ===== */
+.sector-heatmap {
+  background: linear-gradient(165deg, #1d1d1d, #121212);
+  border: 1px solid rgba(245,183,60,.22);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 14px 30px rgba(0,0,0,.45);
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+.heatmap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 12px; }
+.heat-tile {
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 13px;
+  padding: 9px 6px;
+  min-height: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  cursor: pointer; color: #fff; font: inherit;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 6px 14px rgba(0,0,0,.35);
+  transition: transform .12s ease, filter .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.heat-tile:active { transform: scale(.97); filter: brightness(1.15); }
+.heat-hot { background: linear-gradient(160deg, #15803d, #14532d); }
+.heat-warm { background: linear-gradient(160deg, #a16207, #713f12); }
+.heat-cool { background: linear-gradient(160deg, #9a3412, #7c2d12); }
+.heat-cold { background: linear-gradient(160deg, #991b1b, #450a0a); }
+.heat-name { font-size: 11.5px; font-weight: 800; line-height: 1.15; text-align: center; word-break: break-word; }
+.heat-meta { font-size: 10px; font-weight: 700; opacity: .88; white-space: nowrap; }
+@media (max-width: 380px) { .heatmap-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .heat-tile { transition: none; } .heat-tile:active { transform: none; } }
