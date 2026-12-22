@@ -488,7 +488,7 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togPatterns", "togStageMarkers"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -3652,6 +3652,10 @@
       // Bullopedia Technical drawing: linear base box, mother candle,
       // volume dry-up / accumulation labels from the framework notes.
       if (state.bullopediaTech && displayBars.length > 40) {
+        // Linear / Choppy Base box+label — tools toggle (default ON).
+        // OFF hides only this box; consolidation/supply/mother candle stay.
+        const showBaseBox = document.getElementById("togBaseBox")?.checked !== false;
+        if (showBaseBox) {
         const baseBars = displayBars.slice(-30);
         const baseHigh = Math.max(...baseBars.map((b) => b.high));
         const baseLow = Math.min(...baseBars.map((b) => b.low));
@@ -3667,6 +3671,7 @@
             <rect x="${Math.max(0, x1).toFixed(1)}" y="${y1.toFixed(1)}" width="${(Math.min(plotRight, x2) - Math.max(0, x1)).toFixed(1)}" height="${Math.max(4, y2 - y1).toFixed(1)}" fill="rgba(249,115,22,0.06)" stroke="rgba(249,115,22,0.65)" stroke-width="1" stroke-dasharray="5 4" />
             <text x="${(Math.max(0, x1) + 6).toFixed(1)}" y="${(y1 - 6).toFixed(1)}" fill="#fb923c" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${linear ? "Linear Base" : "Choppy Base"} ${rangePct.toFixed(0)}%</text>
           `);
+        }
         }
         // Consolidation tight-range box (Haresh reference image): dashed
         // teal box around recent small tight candles above a rising 20 EMA.
@@ -4454,7 +4459,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togPatterns", "togStageMarkers"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
