@@ -5006,6 +5006,7 @@
             })
           );
           await persistRadarCheckpoint("running");
+          await new Promise((r) => setTimeout(r, 0));
           if (!state._lastScanSync || Date.now() - state._lastScanSync > 2500) {
             state._lastScanSync = Date.now();
             renderRadarTable();
@@ -5283,13 +5284,32 @@
     const savedStage2 = JSON.parse(localStorage.getItem("bullopediaStage2Cache") || "null");
     if (savedStage2?.stocks?.length) paintStage2(savedStage2.stocks, savedStage2.label || "");
   } catch {}
-  restoreSavedRadar().then(() => setTimeout(maybeAutoScan, 2500)).catch(() => setTimeout(maybeAutoScan, 2500));
+  const whenIdle = (fn, timeout) => {
+    if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout });
+    else setTimeout(fn, Math.min(timeout, 4000));
+  };
+  // Speed: saved Stage 2/radar pehle dikhe, bhari shard scan idle mein chale.
+  // Hidden tab / data-saver / bahut slow net par auto-scan roko (manual scan hamesha chalega).
+  const autoScanBlocked = () => {
+    const c = navigator.connection || {};
+    return document.hidden || c.saveData || /(^|-)2g$/.test(c.effectiveType || "");
+  };
+  const scheduleAutoScan = () => whenIdle(() => {
+    if (autoScanBlocked()) {
+      document.addEventListener("visibilitychange", function retry() {
+        if (!document.hidden) { document.removeEventListener("visibilitychange", retry); scheduleAutoScan(); }
+      });
+      return;
+    }
+    maybeAutoScan();
+  }, 9000);
+  restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
   setInterval(maybeAutoScan, 15 * 60 * 1000);
   fetchNseLive();
   setInterval(() => { if (getIstClock().regularHours) fetchNseLive(); }, 5 * 60 * 1000);
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
-  ensureNseUniverse();
+  whenIdle(() => ensureNseUniverse(), 6000);
   loadAndAnalyze(bootSym);
 })();
