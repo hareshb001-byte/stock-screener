@@ -1,0 +1,43 @@
+name: NSE MCP live data
+on:
+  schedule:
+    - cron: "45 3 * * 1-5"
+    - cron: "*/15 4-9 * * 1-5"
+    - cron: "0,15,30 10 * * 1-5"
+    - cron: "15 11 * * 1-5"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nse-mcp-live
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Fetch NSE MCP quotes
+        run: node scripts/fetch-nse-mcp.mjs
+      - name: Commit if quotes changed
+        run: |
+          if ! python3 - <<'PY'
+          import json, subprocess, sys
+          try:
+              old = json.loads(subprocess.check_output(["git", "show", "HEAD:data/nse-live.json"]))
+          except Exception:
+              old = {}
+          new = json.load(open("data/nse-live.json"))
+          changed = old.get("quotes") != new.get("quotes") or old.get("indices") != new.get("indices")
+          print("changed" if changed else "unchanged")
+          sys.exit(0 if changed else 1)
+          PY
+          then echo "No quote change, skipping commit"; git checkout -- data/nse-live.json; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/nse-live.json
+          git commit -m "NSE MCP live data update"
+          git push
