@@ -300,9 +300,12 @@
         break;
       case 'sectors': {
         if (state.selectedSector) {
-          titleEl.textContent = state.selectedSector;
-          const sectorStocks = state.stocks.filter((r) =>
-            String(r.sector || '').toLowerCase().includes(state.selectedSector.toLowerCase()));
+          const want = state.selectedSector.toLowerCase();
+          const sectorStocks = state.stocks.filter((r) => {
+            const sec = String(r.sector || '').toLowerCase();
+            return !!sec && (sec === want || sec.includes(want) || want.includes(sec));
+          });
+          titleEl.textContent = `${state.selectedSector} · ${sectorStocks.length} stocks`;
           contentEl.innerHTML = `<button type="button" class="chip-btn bp-back" id="bpSectorBack">← All sectors</button>`
             + (sectorStocks.length ? renderTable(sectorStocks) : `<p class="muted-note">Is sector ke stocks scan mein nahi mile.</p>`);
           document.getElementById('bpSectorBack')?.addEventListener('click', () => {
@@ -416,7 +419,16 @@
     document.body.classList.add('tab-focus');
     document.querySelectorAll('.bullopedia-tab-btn').forEach((b) =>
       b.classList.toggle('active', b.dataset.bpTab === 'sectors'));
+    document.body.classList.remove('stock-mode');
+    const panel = document.getElementById('bullopediaIntelligencePanel');
+    if (panel) {
+      [...panel.children].forEach((child) => { child.style.display = ''; });
+      const hideBtn = panel.querySelector('[data-hide-toggle]');
+      if (hideBtn) hideBtn.textContent = 'Hide';
+      try { localStorage.setItem('bullopediaHide_bullopediaIntelligencePanel', '0'); } catch {}
+    }
     renderActiveTab();
+    setTimeout(() => panel?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   });
 
   function initTabs() {
