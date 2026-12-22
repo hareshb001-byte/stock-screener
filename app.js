@@ -1344,10 +1344,10 @@
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
-      const status = st.tight ? "VCP TIGHT" : st.buy ? "BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
+      const status = st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
       const tone = st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
       return `
-      <button type="button" class="bp-stock-row" data-stage2-symbol="${escapeHtml(st.s)}">
+      <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
