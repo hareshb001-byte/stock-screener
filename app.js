@@ -581,6 +581,8 @@
 
   const yearlyBarsCache = new Map();
   const yearlyFetchInFlight = new Set();
+  const yearlyFetchFailed = new Set();
+  const yearlyFetchDone = new Set();
 
   function mergeYearlyWithLocal(yearlyBars, dailyBars) {
     const local = toYearlyBars(dailyBars);
@@ -603,14 +605,15 @@
 
   async function fetchYearlyHistory(symbol) {
     const clean = String(symbol || "").replace(/\.NS$/i, "").replace(/\.BO$/i, "");
-    if (!clean || yearlyFetchInFlight.has(clean)) return;
+    if (!clean || yearlyFetchInFlight.has(clean) || yearlyFetchFailed.has(clean) || yearlyFetchDone.has(clean)) return;
     yearlyFetchInFlight.add(clean);
     try {
       const cacheKey = `bullopediaYearly_${clean}`;
       try {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-        if (cached?.bars?.length > 2 && cached.date === new Date().toISOString().slice(0, 10)) {
+        if (cached?.bars?.length && cached.date === new Date().toISOString().slice(0, 10)) {
           yearlyBarsCache.set(clean, cached.bars);
+          yearlyFetchDone.add(clean);
           return;
         }
       } catch {}
@@ -623,14 +626,15 @@
         low: Number(r.low), close: Number(r.close), volume: Number(r.volume || 0)
       })).filter((r) => r.time && isFinite(r.close));
       const yearly = toYearlyBars(rows);
-      if (yearly.length > 2) {
+      yearlyFetchDone.add(clean); // naya IPO ho toh bhi dobara fetch loop nahi
+      if (yearly.length) {
         yearlyBarsCache.set(clean, yearly);
         try {
           localStorage.setItem(cacheKey, JSON.stringify({ date: to, bars: yearly }));
         } catch {}
       }
     } catch {
-      // Fallback stays: yearly candles aggregated from local daily data.
+      yearlyFetchFailed.add(clean); // ek baar fail = ruk jao, local yearly fallback
     } finally {
       yearlyFetchInFlight.delete(clean);
       if (state.timeframe === "Y" && state.analysis &&
@@ -3445,11 +3449,16 @@
       const cleanSym = String(state.symbol || a.symbol || "").replace(/\.NS$/i, "");
       const cachedYearly = yearlyBarsCache.get(cleanSym);
       if (cachedYearly?.length) {
-        displayBars = mergeYearlyWithLocal(cachedYearly, dailyBars);
+        // Study Replay: future yearly candle nahi dikhegi — study saal
+        // se pehle ke saal cache se, study saal local sliced daily se.
+        const cutoff = dailyBars[dailyBars.length - 1]?.time || "";
+        const inStudy = state.fullDailyBars?.length && state.studyIndex < state.fullDailyBars.length - 1;
+        const usable = inStudy ? cachedYearly.filter((b) => b.time < cutoff.slice(0, 4) + "-01-01") : cachedYearly;
+        displayBars = mergeYearlyWithLocal(usable, dailyBars);
       } else {
         displayBars = toYearlyBars(dailyBars);
-        yearlyLoading = true;
-        fetchYearlyHistory(state.symbol || a.symbol);
+        yearlyLoading = !yearlyFetchFailed.has(cleanSym) && !yearlyFetchDone.has(cleanSym);
+        if (yearlyLoading) fetchYearlyHistory(state.symbol || a.symbol);
       }
     } else {
       displayBars = isMonthly
