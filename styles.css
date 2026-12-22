@@ -2798,3 +2798,25 @@ body.clean-tv .main-chart { height: 78vh !important; min-height: 520px; }
 .bullopedia-panel, .card { border-radius: 16px !important; border: 1px solid rgba(255,255,255,.07) !important; }
 .elite-sym { font-size: 15px !important; font-weight: 800 !important; }
 .elite-sub { font-size: 12px !important; color: #a1a1aa !important; }
+
+/* Chart tools compact — chart upar dikhe, tools chhote */
+body.chart-tools-open .chart-toolbar { gap: 6px !important; }
+body.chart-tools-open #drawToolsGroup, body.chart-tools-open .toolbar-group.toggles { gap: 5px !important; }
+body.chart-tools-open .chip-btn, body.chart-tools-open .toggle-chip, body.chart-tools-open .tf-btn {
+  padding: 5px 9px !important; font-size: 12px !important; min-height: 30px !important;
+}
+body.chart-tools-open .sepa-clean-legend {
+  flex-wrap: nowrap !important; overflow-x: auto !important; gap: 10px !important;
+  padding: 6px 8px !important; font-size: 11px !important; scrollbar-width: none;
+}
+body.chart-tools-open .sepa-clean-legend::-webkit-scrollbar { display: none; }
+body.chart-tools-open .sepa-legend-item { white-space: nowrap !important; }
+body.chart-tools-open .study-bar {
+  flex-wrap: nowrap !important; overflow-x: auto !important; gap: 8px !important;
+  padding: 6px 8px !important; scrollbar-width: none;
+}
+body.chart-tools-open .study-bar::-webkit-scrollbar { display: none; }
+body.chart-tools-open .study-left, body.chart-tools-open .study-steps { flex-wrap: nowrap !important; gap: 5px !important; }
+body.chart-tools-open .study-label { white-space: nowrap !important; font-size: 11.5px !important; }
+body.chart-tools-open .study-slider { width: 80px !important; }
+body.chart-tools-open .step-btn { padding: 4px 8px !important; font-size: 11.5px !important; white-space: nowrap !important; }

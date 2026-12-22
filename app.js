@@ -3303,7 +3303,7 @@
       },
       rightPriceScale: {
         borderColor: "rgba(42, 46, 57, 0.6)",
-        scaleMargins: { top: 0.08, bottom: 0.2 }
+        scaleMargins: { top: 0.04, bottom: 0.12 }
       },
       timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(4, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(30, state.visibleDays || 130))), minBarSpacing: 2.5 }
     });
@@ -3314,7 +3314,9 @@
       downColor: "#ef5350",
       borderVisible: false,
       wickUpColor: "#26a69a",
-      wickDownColor: "#ef5350"
+      wickDownColor: "#ef5350",
+      lastValueVisible: false,
+      priceLineVisible: false
     });
     candleSeries.setData(displayBars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close })));
 
@@ -3363,23 +3365,23 @@
 
     // Thick & dark 10 EMA and 20 EMA lines
     if (document.getElementById("togEma10")?.checked) {
-      const e10 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const e10 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e10.setData(calcEma(displayBars, ema10Period));
     }
     if (document.getElementById("togEma20")?.checked) {
-      const e20 = chart.addLineSeries({ color: "#2962ff", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const e20 = chart.addLineSeries({ color: "#2962ff", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e20.setData(calcEma(displayBars, ema20Period));
     }
     if (document.getElementById("togSma50")?.checked) {
-      const s50 = chart.addLineSeries({ color: "#ab47bc", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const s50 = chart.addLineSeries({ color: "#ab47bc", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150")?.checked) {
-      const s150 = chart.addLineSeries({ color: "#ff7043", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const s150 = chart.addLineSeries({ color: "#ff7043", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200")?.checked) {
-      const s200 = chart.addLineSeries({ color: "#787b86", lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      const s200 = chart.addLineSeries({ color: "#787b86", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s200.setData(calcSma(displayBars, sma200Period));
     }
 
@@ -3737,7 +3739,7 @@
         if (my != null && mx != null) {
           svgParts.push(`
             <line x1="${Math.max(0, mx).toFixed(1)}" y1="${my.toFixed(1)}" x2="${plotRight}" y2="${my.toFixed(1)}" stroke="rgba(255,255,255,0.55)" stroke-width="1" stroke-dasharray="2 3" />
-            <text x="${(plotRight - 4).toFixed(1)}" y="${(my - 5).toFixed(1)}" text-anchor="end" fill="#e4e4e7" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
+            <text x="${Math.max(64, Math.min(plotRight - 84, mx)).toFixed(1)}" y="${(my - 16).toFixed(1)}" text-anchor="middle" fill="#e4e4e7" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
           `);
         }
         // EP marker: recent gap-up candle on strong volume.
