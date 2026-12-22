@@ -2934,3 +2934,25 @@ body {
   .app-shell { padding-left: 10px; padding-right: 10px; }
   .card, .bullopedia-panel, .chart-card, .hero { border-radius: 18px !important; }
 }
+
+/* ===== Light animations (Haresh choice, 23 Dec) — GPU only ===== */
+@keyframes bpTileIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.bp-anim-in { animation: bpTileIn .45s cubic-bezier(.22,.8,.32,1) both; animation-delay: var(--bp-d, 0ms); will-change: opacity, transform; }
+@keyframes bpFlashUp { 0% { color: #34d399; } 100% { color: inherit; } }
+@keyframes bpFlashDown { 0% { color: #f87171; } 100% { color: inherit; } }
+.bp-flash-up { animation: bpFlashUp .8s ease-out; }
+.bp-flash-down { animation: bpFlashDown .8s ease-out; }
+button, .chip-btn, .hero-chip, .bullopedia-tab-btn, .toggle-chip, .tf-btn, .bottom-tab {
+  transition: transform .12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active, .chip-btn:active, .hero-chip:active, .bullopedia-tab-btn:active,
+.toggle-chip:active, .tf-btn:active, .bottom-tab:active { transform: scale(.98); }
+.bp-stock-row:active, .elite-row:active { transform: scale(.99); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-anim-in, .bp-flash-up, .bp-flash-down { animation: none !important; }
+  button, .chip-btn, .hero-chip, .bullopedia-tab-btn, .toggle-chip, .tf-btn, .bottom-tab { transition: none; }
+  button:active, .chip-btn:active, .hero-chip:active, .bullopedia-tab-btn:active,
+  .toggle-chip:active, .tf-btn:active, .bottom-tab:active,
+  .bp-stock-row:active, .elite-row:active { transform: none; }
+}
