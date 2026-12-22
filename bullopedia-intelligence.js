@@ -9,7 +9,7 @@
     { key: 'sector', label: 'Sector' },
     { key: 'sectorRank', label: 'Sector Rank' },
     { key: 'rsBenchmark', label: 'RS Benchmark' },
-    { key: 'rsScore', label: 'RS Score' },
+    { key: 'rsScore', label: 'RS Rank (vs Nifty)' },
     { key: 'priorTrendScore', label: 'Prior Trend' },
     { key: 'smoothnessScore', label: 'Smoothness' },
     { key: 'candleRangePct', label: 'Candle Range %' },
@@ -150,7 +150,7 @@
             buyZoneText: 'Near Pivot (0% to +4%)',
             stopText: 'Tight Contraction Low',
             buyAction: s.entryStatus || 'STALK PIVOT',
-            whyReason: `${s.sectorRank ? `Sec #${s.sectorRank}` : 'Top Conviction'} · ${s.rsBenchmark} RS ${s.rsScore ?? '—'}`,
+            whyReason: `${s.sectorRank ? `Sec #${s.sectorRank}` : 'Top Conviction'} · RS Rank ${s.rsScore ?? '—'}`,
           }));
 
     if (badgeEl) {
@@ -339,7 +339,7 @@
                 <span class="elite-rank">${escapeText(sec.rank ?? '—')}</span>
                 <span class="elite-main">
                   <span class="elite-sym">${escapeText(sec._baseName || sec.name)}</span>
-                  <span class="elite-sub">${escapeText(sec.quadrant || '')} · RS 3M ${escapeText(sec.rs3m || '--')} · ${escapeText(sec.above20Ema || '--')} above 20 EMA · tap for stocks</span>
+                  <span class="elite-sub">${escapeText(sec.quadrant || '')} · Sector RS 3M vs Nifty ${escapeText(sec.rs3m || '--')} · ${escapeText(sec.above20Ema || '--')} above 20 EMA · tap for stocks</span>
                 </span>
                 <span class="bp-conviction">${escapeText(sec.score ?? '--')}</span>
               </button>`).join('')}</div>`

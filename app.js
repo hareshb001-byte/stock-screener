@@ -1272,7 +1272,7 @@
           buyZoneText: `₹${pivot.toFixed(1)} – ₹${(pivot * 1.04).toFixed(1)}`,
           stopText: `₹${stop.toFixed(1)}`,
           buyAction,
-          whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · ${rsBenchmark} RS ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct}%`,
+          whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · RS Rank ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct}%`,
           _rankScore: rankScore
         };
       })
@@ -2776,6 +2776,25 @@
     renderTrendTemplate(a);
   }
 
+
+  function renderVerdictCard(a, rsRank) {
+    const grid = document.getElementById("verdictGrid");
+    if (!grid) return;
+    const p = a.mentor?.tradePlan || {};
+    const sig = document.getElementById("verdictSignal");
+    if (sig) sig.textContent = a.buySell?.actionSignal || a.mentor?.verdict || "--";
+    const cells = [
+      { k: "Price", v: fmtInr(a.lastBar.close), c: "var(--accent)" },
+      { k: "Entry (Pivot)", v: p.pivot ? fmtInr(p.pivot) : "--", c: "var(--green)" },
+      { k: "Stop Loss", v: p.stop ? fmtInr(p.stop) : "--", c: "var(--red)" },
+      { k: "Risk", v: p.riskPct != null ? p.riskPct.toFixed(1) + "%" : "--", c: (p.riskPct ?? 99) <= 8 ? "var(--green)" : "var(--amber)" },
+      { k: "RS Rank (vs Nifty)", v: rsRank != null ? rsRank + " / 99" : "--", c: rsRank >= 80 ? "var(--green)" : "var(--text)" },
+      { k: "Trend Template", v: a.passedCount + " / 8", c: a.allTrendPass ? "var(--green)" : "var(--amber)" },
+      { k: "Stage", v: a.stage?.name || "--", c: "var(--text)" },
+      { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" }
+    ];
+    grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
+  }
   function renderHero(a) {
     document.getElementById("heroSymbol").textContent = a.symbol;
     document.getElementById("heroName").textContent = a.name;
@@ -2805,11 +2824,11 @@
     trendEl.textContent = `${a.passedCount} / 8`;
     trendEl.style.color = a.allTrendPass ? "var(--green)" : a.passedCount >= 6 ? "var(--amber)" : "var(--red)";
 
-    const bench = getBenchmarkForStock(state.stockMeta);
-    const capRs = computeBenchmarkRsSeries(state.dailyBars, bench.bars, a.rs);
+    const rsRank = a.rs?.rsScore ?? null;
     const rsEl = document.getElementById("heroRsScore");
-    rsEl.textContent = capRs.rsScore != null ? `${capRs.rsScore} / 99` : "N/A";
-    rsEl.style.color = capRs.rsScore >= 80 ? "var(--green)" : capRs.rsScore >= 70 ? "var(--accent)" : "var(--amber)";
+    rsEl.textContent = rsRank != null ? `${rsRank} / 99` : "N/A";
+    rsEl.style.color = rsRank >= 80 ? "var(--green)" : rsRank >= 70 ? "var(--accent)" : "var(--amber)";
+    renderVerdictCard(a, rsRank);
 
     const tight = computeTightnessAndEntry(state.dailyBars, a);
     const vcpEl = document.getElementById("heroVcpScore");
