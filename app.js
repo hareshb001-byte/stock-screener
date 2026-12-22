@@ -1320,12 +1320,27 @@
 
 
   let stage2Loaded = false;
+  let lastStage2Count = 0;
+  function countUpBadge(badge, target) {
+    const from = lastStage2Count; lastStage2Count = target;
+    if (!badge) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(target - from) < 5) {
+      badge.textContent = target + " stocks"; return;
+    }
+    const t0 = performance.now(), dur = 600;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      badge.textContent = Math.round(from + (target - from) * e) + " stocks";
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   function paintStage2(stocks, label) {
     try { if (stocks?.length) localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: stocks.slice(0, 400), label })); } catch {}
     const wrap = document.getElementById("stage2List");
     if (!wrap || !stocks.length) return;
     const badge = document.getElementById("stage2CountBadge");
-    if (badge) badge.textContent = stocks.length + " stocks";
+    countUpBadge(badge, stocks.length);
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
@@ -2857,7 +2872,15 @@
       baseBadge.style.color = a.baseCount.number <= 2 ? "var(--green)" : a.baseCount.number === 3 ? "var(--amber)" : "var(--red)";
     }
 
-    document.getElementById("heroPrice").textContent = fmtInr(a.lastBar.close);
+    const hpEl = document.getElementById("heroPrice");
+    const prevPx = Number(hpEl.dataset.px || 0), newPx = Number(a.lastBar.close);
+    hpEl.textContent = fmtInr(newPx);
+    if (prevPx && newPx !== prevPx && hpEl.dataset.sym === a.symbol) {
+      hpEl.classList.remove("bp-flash-up", "bp-flash-down");
+      void hpEl.offsetWidth;
+      hpEl.classList.add(newPx > prevPx ? "bp-flash-up" : "bp-flash-down");
+    }
+    hpEl.dataset.px = newPx; hpEl.dataset.sym = a.symbol;
     const chEl = document.getElementById("heroChange");
     chEl.textContent = `${a.changePct >= 0 ? "+" : ""}${a.changePct.toFixed(2)}%`;
     chEl.className = "price-change " + (a.changePct >= 0 ? "up" : "down");
@@ -5396,5 +5419,12 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
   whenIdle(() => ensureNseUniverse(), 6000);
+  // Light animation: bento tiles fade+slide once on first paint only.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    requestAnimationFrame(() => {
+      document.querySelectorAll(".app-shell .card, .app-shell .bullopedia-panel, .app-shell .hero, .app-shell .market-gate, .app-shell .index-strip")
+        .forEach((el, i) => { if (i < 12) { el.style.setProperty("--bp-d", (i * 45) + "ms"); el.classList.add("bp-anim-in"); } });
+    });
+  }
   loadAndAnalyze(bootSym);
 })();
