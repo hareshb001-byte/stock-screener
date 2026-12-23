@@ -3506,9 +3506,3 @@ img, svg, canvas { max-width: 100%; }
 .minervini-gyaan-list li{background:linear-gradient(165deg,#202020 0%,#151515 100%);border:1px solid rgba(245,183,60,.14);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.55;color:#e7e7ea;overflow-wrap:anywhere}
 .minervini-gyaan-earnings{margin-top:8px;background:linear-gradient(165deg,#202020 0%,#151515 100%);border:1px solid rgba(245,183,60,.14);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.55;color:#e7e7ea;overflow-wrap:anywhere}
 .minervini-gyaan-earnings:empty{display:none}
-
-/* Pattern Guru card (v121) */
-.pattern-guru-card{margin-top:12px}
-.pattern-guru-name{font-size:16px;font-weight:800;color:#fdba74;margin:4px 0 6px}
-.pattern-guru-logic{font-size:14.5px;line-height:1.6;margin:0 0 8px}
-.pattern-guru-link{display:inline-block;margin-top:8px;color:#f97316;font-weight:800;text-decoration:none;font-size:14px}
