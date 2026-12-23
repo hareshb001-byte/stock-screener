@@ -1938,7 +1938,7 @@
   }
 
   function localSearch(query) {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().toLowerCase().replace(/\.ns$/, "");
     if (!q) return [];
     const list = window.NSE_STOCKS || [];
     const scored = [];
@@ -2095,7 +2095,7 @@
       el.addEventListener("click", () => {
         const idx = Number(el.dataset.idx);
         const picked = state.dropdownItems[idx];
-        if (picked) selectStock(picked);
+        if (picked) selectStock(picked, { scrollToChart: true });
       });
     });
   }
@@ -2107,8 +2107,13 @@
       renderDropdown([]);
       return;
     }
+    // Pura NSE universe (2,618 stock) pehle load karo — sirf 173 leader
+    // wali list se baaki stock search mein aate hi nahi the.
+    await ensureNseUniverse();
+    if (searchInput.value.trim() !== val) return;
     const local = localSearch(val);
     renderDropdown(local);
+    if (local.length >= 8) return;
 
     clearTimeout(state.searchDebounce);
     state.searchDebounce = setTimeout(async () => {
@@ -2132,37 +2137,48 @@
     if (!q) return;
     renderDropdown([]);
 
+    await ensureNseUniverse();
     const upper = q.toUpperCase();
     const local = localSearch(q);
     if (local.length && (local[0].symbol.replace(".NS", "") === upper || local[0].score >= 70)) {
-      selectStock(local[0]);
+      selectStock(local[0], { scrollToChart: true });
       return;
     }
 
-    if (q.includes(" ") || q.length > 3) {
-      const remote = await remoteSearch(q);
-      if (remote.length) {
-        selectStock(remote[0]);
-        return;
-      }
+    const remote = await remoteSearch(q);
+    if (remote.length) {
+      selectStock(remote[0], { scrollToChart: true });
+      return;
     }
 
     if (local.length) {
-      selectStock(local[0]);
+      selectStock(local[0], { scrollToChart: true });
       return;
     }
 
-    const cleanSym = upper.endsWith(".NS") ? upper : `${upper}.NS`;
-    selectStock({ symbol: cleanSym, name: cleanSym.replace(".NS", ""), sector: "NSE Equity" });
+    // Galat naam/symbol: nakli chart kholne ke bajaye saaf batao.
+    if (searchDropdown) {
+      searchDropdown.innerHTML = `<div class="dropdown-item dropdown-empty">Stock nahi mila — naam ya symbol dobara check karo</div>`;
+      searchDropdown.classList.remove("hidden");
+    }
   }
 
-  function selectStock(meta) {
+  function scrollToChartDirect() {
+    const chartCard = document.querySelector(".chart-card");
+    if (!chartCard) return;
+    const topbarH = document.querySelector(".topbar")?.getBoundingClientRect().height || 0;
+    const y = chartCard.getBoundingClientRect().top + window.scrollY - topbarH - 8;
+    window.scrollTo({ top: Math.max(0, y), behavior: "smooth" });
+  }
+
+  function selectStock(meta, { scrollToChart = false } = {}) {
     document.body.classList.add("stock-mode");
     showAnalyzerView();
     state.symbol = meta.symbol;
     state.stockMeta = meta;
     state.draftTrendStart = null;
     if (searchInput) searchInput.value = "";
+    if (scrollToChart) searchInput?.blur();
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("symbol", meta.symbol.replace(".NS", ""));
@@ -2170,7 +2186,17 @@
     } catch {}
     renderDropdown([]);
     renderQuickChips();
-    loadAndAnalyze(meta.symbol);
+    if (scrollToChart) {
+      // Search se seedha chart: pehle loading chart par le jao, data aane
+      // par upar ke card khulne se chart neeche khisak jata hai, isliye
+      // load ke baad ek baar phir chart par set karo.
+      requestAnimationFrame(scrollToChartDirect);
+      loadAndAnalyze(meta.symbol).finally(() => {
+        if (state.symbol === meta.symbol) requestAnimationFrame(scrollToChartDirect);
+      });
+    } else {
+      loadAndAnalyze(meta.symbol);
+    }
   }
 
   async function fetchChartBars(symbol, range = "2y", { refresh = false } = {}) {
@@ -4925,7 +4951,7 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (state.activeDropdownIdx >= 0 && items[state.activeDropdownIdx]) {
-        selectStock(items[state.activeDropdownIdx]);
+        selectStock(items[state.activeDropdownIdx], { scrollToChart: true });
       } else {
         resolveAndAnalyzeQuery(searchInput.value);
       }
