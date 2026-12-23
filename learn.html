@@ -326,12 +326,12 @@
   .module p{margin:0;color:#c9c9cf;font-size:14.5px;line-height:1.55}
   .module-meta{margin-left:auto;flex:0 0 auto;color:#22c55e;font-size:12.5px;font-weight:800;text-align:right}
   .lesson-list{display:grid;gap:8px;margin-top:16px}
-  .lesson-link{display:flex;align-items:center;gap:11px;min-height:52px;padding:10px 13px;border-radius:15px;
+  .lesson-link,.cross-link{display:flex;align-items:center;gap:11px;min-height:52px;padding:10px 13px;border-radius:15px;
     text-decoration:none;color:#fff;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);
     font-weight:800;font-size:15px;transition:transform .15s ease,border-color .2s ease}
   .lesson-link:active{transform:scale(.985)}
-  .lesson-link small{margin-left:auto;color:#a1a1aa;font-weight:700;font-size:12.5px;white-space:nowrap}
-  .lesson-link .play{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  .lesson-link small,.cross-link small{margin-left:auto;color:#a1a1aa;font-weight:700;font-size:12.5px;white-space:nowrap}
+  .lesson-link .play,.cross-link .play{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
     color:#08130b;background:#22c55e;font-size:12px}
   .lesson-link.done{border-color:rgba(34,197,94,.65)}
   .lesson-link.done .play{background:#14532d;color:#4ade80}
@@ -401,8 +401,8 @@
   .module h3{font-size:19px}
   .module p{font-size:15px;line-height:1.6}
   .module-meta{color:#fb923c;font-size:13px;font-weight:700}
-  .lesson-link{font-size:15px;font-weight:700;line-height:1.4}
-  .lesson-link .play{color:#fff;background:#f97316;font-weight:800}
+  .lesson-link,.cross-link{font-size:15px;font-weight:700;line-height:1.4}
+  .lesson-link .play,.cross-link .play{color:#fff;background:#f97316;font-weight:800}
   .lesson-link.done{border-color:rgba(249,115,22,.7)}
   .lesson-link.done .play{background:#9a3412;color:#fdba74}
   .lesson-link.done small::after{color:#fb923c}
@@ -596,12 +596,16 @@
 
   <section class="card module" aria-label="Module 1 Chart Basics">
     <div class="module-top"><div class="module-num">1</div><div>
-      <h3>Chart Basics</h3><p>Chart padhna seekho — stage, trend aur volume ka simple matlab.</p></div>
-      <div class="module-meta">3 lessons<br>~7 min</div></div>
+      <h3>Chart Basics</h3><p>Chart padhna seekho — stage, trend, volume, Mother Candle, Supply Zone aur Volume Sequence ka simple matlab.</p></div>
+      <div class="module-meta">6 lessons<br>~13 min</div></div>
     <div class="lesson-list">
       <a class="lesson-link" href="#ch-chart"><span class="play">▶</span>Chart Study — Drawing Dekh Kar Samjho<small>2 min</small></a>
       <a class="lesson-link" href="#ch-stages"><span class="play">▶</span>Stages — Kab Trade Karein, Kab Nahi<small>2 min</small></a>
       <a class="lesson-link" href="#ch-volume"><span class="play">▶</span>Healthy Volume Behaviour<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-mother-candle"><span class="play">▶</span>Mother Candle — Badi Candle, Phir Tightness<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-supply-zone"><span class="play">▶</span>Supply Zone — Purana High Paar Karna<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-volume-sequence"><span class="play">▶</span>Volume Sequence — Dry-Up se Breakout Tak<small>2 min</small></a>
+      <a class="cross-link" href="#ch-setups"><span class="play">▶</span>Shakeout — Module 4 · 7 Setups mein dekho<small>setup</small></a>
     </div>
   </section>
 
@@ -621,14 +625,11 @@
 
   <section class="card module" aria-label="Module 3 Learn Chart Patterns">
     <div class="module-top"><div class="module-num">3</div><div>
-      <h3>Learn Chart Patterns</h3><p>VCP, EP, Mother Candle, Supply Zone aur Volume Sequence — breakout se pehle ki taakat dekho.</p></div>
-      <div class="module-meta">5 lessons<br>~11 min</div></div>
+      <h3>Learn Chart Patterns</h3><p>VCP aur EP — breakout se pehle ki taakat dekho. Mother Candle, Supply Zone, Volume Sequence ab Module 1 Chart Basics mein hain.</p></div>
+      <div class="module-meta">2 lessons<br>~5 min</div></div>
     <div class="lesson-list">
       <a class="lesson-link" href="#ch-setups"><span class="play">▶</span>VCP — Ghumav Chhota, Phir Breakout<small>3 min</small></a>
       <a class="lesson-link" href="#ch-ep"><span class="play">▶</span>EP — Episodic Pivot Samjho<small>2 min</small></a>
-      <a class="lesson-link" href="#ch-mother-candle"><span class="play">▶</span>Mother Candle — Badi Candle, Phir Tightness<small>2 min</small></a>
-      <a class="lesson-link" href="#ch-supply-zone"><span class="play">▶</span>Supply Zone — Purana High Paar Karna<small>2 min</small></a>
-      <a class="lesson-link" href="#ch-volume-sequence"><span class="play">▶</span>Volume Sequence — Dry-Up se Breakout Tak<small>2 min</small></a>
     </div>
   </section>
 
@@ -1487,17 +1488,17 @@
         miss:['Gap-up dekh kar turant kudna','Bina volume khabar par trade'],
         q:'EP wale din sahi entry kab hai?',o:['Gap-up candle ke beech mein','Pivot ke upar tike ya pullback par','Agle din bina dekhe'],a:1,
         why:'Sahi — pivot hold confirm kare, tab entry socho.'},
-      'ch-mother-candle':{m:'Module 3 · Patterns',lv:'Intermediate',look:['Badi mother candle bani hai?','Uske andar chhoti tight candles hain?','Mother candle ka high paas hai?'],
+      'ch-mother-candle':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Badi mother candle bani hai?','Uske andar chhoti tight candles hain?','Mother candle ka high paas hai?'],
         take:['Mother candle ka high hi pivot hai','Inside tightness = supply khatam','Breakout par volume confirm kare'],
         miss:['Mother candle ke beech mein entry','Inside low tootne par bhi rukna'],
         q:'Mother Candle setup mein entry kahan hai?',o:['Mother candle ke low par','Mother candle ke high ke upar breakout par','Bina dekhe agle din'],a:1,
         why:'Sahi — high paar hona hi taakat ka saboot hai.'},
-      'ch-supply-zone':{m:'Module 3 · Patterns',lv:'Intermediate',look:['Purana high / supply zone kahan hai?','Zone ke paas tightness bani hai?','Zone ke upar band + retest hua?'],
+      'ch-supply-zone':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Purana high / supply zone kahan hai?','Zone ke paas tightness bani hai?','Zone ke upar band + retest hua?'],
         take:['Zone ke neeche entry jaldbazi hai','Supply absorb ho tabhi breakout pakka','Retest par zone support bane'],
         miss:['Zone se rejection par bhi khareedna','Breakout fail hone par ummeed mein baithna'],
         q:'Supply Zone paar hone ki confirmation kya hai?',o:['Zone ko chhu lena','Zone ke upar band aur retest par tikna','Ek din ka gap-up'],a:1,
         why:'Sahi — band + retest hi supply khatam hone ka saboot hai.'},
-      'ch-volume-sequence':{m:'Module 3 · Patterns',lv:'Intermediate',look:['Base mein volume dry-up hai?','Breakout par volume phata hai?','Follow-through mein price tika hai?'],
+      'ch-volume-sequence':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Base mein volume dry-up hai?','Breakout par volume phata hai?','Follow-through mein price tika hai?'],
         take:['Sequence pura dekho, ek din nahi','Dry-up ke baad expansion healthy hai','Girne par bada volume shak hai'],
         miss:['Kam volume breakout par kudna','Climax volume ko hamesha khareed samajhna'],
         q:'Healthy volume sequence kya hai?',o:['Bada volume, phir girna','Dry-up, tightness, breakout volume, follow-through','Roz ek jaisa volume'],a:1,
@@ -1812,7 +1813,7 @@
       if (key === 'volume' && st.dry != null) bits.push('Volume <b>' + Math.round(st.dry * 100) + '%</b> of avg');
       if (key === 'ep' && st.gap != null) bits.push('Gap <b>+' + st.gap + '%</b>');
       if (st.p != null) bits.push('Aaj <b>' + (st.p >= 0 ? '+' : '') + st.p + '%</b>');
-      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=124">'
+      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=125">'
         + '<span class="ex-top"><span class="ex-tag">Aaj ka Example</span>'
         + '<span class="ex-sym">' + esc(st.s) + '</span>'
         + '<span class="ex-price">' + inr(st.c) + '</span></span>'
@@ -1862,7 +1863,7 @@
     function load() {
       if (started) return; started = true;
       var cacheEx = fromCache();
-      fetch('./data/study-examples.json?v=124', { cache: 'no-cache' })
+      fetch('./data/study-examples.json?v=125', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           var ex = (data && data.examples) || {};
