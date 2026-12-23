@@ -3531,3 +3531,6 @@ img, svg, canvas { max-width: 100%; }
 .study-card-link{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;background:#f97316;color:#fff;font-size:13.5px;font-weight:800;text-decoration:none}
 .study-card-link:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.study-card-link:active{transform:none}}
+
+/* Tools diagnosis v129: Clean TV mein sirf clean chart */
+body.clean-tv .learn-tool, body.clean-tv #verdictCard, body.clean-tv .minervini-gyaan-card, body.clean-tv .study-card { display:none !important; }
