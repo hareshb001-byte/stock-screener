@@ -4330,8 +4330,8 @@
         }
       }
 
-      // Mother Candle tool: default OFF, ON par ek chhota amber box.
-      // Bada pill/arrow nahi — chart professional aur saaf rahe.
+      // Mother Candle tool: default OFF, ON par sirf colour highlight.
+      // Chart par koi text/label nahi — Haresh ki saaf hidayat.
       const motherNote = document.getElementById("motherCandleNote");
       const showMother = Boolean(document.getElementById("togMotherCandle")?.checked);
       if (!showMother || cleanTvOn) {
@@ -4361,12 +4361,13 @@
             const pad = 5;
             const boxX = Math.max(0, mx1 - pad);
             const boxW = Math.max(12, Math.min(plotRight, mx2 + pad) - boxX);
-            const label = `Mother ₹${found.bar.high.toFixed(1)}`;
-            const labelX = Math.max(2, Math.min(plotRight - 92, boxX));
-            const labelY = Math.max(48, my1 - pad - 4);
+            const mxNext = chart.timeScale().logicalToCoordinate(found.index + 1);
+            const halfCandle = Math.max(4, Math.min(9, mxNext != null ? Math.abs(mxNext - mx1) / 2 : 6));
+            // Sirf rang: andar wali range halki, mother candle zyada saaf highlight.
+            // Koi likha hua label chart par nahi aayega.
             svgParts.push(`
-              <rect x="${boxX.toFixed(1)}" y="${(my1 - pad).toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(8, my2 - my1 + pad * 2).toFixed(1)}" fill="rgba(251,191,36,0.045)" stroke="rgba(251,191,36,0.8)" stroke-width="1" stroke-dasharray="4 3" />
-              <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" fill="#fbbf24" font-size="9.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
+              <rect x="${boxX.toFixed(1)}" y="${(my1 - pad).toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(8, my2 - my1 + pad * 2).toFixed(1)}" fill="rgba(251,191,36,0.035)" stroke="rgba(251,191,36,0.35)" stroke-width="1" stroke-dasharray="4 3" />
+              <rect x="${Math.max(0, mx1 - halfCandle).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="${(halfCandle * 2).toFixed(1)}" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.20)" stroke="rgba(251,191,36,0.95)" stroke-width="1.2" />
             `);
           }
         }
