@@ -4022,7 +4022,18 @@
       calcSma(displayBars, 50).forEach((pt, idx) => { s50Arr[idx + 49] = pt.value; });
       calcSma(displayBars, 150).forEach((pt, idx) => { s150Arr[idx + 149] = pt.value; });
       calcSma(displayBars, 200).forEach((pt, idx) => { s200Arr[idx + 199] = pt.value; });
-      allMarkers.push(...window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr));
+      const stageMarkers = window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr);
+      // Stage chalu dikh rahe hisse se pehle hua ho toh arrow screen ke
+      // bahar reh jata tha (PARAS S2 July, visible uske baad se). Aakhri
+      // purana transition left kinare wali candle par dikhao.
+      const visibleStartIdx = Math.max(0, displayBars.length - barsToShow);
+      const visibleStartTime = displayBars[visibleStartIdx]?.time;
+      const beforeVisible = stageMarkers.filter((m) => visibleStartTime && m.time < visibleStartTime);
+      const inVisible = stageMarkers.filter((m) => !visibleStartTime || m.time >= visibleStartTime);
+      if (beforeVisible.length && visibleStartTime) {
+        allMarkers.push({ ...beforeVisible[beforeVisible.length - 1], time: visibleStartTime });
+      }
+      allMarkers.push(...inVisible);
     }
 
     {

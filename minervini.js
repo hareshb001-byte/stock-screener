@@ -922,7 +922,7 @@
 
   function computeHistoricalMarkers(bars, sma50, sma150, sma200) {
     const markers = [];
-    let inStage2 = false;
+    let stageState = 0; // 2 = Stage 2, 3 = Stage 3 topping, 4 = Stage 4
     let lastSignalIdx = -999;
 
     for (let i = 221; i < bars.length; i++) {
@@ -934,9 +934,11 @@
       if (s50 == null || s150 == null || s200 == null || s200Prev == null) continue;
 
       const stage2Now = c > s50 && s50 > s150 && s150 > s200 && s200 > s200Prev;
+      // Stage 3: Stage 2 ke baad 150 SMA ke neeche, par 200 SMA ke upar — topping.
+      const stage3Now = stageState === 2 && c < s150 && c > s200;
       const stage4Now = c < s200 && s200 < s200Prev && s50 < s150;
 
-      if (stage2Now && !inStage2 && i - lastSignalIdx >= 20) {
+      if (stage2Now && stageState !== 2 && i - lastSignalIdx >= 20) {
         markers.push({
           time: bars[i].time,
           position: "belowBar",
@@ -944,9 +946,19 @@
           shape: "arrowUp",
           text: "S2 ↑"
         });
-        inStage2 = true;
+        stageState = 2;
         lastSignalIdx = i;
-      } else if (stage4Now && inStage2 && i - lastSignalIdx >= 20) {
+      } else if (stage3Now && i - lastSignalIdx >= 10) {
+        markers.push({
+          time: bars[i].time,
+          position: "aboveBar",
+          color: "#fbbf24",
+          shape: "arrowDown",
+          text: "S3 ↓"
+        });
+        stageState = 3;
+        lastSignalIdx = i;
+      } else if (stage4Now && (stageState === 2 || stageState === 3) && i - lastSignalIdx >= 20) {
         markers.push({
           time: bars[i].time,
           position: "aboveBar",
@@ -954,10 +966,10 @@
           shape: "arrowDown",
           text: "S4 ↓"
         });
-        inStage2 = false;
+        stageState = 4;
         lastSignalIdx = i;
-      } else if (!stage2Now && c < s150) {
-        inStage2 = false;
+      } else if (!stage2Now && c < s150 && stageState === 2) {
+        stageState = 0;
       }
     }
     return markers;
