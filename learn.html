@@ -1876,7 +1876,7 @@
     function load() {
       if (started) return; started = true;
       var cacheEx = fromCache();
-      fetch('./data/study-examples.json?v=140', { cache: 'no-cache' })
+      fetch('./data/study-examples.json?v=141', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           var ex = (data && data.examples) || {};
