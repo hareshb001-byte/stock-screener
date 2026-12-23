@@ -500,7 +500,7 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -3043,6 +3043,45 @@
   }
 
 
+
+  // Mother Candle: badi candle (close upar) + uske andar tight candles.
+  // Chart tool aur Learning Card ek hi pehchan use karein.
+  function detectMotherCandle(bars) {
+    if (!Array.isArray(bars) || bars.length < 25) return null;
+    const n = bars.length;
+    let best = null;
+    for (let i = Math.max(5, n - 35); i <= n - 3; i++) {
+      const b = bars[i];
+      const range = b.high - b.low;
+      if (!(range > 0) || !(b.close > 0) || b.close <= b.open) continue;
+      const rangePct = (range / b.close) * 100;
+      if (rangePct < 3 || b.close < b.low + range * 0.65) continue;
+      const context = bars.slice(Math.max(0, i - 20), i).concat(bars.slice(i + 1, Math.min(n, i + 11)));
+      if (context.length < 10) continue;
+      const avgRange = context.reduce((sum, x) => sum + Math.max(0, x.high - x.low), 0) / context.length;
+      const rangeRatio = avgRange > 0 ? range / avgRange : 0;
+      if (rangeRatio < 1.7) continue;
+      let insideCount = 0;
+      while (i + 1 + insideCount < n && insideCount < 12) {
+        const x = bars[i + 1 + insideCount];
+        if (x.high <= b.high * 1.001 && x.low >= b.low * 0.999) insideCount++;
+        else break;
+      }
+      if (insideCount < 2) continue;
+      const insideEnd = i + insideCount;
+      const next = bars[insideEnd + 1];
+      const brokeOut = Boolean(next && next.close > b.high);
+      // Purani mother candle jiske baad price neeche gir gaya, woh ab kaam ki nahi.
+      if (bars[n - 1].close < b.low && !brokeOut) continue;
+      if (insideEnd < n - 6 && !brokeOut) continue;
+      const score = insideCount * 2 + rangeRatio * 2 + rangePct * 0.25 - (n - 1 - insideEnd) * 0.35;
+      if (!best || score > best.score) {
+        best = { bar: b, index: i, insideCount, insideEnd, rangePct, rangeRatio, brokeOut, score };
+      }
+    }
+    return best;
+  }
+
   // Learning Card — stock ke neeche, is chart se jude concepts + lesson.
   function renderStudyCard(a, rsRank) {
     const titleEl = document.getElementById("studyCardTitle");
@@ -3066,16 +3105,9 @@
       supplyTop = Math.max(...supplyLook.map((b) => b.high));
       if (supplyTop > 0) supplyDist = ((supplyTop - close) / supplyTop) * 100;
     }
-    const recent = bars.slice(-15);
-    let mother = null, motherInside = 0;
-    if (recent.length >= 5) {
-      let mi = 0;
-      recent.forEach((b, i) => { if (b.high - b.low > recent[mi].high - recent[mi].low) mi = i; });
-      mother = recent[mi];
-      motherInside = recent.slice(mi + 1).filter((b) => b.high <= mother.high && b.low >= mother.low).length;
-      const avgRange = recent.reduce((sum, b) => sum + (b.high - b.low), 0) / recent.length;
-      if (mother.high - mother.low < avgRange * 1.8) motherInside = 0;
-    }
+    const motherFound = detectMotherCandle(bars);
+    const mother = motherFound?.bar || null;
+    const motherInside = motherFound?.insideCount || 0;
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=134#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
@@ -4298,6 +4330,48 @@
         }
       }
 
+      // Mother Candle tool: default OFF, ON par ek chhota amber box.
+      // Bada pill/arrow nahi — chart professional aur saaf rahe.
+      const motherNote = document.getElementById("motherCandleNote");
+      const showMother = Boolean(document.getElementById("togMotherCandle")?.checked);
+      if (!showMother || cleanTvOn) {
+        motherNote?.classList.add("hidden");
+      } else if (isWeekly || isMonthly || isYearly) {
+        if (motherNote) {
+          motherNote.textContent = "Mother Candle Daily chart par dikhega";
+          motherNote.classList.remove("hidden");
+        }
+      } else {
+        const found = detectMotherCandle(displayBars);
+        if (!found) {
+          if (motherNote) {
+            motherNote.textContent = "Mother candle nahi dikha";
+            motherNote.classList.remove("hidden");
+          }
+        } else {
+          if (motherNote) {
+            motherNote.textContent = `Mother ₹${found.bar.high.toFixed(1)} · ${found.insideCount} candle andar`;
+            motherNote.classList.remove("hidden");
+          }
+          const mx1 = chart.timeScale().logicalToCoordinate(found.index);
+          const mx2 = chart.timeScale().logicalToCoordinate(found.insideEnd);
+          const my1 = candleSeries.priceToCoordinate(found.bar.high);
+          const my2 = candleSeries.priceToCoordinate(found.bar.low);
+          if (mx1 != null && mx2 != null && my1 != null && my2 != null && mx2 > mx1) {
+            const pad = 5;
+            const boxX = Math.max(0, mx1 - pad);
+            const boxW = Math.max(12, Math.min(plotRight, mx2 + pad) - boxX);
+            const label = `Mother ₹${found.bar.high.toFixed(1)}`;
+            const labelX = Math.max(2, Math.min(plotRight - 92, boxX));
+            const labelY = Math.max(48, my1 - pad - 4);
+            svgParts.push(`
+              <rect x="${boxX.toFixed(1)}" y="${(my1 - pad).toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(8, my2 - my1 + pad * 2).toFixed(1)}" fill="rgba(251,191,36,0.045)" stroke="rgba(251,191,36,0.8)" stroke-width="1" stroke-dasharray="4 3" />
+              <text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" fill="#fbbf24" font-size="9.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
+            `);
+          }
+        }
+      }
+
       for (const d of currentSaved) {
         if (d.type === "trend" && d.p1 && d.p2) {
           const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p1.time));
@@ -4943,7 +5017,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
