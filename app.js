@@ -3043,6 +3043,63 @@
     list.innerHTML = lines.slice(0, 5).map((l) => `<li><span aria-hidden="true">${l.icon}</span> ${escapeHtml(l.text)}</li>`).join("");
   }
 
+
+  // Study Card — stock ke neeche, is chart se juda ek lesson.
+  function renderStudyCard(a, rsRank) {
+    const titleEl = document.getElementById("studyCardTitle");
+    const textEl = document.getElementById("studyCardText");
+    const linkEl = document.getElementById("studyCardLink");
+    if (!titleEl || !textEl || !linkEl || !a) return;
+    const bars = state.dailyBars || [];
+    const close = a.lastBar?.close;
+    const cur = a.indicators?.current || {};
+    const below50 = cur.sma50 != null && close != null && close < cur.sma50;
+    const tight = computeTightnessAndEntry(bars, a);
+    const dist = a.distFromPivotPct;
+    let ep = null;
+    for (let i = bars.length - 1; i >= Math.max(1, bars.length - 60); i--) {
+      const gap = bars[i - 1].close > 0 ? ((bars[i].open - bars[i - 1].close) / bars[i - 1].close) * 100 : 0;
+      if (gap >= 5 && bars[i].close > bars[i].open) { ep = { bar: bars[i], gap }; break; }
+    }
+    let supplyDist = null, supplyTop = null;
+    const supplyLook = bars.slice(-252, -5);
+    if (supplyLook.length && close != null) {
+      supplyTop = Math.max(...supplyLook.map((b) => b.high));
+      if (supplyTop > 0) supplyDist = ((supplyTop - close) / supplyTop) * 100;
+    }
+    const recent = bars.slice(-15);
+    let mother = null, motherInside = 0;
+    if (recent.length >= 5) {
+      let mi = 0;
+      recent.forEach((b, i) => { if (b.high - b.low > recent[mi].high - recent[mi].low) mi = i; });
+      mother = recent[mi];
+      motherInside = recent.slice(mi + 1).filter((b) => b.high <= mother.high && b.low >= mother.low).length;
+      const avgRange = recent.reduce((sum, b) => sum + (b.high - b.low), 0) / recent.length;
+      if (mother.high - mother.low < avgRange * 1.8) motherInside = 0;
+    }
+    let pick;
+    if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=128#ch-ep",
+      text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
+    else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=128#ch-setups",
+      text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
+    else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=128#ch-mother-candle",
+      text: `${a.symbol} mein badi candle ke andar ${motherInside} candle tight rahi lagti hain. Mother candle ke high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.` };
+    else if (a.footprints?.vdu && !below50) pick = { title: "Volume Sequence", href: "learn.html?v=128#ch-volume-sequence",
+      text: `${a.symbol} ke base mein volume dry-up lagta hai — bechne wale kam hue hain. Ab breakout par volume phatna chahiye, wahi sequence seekho.` };
+    else if (supplyDist != null && supplyDist >= 0 && supplyDist <= 3 && !below50) pick = { title: "Supply Zone", href: "learn.html?v=128#ch-supply-zone",
+      text: `${a.symbol} purane high ₹${supplyTop.toFixed(1)} se sirf ${supplyDist.toFixed(1)}% neeche hai. Yahan bechne wale baithe ho sakte hain — zone ke upar band hona dekho.` };
+    else if (below50 || (rsRank != null && rsRank < 60) || (a.stage?.code && a.stage.code !== 2)) pick = { title: "Knowledge of Minervini — Leader aur Cash", href: "learn.html?v=128#knowledgeOfMinervini",
+      text: `${a.symbol} abhi leader wala structure nahi dikha raha${rsRank != null ? ` (RS Rank ${rsRank}/99)` : ""}. Guru rule yaad karo: leader hi khareedo, setup na ho toh cash bhi ek position hai.` };
+    else if (dist != null && dist >= -6 && dist <= 2) pick = { title: "Clean & Linear Base", href: "learn.html?v=128#ch-linear-base",
+      text: `${a.symbol} pivot ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%). Base saaf aur linear hai ya choppy, ye pehchanna hi entry se pehle ka kaam hai.` };
+    else pick = { title: "How to Pick Stocks — Minervini Tutorial", href: "learn.html?v=128#ch-how-to-pick",
+      text: `${a.symbol} ko poori checklist se dekho: pehle Market Gate, phir strong sector, phir RS aur base. Ek step bhi adhoora ho toh jaldi mat karo.` };
+    titleEl.textContent = pick.title;
+    textEl.textContent = pick.text;
+    linkEl.href = pick.href;
+    linkEl.textContent = "Study mein padho →";
+  }
+
   function renderVerdictCard(a, rsRank) {
     const grid = document.getElementById("verdictGrid");
     if (!grid) return;
@@ -3062,6 +3119,7 @@
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
     renderEarnings(a.symbol);
     renderMinerviniGyaan(a, rsRank);
+    renderStudyCard(a, rsRank);
   }
   function renderHero(a) {
     document.getElementById("heroSymbol").textContent = a.symbol;
@@ -3640,13 +3698,13 @@
   // Learn Tool: Learn page ke concept asli chart par, ek time par ek hi.
   // Default kuch select nahi — chart saaf rehta hai.
   const LEARN_TOOLS = {
-    stage: { title: "Stage", href: "learn.html?v=127#ch-stages", logic: "Stage batata hai stock dead phase, uptrend, topping ya decline mein lagta hai." },
-    base: { title: "Base", href: "learn.html?v=127#ch-linear-base", logic: "Base woh tight range lagta hai jahan stock breakout se pehle taakat jama karta hai." },
-    supply: { title: "Supply Zone", href: "learn.html?v=127#ch-supply-zone", logic: "Supply Zone purana high lagta hai — yahan bechne wale baithe ho sakte hain." },
-    mother: { title: "Mother Candle", href: "learn.html?v=127#ch-mother-candle", logic: "Mother Candle sabse badi candle lagti hai; uske high ke upar taakat confirm hoti hai." },
-    volume: { title: "Volume Sequence", href: "learn.html?v=127#ch-volume-sequence", logic: "Volume sequence dry-up se expansion tak ka badlav dikhata hai." },
-    ep: { title: "EP — Episodic Pivot", href: "learn.html?v=127#ch-ep", logic: "EP gap-up wali badi taakat ka nishan lagta hai; extended candle chase mat karo." },
-    pivot: { title: "Pivot", href: "learn.html?v=127#ch-how-to-pick", logic: "Pivot woh level lagta hai jiske upar volume ke saath band hona breakout confirm karta hai." }
+    stage: { title: "Stage", href: "learn.html?v=128#ch-stages", logic: "Stage batata hai stock dead phase, uptrend, topping ya decline mein lagta hai." },
+    base: { title: "Base", href: "learn.html?v=128#ch-linear-base", logic: "Base woh tight range lagta hai jahan stock breakout se pehle taakat jama karta hai." },
+    supply: { title: "Supply Zone", href: "learn.html?v=128#ch-supply-zone", logic: "Supply Zone purana high lagta hai — yahan bechne wale baithe ho sakte hain." },
+    mother: { title: "Mother Candle", href: "learn.html?v=128#ch-mother-candle", logic: "Mother Candle sabse badi candle lagti hai; uske high ke upar taakat confirm hoti hai." },
+    volume: { title: "Volume Sequence", href: "learn.html?v=128#ch-volume-sequence", logic: "Volume sequence dry-up se expansion tak ka badlav dikhata hai." },
+    ep: { title: "EP — Episodic Pivot", href: "learn.html?v=128#ch-ep", logic: "EP gap-up wali badi taakat ka nishan lagta hai; extended candle chase mat karo." },
+    pivot: { title: "Pivot", href: "learn.html?v=128#ch-how-to-pick", logic: "Pivot woh level lagta hai jiske upar volume ke saath band hona breakout confirm karta hai." }
   };
 
   function updateLearnToolCard() {
