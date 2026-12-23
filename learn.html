@@ -443,6 +443,31 @@
   .pattern-anim{margin:0 0 14px}
   .pattern-logic{margin:0 0 14px}
   .pattern-intro h3{margin:0 0 8px;color:#fff;font-size:18px}
+
+  /* v119 professional learning feel + sahi lesson order */
+  .wrap{max-width:820px;padding:18px 16px 76px}
+  .learn-hero{padding:28px 24px 24px}
+  .hero-cta .cta{min-height:52px;display:flex;align-items:center;justify-content:center;text-align:center}
+  .module{padding:20px}
+  .lesson-link{min-height:52px;align-items:center}
+  .lesson-link .play{flex:0 0 auto}
+  .lesson-link small{margin-left:auto;flex:0 0 auto}
+  h2[id]{margin-top:46px;padding-top:4px;scroll-margin-top:150px}
+  section[id]{scroll-margin-top:150px}
+  .pattern-lesson{scroll-margin-top:150px}
+  .lesson-panel{margin-top:14px}
+  .lesson-nav a{min-height:56px;display:flex;flex-direction:column;justify-content:center}
+  a:focus-visible,button:focus-visible{outline:3px solid rgba(249,115,22,.75);outline-offset:3px}
+  @media(max-width:640px){
+    .wrap{padding:14px 13px 72px}
+    .learn-hero{padding:24px 18px 20px;border-radius:22px}
+    .hero-cta{display:grid;grid-template-columns:1fr;gap:10px}
+    .module{padding:17px 16px;border-radius:20px}
+    .module-top{align-items:center}
+    .lesson-link{padding:13px 14px;font-size:15px;line-height:1.35}
+    h2[id]{font-size:22px;line-height:1.3;margin-top:40px}
+    .card{padding:18px 16px}
+  }
 </style>
 </head>
 <body>
@@ -1102,6 +1127,36 @@
     // ---- Latest study template v111 ----
     var chapters = Array.prototype.slice.call(document.querySelectorAll('.lesson-link'));
     var chipsBox = document.getElementById('chapterChips');
+    // v119: page par chapter bhi module wale order mein rakho.
+    // Pehle Start dabane par Chapter 09 khulta tha, isliye dusra lesson lagta tha.
+    (function reorderLessons(){
+      function group(id){
+        var head = document.getElementById(id); if (!head) return [];
+        if (head.tagName === 'SECTION') return [head];
+        if (id === 'ch-guru') { var sec = head.closest('section'); return sec ? [sec] : [head]; }
+        var out = [head], el = head.nextElementSibling;
+        while (el && !(el.tagName === 'H2' && el.id) && el.id !== 'knowledgeOfMinervini' &&
+               !(el.tagName === 'SECTION' && el.querySelector('#ch-guru'))) {
+          out.push(el); el = el.nextElementSibling;
+        }
+        return out;
+      }
+      var ids = chapters.map(function(a){ return a.getAttribute('href').slice(1); });
+      var groups = ids.map(group);
+      var first = document.getElementById('ch-linear-base');
+      if (!first || !first.parentNode) return;
+      var marker = document.createElement('div');
+      marker.id = 'lessonOrderMarker'; marker.hidden = true;
+      first.parentNode.insertBefore(marker, first);
+      groups.forEach(function(nodes, i){
+        nodes.forEach(function(node){ marker.parentNode.insertBefore(node, marker); });
+        var head = document.getElementById(ids[i]);
+        var num = head && (head.querySelector('.num') ||
+          (head.closest('section') && head.closest('section').querySelector('h2 .num')));
+        if (num) num.textContent = String(i + 1).padStart(2, '0');
+      });
+      marker.remove();
+    })();
     var doneKey = 'bullopediaStudyDoneV1', fontKey = 'bullopediaStudyFontV1';
     var done = {};
     try { done = JSON.parse(localStorage.getItem(doneKey) || '{}') || {}; } catch (e) { done = {}; }
@@ -1290,7 +1345,10 @@
         '<div class="quiz"><h4>Quick Quiz</h4><p>' + L.q + '</p><div class="quiz-opts">' +
         L.o.map(function(opt, i){ return '<button type="button" class="quiz-opt" data-i="' + i + '">' + opt + '</button>'; }).join('') +
         '</div><p class="quiz-msg" aria-live="polite"></p></div>';
-      if (head.tagName === 'SECTION') {
+      if (id === 'ch-guru') {
+        var guruSec = head.closest('section');
+        if (guruSec) guruSec.insertBefore(panel, guruSec.children[1] || null);
+      } else if (head.tagName === 'SECTION') {
         var h2 = head.querySelector('h2');
         if (h2 && h2.nextSibling) head.insertBefore(panel, h2.nextSibling); else head.appendChild(panel);
       } else if (head.nextSibling) { head.parentNode.insertBefore(panel, head.nextSibling); }
@@ -1313,7 +1371,8 @@
       nav.innerHTML = (prev ? '<a href="#' + prev + '">← Previous<br>' + titleOf[prev] + '</a>' : '<span class="spacer"></span>') +
         (next ? '<a class="next" href="#' + next + '">Next Lesson →<br>' + titleOf[next] + '</a>'
               : '<a class="next" href="./">Scanner kholo →<br>Practice karo</a>');
-      if (head.tagName === 'SECTION') { head.appendChild(nav); }
+      if (id === 'ch-guru') { var gs = head.closest('section'); if (gs) gs.appendChild(nav); }
+      else if (head.tagName === 'SECTION') { head.appendChild(nav); }
       else {
         var els = chapterEls(id), last = els[els.length - 1];
         var boundary = els.filter(function(el){
@@ -1334,7 +1393,7 @@
       if (f) f.style.width = pct + '%'; if (pc) pc.textContent = pct + '%';
       var firstOpen = order.filter(function(id){ return !done[id]; })[0] || order[0];
       var start = document.getElementById('startLearning');
-      if (start) start.href = '#' + firstOpen;
+      if (start) start.href = '#' + order[0]; // Start hamesha Module 1 Lesson 1
       var last = null;
       try { last = localStorage.getItem(lastKey); } catch (e) {}
       var cont = document.getElementById('continueLearning');
@@ -1343,10 +1402,14 @@
     var oldRefresh = refreshDone;
     refreshDone = function(){ oldRefresh(); refreshHero(); };
     refreshDone();
-    chapters.forEach(function(a){
-      a.addEventListener('click', function(){
-        try { localStorage.setItem(lastKey, a.getAttribute('href').slice(1)); } catch (e) {}
-      });
+    document.addEventListener('click', function(e){
+      var a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a) return;
+      var id = a.getAttribute('href').slice(1);
+      if (LESSONS[id]) {
+        try { localStorage.setItem(lastKey, id); } catch (err) {}
+        refreshHero();
+      }
     });
 
     // ---- Chart lessons: ▶ Chalao + screen par aate hi ek baar ----
@@ -1432,7 +1495,7 @@
       if (key === 'volume' && st.dry != null) bits.push('Volume <b>' + Math.round(st.dry * 100) + '%</b> of avg');
       if (key === 'ep' && st.gap != null) bits.push('Gap <b>+' + st.gap + '%</b>');
       if (st.p != null) bits.push('Aaj <b>' + (st.p >= 0 ? '+' : '') + st.p + '%</b>');
-      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=118">'
+      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=119">'
         + '<span class="ex-top"><span class="ex-tag">Aaj ka Example</span>'
         + '<span class="ex-sym">' + esc(st.s) + '</span>'
         + '<span class="ex-price">' + inr(st.c) + '</span></span>'
@@ -1482,7 +1545,7 @@
     function load() {
       if (started) return; started = true;
       var cacheEx = fromCache();
-      fetch('./data/study-examples.json?v=118', { cache: 'no-cache' })
+      fetch('./data/study-examples.json?v=119', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           var ex = (data && data.examples) || {};
