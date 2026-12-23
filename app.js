@@ -500,7 +500,7 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togPatternGuru", "togStageMarkers"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -829,54 +829,6 @@
     }
 
     return { setupName, bullopediaLogic };
-  }
-
-  // Pattern Guru (8.pdf ke 7 setup): maujuda setup detection ko chart
-  // drawing + Hinglish logic + Study lesson se jodta hai. Ek time par
-  // ek hi best pattern, bhasha imaandaar — "lagta hai", pakka nahi.
-  const PATTERN_GURU_MAP = [
-    { match: "EP", name: "EP (Episodic Pivot)", anchor: "setup-ep", days: 10,
-      logic: "Gap-up ke saath bada volume aaya lagta hai — khabar/result par bade khiladi ghuse hain. Extended candle chase mat karo, pullback ya flag ka intezaar karo." },
-    { match: "IPO", name: "IPO Base", anchor: "setup-ipo", days: 25,
-      logic: "Listing ke baad pehla tight base banta lagta hai — naye stock mein supply kam hoti hai, pivot ke upar taakat dikhe toh dhyaan do." },
-    { match: "Flag", name: "Flag / Character Change", anchor: "setup-flag-character", days: 20,
-      logic: "Dead phase ke baad strong upmove, phir chhota shaant flag — stock ka character badla lagta hai. Flag ke upar breakout hi asli signal hai." },
-    { match: "Shakeout", name: "Shakeout", anchor: "setup-shakeout", days: 20,
-      logic: "Panic mein neeche gaya, phir tez wapas aaya — kamzor haath bahar hue lagte hain. Ab tightness bane toh pivot par nazar rakho." },
-    { match: "Pullback", name: "Pullback", anchor: "setup-pullback", days: 15,
-      logic: "Strong upmove ke baad 10/20 EMA ke paas shaant aaram kar raha hai — trend zinda hai, bounce par volume dekho." },
-    { match: "Continuation", name: "Continuation Base", anchor: "setup-continuation-base", days: 60,
-      logic: "Uptrend ke beech lamba base bana hai — bade khiladi jama kar rahe lagte hain. Right side tight hokar pivot cross kare toh taakat pakki." },
-    { match: "Big Base", name: "Big Base", anchor: "setup-big-base", days: 90,
-      logic: "Lamba bada base hai — neeche wala breakout nahi, right side tight hokar purane high ke upar jaye tabhi setup banta hai." }
-  ];
-
-  function patternGuruInfo(bars, analysis, patterns) {
-    const setup = detectBullopediaSetupLogic(bars, analysis, patterns);
-    const info = PATTERN_GURU_MAP.find((m) => setup.setupName.includes(m.match)) || PATTERN_GURU_MAP[6];
-    const baseWeeks = Number(analysis?.vcp?.baseWeeks || 0);
-    const days = Math.max(8, Math.min(120, baseWeeks >= 3 ? Math.round(baseWeeks * 5) : info.days));
-    const pivot = Number(analysis?.vcp?.pivotPrice || 0);
-    return { ...info, setupName: setup.setupName, days, pivot };
-  }
-
-  function renderPatternGuruCard(a, patterns, bars) {
-    const card = document.getElementById("patternGuruCard");
-    const body = document.getElementById("patternGuruBody");
-    if (!card || !body) return;
-    const on = document.getElementById("togPatternGuru")?.checked !== false;
-    card.style.display = on ? "" : "none";
-    if (!on || !Array.isArray(bars) || bars.length < 25) return;
-    const info = patternGuruInfo(bars, a, patterns);
-    const last = bars[bars.length - 1];
-    const pivotTxt = info.pivot > 0 && last?.close > 0
-      ? `Pivot ₹${info.pivot.toFixed(1)} · price pivot se ${(((last.close - info.pivot) / info.pivot) * 100).toFixed(1)}%`
-      : "Pivot chart par line se dekho";
-    body.innerHTML = `
-      <p class="pattern-guru-name">Pattern Guru: ${escapeHtml(info.name)} lagta hai</p>
-      <p class="pattern-guru-logic">${escapeHtml(info.logic)}</p>
-      <p class="muted-note">${escapeHtml(pivotTxt)} · Ye computer ka andaza hai, pakka nahi — final faisla chart, pivot, stop loss aur Market Gate se.</p>
-      <a class="pattern-guru-link" href="learn.html?v=122#${info.anchor}">Study mein ye pattern seekho →</a>`;
   }
 
   function extractSectorName(r) {
@@ -3746,7 +3698,6 @@
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
     const bpLogic = detectBullopediaSetupLogic(displayBars, a, patterns);
-    renderPatternGuruCard(a, patterns, displayBars);
 
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
     if (tightnessPillEl) {
@@ -4067,32 +4018,6 @@
 
       let svgParts = [];
       const plotRight = chart.timeScale().width() || w - 60;
-
-      // Pattern Guru drawing: ek best pattern ka base box + pivot line + label.
-      if (document.getElementById("togPatternGuru")?.checked !== false && !isMonthly && !isYearly && displayBars.length > 40) {
-        const pg = patternGuruInfo(displayBars, a, patterns);
-        const pgBars = displayBars.slice(-Math.min(pg.days, displayBars.length));
-        const pgHigh = Math.max(...pgBars.map((b) => b.high));
-        const pgLow = Math.min(...pgBars.map((b) => b.low));
-        const pivotPrice = pg.pivot > 0 ? pg.pivot : pgHigh;
-        const gx1 = chart.timeScale().timeToCoordinate(pgBars[0].time);
-        const gx2 = chart.timeScale().timeToCoordinate(pgBars[pgBars.length - 1].time);
-        const gy1 = candleSeries.priceToCoordinate(pgHigh);
-        const gy2 = candleSeries.priceToCoordinate(pgLow);
-        const gyPivot = candleSeries.priceToCoordinate(pivotPrice);
-        if (gx1 != null && gx2 != null && gy1 != null && gy2 != null && gx2 > gx1 + 24) {
-          const label = `Pattern Guru: ${pg.name} lagta hai`;
-          const labelW = Math.min(plotRight - 8, label.length * 6.2 + 16);
-          const labelX = Math.max(4, Math.min(plotRight - labelW - 4, gx1));
-          const labelY = Math.max(6, gy1 - 30);
-          svgParts.push(`
-            <rect x="${Math.max(0, gx1).toFixed(1)}" y="${gy1.toFixed(1)}" width="${(Math.min(plotRight, gx2) - Math.max(0, gx1)).toFixed(1)}" height="${Math.max(4, gy2 - gy1).toFixed(1)}" fill="rgba(249,115,22,0.07)" stroke="#f97316" stroke-width="1.6" stroke-dasharray="7 4" />
-            ${gyPivot != null ? `<line x1="${Math.max(0, gx1).toFixed(1)}" y1="${gyPivot.toFixed(1)}" x2="${plotRight}" y2="${gyPivot.toFixed(1)}" stroke="#f97316" stroke-width="1.4" stroke-dasharray="2 3" />` : ""}
-            <rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="${labelW.toFixed(1)}" height="20" rx="6" fill="rgba(40,18,4,0.94)" stroke="#f97316" stroke-width="1" />
-            <text x="${(labelX + labelW / 2).toFixed(1)}" y="${(labelY + 14).toFixed(1)}" text-anchor="middle" fill="#fdba74" font-size="10.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
-          `);
-        }
-      }
 
 
       if (!isClean && isStage2) {
@@ -5021,7 +4946,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togPatternGuru", "togStageMarkers"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
