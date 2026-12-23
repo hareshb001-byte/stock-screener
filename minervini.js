@@ -161,7 +161,13 @@
     const r9 = ret(189);
     const r12 = ret(252);
 
-    const weightedExcess = 0.4 * r3.excess + 0.2 * r6.excess + 0.2 * r9.excess + 0.2 * r12.excess;
+    // Short history (naya IPO): jo horizon sach mein hai wahi ginno,
+    // 3 mahine ke return ko 6/9/12 mahine bol kar dohrao mat.
+    const horizons = [[0.4, r3, 63], [0.2, r6, 126], [0.2, r9, 189], [0.2, r12, 252]]
+      .filter(([, , days]) => lastIdx >= days);
+    const weightedExcess = horizons.length
+      ? horizons.reduce((sum, [w, r]) => sum + w * r.excess, 0) / horizons.reduce((sum, [w]) => sum + w, 0)
+      : ret(lastIdx).excess;
     // Map excess return vs Nifty 50 to an intuitive 1..99 RS proxy score:
     // 0% excess ~ 55, +20% ~ 78, +40% ~ 90, +70% ~ 97, -20% ~ 32
     let rsScore = Math.round(55 + weightedExcess * 0.85);
@@ -175,9 +181,9 @@
       rsPositionPct: maxRs252 > minRs252 ? ((curRatio - minRs252) / (maxRs252 - minRs252)) * 100 : 50,
       excess3M: r3.excess,
       excess6M: r6.excess,
-      excess12M: r12.excess,
-      stockReturn12M: r12.sRet * 100,
-      niftyReturn12M: r12.nRet * 100
+      excess12M: lastIdx >= 252 ? r12.excess : null,
+      stockReturn12M: lastIdx >= 252 ? r12.sRet * 100 : null,
+      niftyReturn12M: lastIdx >= 252 ? r12.nRet * 100 : null
     };
   }
 
@@ -344,6 +350,12 @@
 
     // Stop loss: just under the tightest right-side low (or last 5-10 day low), with 0.5% cushion
     const tightSupport = lastLeg ? Math.min(lastLeg.troughPrice, last5Low) : last5Low;
+    // Pivot stop ke neeche kabhi nahi (negative risk wali gadbad):
+    // aisa ho toh pivot recent high par le jao, risk sach wala dikhega.
+    if (tightSupport * 0.995 >= pivotPrice) {
+      pivotPrice = Math.max(last5High, tightSupport * 1.01);
+      pivotType = "Recent High Pivot";
+    }
     const rawStop = tightSupport * 0.995;
     const riskPct = ((pivotPrice - rawStop) / pivotPrice) * 100;
     const stopLoss = rawStop;
@@ -458,7 +470,7 @@
       // Pocket pivot: up day where volume > largest down-day volume of prior 10 days
       if (ret > 0 && i >= 10) {
         let maxDownVol = 0;
-        for (let j = i - 10; j < i; j++) {
+        for (let j = Math.max(1, i - 10); j < i; j++) {
           if (bars[j].close < bars[j - 1].close) maxDownVol = Math.max(maxDownVol, bars[j].volume);
         }
         if (maxDownVol > 0 && b.volume > maxDownVol) pocketPivots++;
@@ -525,7 +537,7 @@
         id: 8,
         title: "Relative Strength ≥ 70 (vs Nifty 50)",
         pass: rs.rsScore != null && rs.rsScore >= 70,
-        actual: rs.rsScore != null ? `RS ${rs.rsScore}/99 (${rs.rsNewHigh ? "RS at 52W High!" : rs.excess12M >= 0 ? `+${rs.excess12M.toFixed(1)}% vs Nifty` : `${rs.excess12M.toFixed(1)}% vs Nifty`})` : "Unavailable",
+        actual: rs.rsScore != null ? `RS ${rs.rsScore}/99 (${rs.rsNewHigh ? "RS at 52W High!" : rs.excess12M == null ? "short history" : rs.excess12M >= 0 ? `+${rs.excess12M.toFixed(1)}% vs Nifty` : `${rs.excess12M.toFixed(1)}% vs Nifty`})` : "Unavailable",
         rule: "Focus only on stocks outperforming the Nifty benchmark (ideally RS 80+)."
       }
     ];
@@ -750,7 +762,9 @@
       pivot: entryRef,
       buyZoneMax: entryRef * 1.05,
       stop: stopRef,
-      riskPct: ((entryRef - stopRef) / entryRef) * 100,
+      // Price pivot ke upar ho toh risk aaj ke price se ginno,
+      // pivot se ginne par risk jhootha chhota dikhta hai.
+      riskPct: ((Math.max(entryRef, last.close) - stopRef) / Math.max(entryRef, last.close)) * 100,
       target1R: entryRef + riskPerShare * 1,
       target2R: entryRef + riskPerShare * 2,
       target3R: entryRef + riskPerShare * 3
@@ -1372,7 +1386,8 @@
       return { status: "NIFTY 50: STAGE 2 (RISK ON)", tone: "success", detail: `Nifty ₹${c.toFixed(0)} > 50-SMA & rising 200-SMA` };
     }
     if (c > c200) {
-      return { status: "NIFTY 50: PULLBACK / SELECTIVE", tone: "warning", detail: `Nifty below 50-SMA (${c50.toFixed(0)}) — demand A+ VCPs only` };
+      const why = c <= c50 ? `Nifty below 50-SMA (${c50.toFixed(0)})` : c50 <= c200 ? "50-SMA below 200-SMA" : "200-SMA not rising yet";
+      return { status: "NIFTY 50: PULLBACK / SELECTIVE", tone: "warning", detail: `${why} — demand A+ VCPs only` };
     }
     return { status: "NIFTY 50: CORRECTION (DEFENSIVE)", tone: "danger", detail: `Nifty below 200-SMA (${c200.toFixed(0)}) — keep cash high` };
   }

@@ -2213,6 +2213,21 @@
             const snapJson = await snapRes.json();
             if (snapJson?.chart?.result?.[0]) {
               const parsed = window.MinerviniEngine.parseYahooChart(snapJson);
+              // Snapshot purana ho (NSEI.json 16 Dec par atka tha) toh
+              // Gate/RS purane Nifty par chalte hain — fresh Yahoo try
+              // karo, fail ho toh snapshot hi fallback rahega.
+              const snapAge = getNseWeekdaysSince(parsed.bars[parsed.bars.length - 1]?.time);
+              if (snapAge != null && snapAge > 2) {
+                try {
+                  const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`;
+                  const fresh = window.MinerviniEngine.parseYahooChart(await fetchYahooViaRelay(yUrl));
+                  if (fresh.bars.length > 220) {
+                    fresh.dataSource = "Yahoo Finance via public relay";
+                    state.chartMemCache.set(key, fresh);
+                    return fresh;
+                  }
+                } catch {}
+              }
               parsed.dataSource = "GitHub Pages snapshot";
               state.chartMemCache.set(key, parsed);
               return parsed;
@@ -2984,7 +2999,7 @@
     const fmt = (v) => v == null ? "--" : `${v >= 0 ? "+" : ""}${Number(v).toFixed(1)}%`;
     const strong = (d.sales ?? -99) >= 20 && (d.profit ?? -99) >= 20;
     const ok = (d.sales ?? -99) >= 10 && (d.profit ?? -99) >= 10;
-    const chip = strong ? "🟢 Earnings Strong" : ok ? "🟠 Earnings Theek" : "🔴 Earnings Kamzor";
+    const chip = (d.sales == null || d.profit == null) ? "🟠 Earnings data adhoora" : strong ? "🟢 Earnings Strong" : ok ? "🟠 Earnings Theek" : "🔴 Earnings Kamzor";
     const gEarn = document.getElementById("minerviniGyaanEarnings");
     if (gEarn) gEarn.innerHTML = strong
       ? "📈 <strong>Earnings bhi saath hai</strong> — SEPA ka E mazboot hai. Guru taakat wale stock mein hi zor lagate hain, par entry pivot par hi."
@@ -3135,21 +3150,21 @@
     const mother = motherFound?.bar || null;
     const motherInside = motherFound?.insideCount || 0;
     let pick;
-    if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=134#ch-ep",
+    if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=134#ch-setups",
+    else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
-    else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=134#ch-mother-candle",
+    else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=140#ch-mother-candle",
       text: `${a.symbol} mein badi candle ke andar ${motherInside} candle tight rahi lagti hain. Mother candle ke high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.` };
-    else if (a.footprints?.vdu && !below50) pick = { title: "Volume Sequence", href: "learn.html?v=134#ch-volume-sequence",
+    else if (a.footprints?.vdu && !below50) pick = { title: "Volume Sequence", href: "learn.html?v=140#ch-volume-sequence",
       text: `${a.symbol} ke base mein volume dry-up lagta hai — bechne wale kam hue hain. Ab breakout par volume phatna chahiye, wahi sequence seekho.` };
-    else if (supplyDist != null && supplyDist >= 0 && supplyDist <= 3 && !below50) pick = { title: "Supply Zone", href: "learn.html?v=134#ch-supply-zone",
+    else if (supplyDist != null && supplyDist >= 0 && supplyDist <= 3 && !below50) pick = { title: "Supply Zone", href: "learn.html?v=140#ch-supply-zone",
       text: `${a.symbol} purane high ₹${supplyTop.toFixed(1)} se sirf ${supplyDist.toFixed(1)}% neeche hai. Yahan bechne wale baithe ho sakte hain — zone ke upar band hona dekho.` };
-    else if (below50 || (rsRank != null && rsRank < 60) || (a.stage?.code && a.stage.code !== 2)) pick = { title: "Knowledge of Minervini — Leader aur Cash", href: "learn.html?v=134#knowledgeOfMinervini",
+    else if (below50 || (rsRank != null && rsRank < 60) || (a.stage?.code && a.stage.code !== 2)) pick = { title: "Knowledge of Minervini — Leader aur Cash", href: "learn.html?v=140#knowledgeOfMinervini",
       text: `${a.symbol} abhi leader wala structure nahi dikha raha${rsRank != null ? ` (RS Rank ${rsRank}/99)` : ""}. Guru rule yaad karo: leader hi khareedo, setup na ho toh cash bhi ek position hai.` };
-    else if (dist != null && dist >= -6 && dist <= 2) pick = { title: "Clean & Linear Base", href: "learn.html?v=134#ch-linear-base",
+    else if (dist != null && dist >= -6 && dist <= 2) pick = { title: "Clean & Linear Base", href: "learn.html?v=140#ch-linear-base",
       text: `${a.symbol} pivot ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%). Base saaf aur linear hai ya choppy, ye pehchanna hi entry se pehle ka kaam hai.` };
-    else pick = { title: "How to Pick Stocks — Minervini Tutorial", href: "learn.html?v=134#ch-how-to-pick",
+    else pick = { title: "How to Pick Stocks — Minervini Tutorial", href: "learn.html?v=140#ch-how-to-pick",
       text: `${a.symbol} ko poori checklist se dekho: pehle Market Gate, phir strong sector, phir RS aur base. Ek step bhi adhoora ho toh jaldi mat karo.` };
     // Learning Card: Seekhne wale concept ab chart par nahi, yahan
     // stock ke hisaab se 2-3 short line mein aayenge.
@@ -3159,18 +3174,18 @@
     };
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
-    if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=134#ch-ep");
-    if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=134#ch-setups");
-    if (mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=134#ch-mother-candle");
+    if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
+    if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
+    if (mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
     const volRatio = avgVol(bars.slice(-20)) > 0 ? avgVol(bars.slice(-5)) / avgVol(bars.slice(-20)) : 0;
-    if (volRatio > 0 && volRatio <= 0.8 && !below50) addConcept("Volume Sequence", `Volume dry-up lagta hai (average ka ${Math.round(volRatio * 100)}%) — breakout par expansion chahiye.`, "learn.html?v=134#ch-volume-sequence");
-    else if (volRatio >= 1.25 && !below50) addConcept("Volume Sequence", `Volume expansion lagta hai (average ka ${Math.round(volRatio * 100)}%) — price ke saath taakat confirm karo.`, "learn.html?v=134#ch-volume-sequence");
-    if (supplyDist != null && supplyDist >= 0 && supplyDist <= 5 && !below50) addConcept("Supply Zone", `Purana high ₹${supplyTop.toFixed(1)} sirf ${supplyDist.toFixed(1)}% upar hai — zone ke upar band hona dekho.`, "learn.html?v=134#ch-supply-zone");
+    if (volRatio > 0 && volRatio <= 0.8 && !below50) addConcept("Volume Sequence", `Volume dry-up lagta hai (average ka ${Math.round(volRatio * 100)}%) — breakout par expansion chahiye.`, "learn.html?v=140#ch-volume-sequence");
+    else if (volRatio >= 1.25 && !below50) addConcept("Volume Sequence", `Volume expansion lagta hai (average ka ${Math.round(volRatio * 100)}%) — price ke saath taakat confirm karo.`, "learn.html?v=140#ch-volume-sequence");
+    if (supplyDist != null && supplyDist >= 0 && supplyDist <= 5 && !below50) addConcept("Supply Zone", `Purana high ₹${supplyTop.toFixed(1)} sirf ${supplyDist.toFixed(1)}% upar hai — zone ke upar band hona dekho.`, "learn.html?v=140#ch-supply-zone");
     const pivot = Number(a.vcp?.pivotPrice || 0);
-    if (pivot > 0 && dist != null && dist >= -8 && dist <= 3 && !below50) addConcept("Pivot", `Pivot ₹${pivot.toFixed(1)} ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%) — volume ke saath cross hi entry ka signal hoga.`, "learn.html?v=134#ch-how-to-pick");
-    if (stageText) addConcept("Stage", stageText, "learn.html?v=134#ch-stages");
-    if (concepts.length < 2) addConcept("How to Pick Stocks", "Gate → Sector → RS → Base → Pivot, poori checklist se dekho.", "learn.html?v=134#ch-how-to-pick");
+    if (pivot > 0 && dist != null && dist >= -8 && dist <= 3 && !below50) addConcept("Pivot", `Pivot ₹${pivot.toFixed(1)} ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%) — volume ke saath cross hi entry ka signal hoga.`, "learn.html?v=140#ch-how-to-pick");
+    if (stageText) addConcept("Stage", stageText, "learn.html?v=140#ch-stages");
+    if (concepts.length < 2) addConcept("How to Pick Stocks", "Gate → Sector → RS → Base → Pivot, poori checklist se dekho.", "learn.html?v=140#ch-how-to-pick");
     const conceptsEl = document.getElementById("studyCardConcepts");
     if (conceptsEl) conceptsEl.innerHTML = concepts.slice(0, 3).map((c) =>
       `<li><strong>${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)} <a href="${c.href}">Seekho →</a></li>`).join("");
@@ -5641,7 +5656,7 @@
       localStorage.setItem(STORAGE_VIEW_KEY, JSON.stringify(raw));
     } catch {}
   }
-  if (typeof savedPrefs?.bullopediaTech === "boolean") {
+  if (savedPrefs?.v133Restore && typeof savedPrefs?.bullopediaTech === "boolean") {
     state.bullopediaTech = savedPrefs.bullopediaTech;
     document.getElementById("bullopediaTechBtn")?.classList.toggle("bp-tech-on", state.bullopediaTech);
     document.getElementById("bullopediaTechBtn")?.setAttribute("aria-pressed", String(state.bullopediaTech));
@@ -5675,7 +5690,7 @@
     if (document.hidden) saveCurrentViewPrefs();
   });
 
-  if (savedPrefs?.cleanTv) document.body.classList.add("clean-tv");
+  if (savedPrefs?.v133Restore && savedPrefs?.cleanTv) document.body.classList.add("clean-tv");
   document.getElementById("cleanTvBtn")?.addEventListener("click", () => {
     document.body.classList.toggle("clean-tv");
     saveCurrentViewPrefs();

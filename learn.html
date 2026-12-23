@@ -1826,7 +1826,7 @@
       if (key === 'volume' && st.dry != null) bits.push('Volume <b>' + Math.round(st.dry * 100) + '%</b> of avg');
       if (key === 'ep' && st.gap != null) bits.push('Gap <b>+' + st.gap + '%</b>');
       if (st.p != null) bits.push('Aaj <b>' + (st.p >= 0 ? '+' : '') + st.p + '%</b>');
-      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=126">'
+      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=140">'
         + '<span class="ex-top"><span class="ex-tag">Aaj ka Example</span>'
         + '<span class="ex-sym">' + esc(st.s) + '</span>'
         + '<span class="ex-price">' + inr(st.c) + '</span></span>'
@@ -1876,7 +1876,7 @@
     function load() {
       if (started) return; started = true;
       var cacheEx = fromCache();
-      fetch('./data/study-examples.json?v=126', { cache: 'no-cache' })
+      fetch('./data/study-examples.json?v=140', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           var ex = (data && data.examples) || {};
