@@ -3507,24 +3507,7 @@ img, svg, canvas { max-width: 100%; }
 .minervini-gyaan-earnings{margin-top:8px;background:linear-gradient(165deg,#202020 0%,#151515 100%);border:1px solid rgba(245,183,60,.14);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.55;color:#e7e7ea;overflow-wrap:anywhere}
 .minervini-gyaan-earnings:empty{display:none}
 
-/* Learn Tool v127: one selected concept at a time, chart stays clean. */
-.learn-tool{margin-top:10px;padding:10px;border:1px solid rgba(249,115,22,.28);border-radius:14px;background:linear-gradient(165deg,#1c1c1c 0%,#121212 100%)}
-.learn-tool-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 8px}
-.learn-tool-head strong{color:#fbbf24;font-size:14px;letter-spacing:.02em}
-.learn-tool-head span{color:#a1a1aa;font-size:11.5px;text-align:right}
-.learn-tool-pills{display:flex;gap:7px;overflow-x:auto;padding:1px 1px 5px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.learn-tool-pills::-webkit-scrollbar{display:none}
-.learn-tool-pill{flex:0 0 auto;min-height:40px;padding:8px 14px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:#202020;color:#e7e7ea;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.learn-tool-pill:active{transform:scale(.97)}
-.learn-tool-pill.active{background:#f97316;border-color:#fb923c;color:#fff;box-shadow:0 4px 16px rgba(249,115,22,.28)}
-.learn-tool-card{margin-top:6px;padding:11px 12px;border:1px solid rgba(249,115,22,.24);border-radius:12px;background:rgba(249,115,22,.07)}
-.learn-tool-card strong{display:block;color:#fff;font-size:14px}
-.learn-tool-card p{margin:4px 0 7px;color:#d4d4d8;font-size:13.5px;line-height:1.5}
-.learn-tool-card a{color:#fb923c;font-size:13px;font-weight:800;text-decoration:none}
-@media (max-width:520px){.learn-tool-head{align-items:flex-start;flex-direction:column;gap:2px}.learn-tool-head span{text-align:left}}
-@media (prefers-reduced-motion:reduce){.learn-tool-pill:active{transform:none}}
-
-/* Study Card v128: stock ke neeche ek relevant lesson. */
+/* Learning Card v130: stock ke neeche relevant concepts + lesson. */
 .study-card{border:1px solid rgba(249,115,22,.30);background:linear-gradient(165deg,#1d1a16 0%,#141210 100%)}
 .study-card-title{display:block;color:#fff;font-size:16px;line-height:1.35;margin:2px 0 6px}
 .study-card-text{margin:0 0 10px;color:#d4d4d8;font-size:14px;line-height:1.55}
@@ -3532,5 +3515,9 @@ img, svg, canvas { max-width: 100%; }
 .study-card-link:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){.study-card-link:active{transform:none}}
 
-/* Tools diagnosis v129: Clean TV mein sirf clean chart */
-body.clean-tv .learn-tool, body.clean-tv #verdictCard, body.clean-tv .minervini-gyaan-card, body.clean-tv .study-card { display:none !important; }
+.study-card-concepts{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.study-card-concepts li{padding:10px 12px;border:1px solid rgba(249,115,22,.20);border-radius:12px;background:rgba(249,115,22,.06);color:#d4d4d8;font-size:13.5px;line-height:1.5}
+.study-card-concepts strong{color:#fb923c}
+.study-card-concepts a{color:#fdba74;font-weight:800;text-decoration:none;white-space:nowrap}
+/* Clean TV mein sirf clean chart */
+body.clean-tv #verdictCard, body.clean-tv .minervini-gyaan-card, body.clean-tv .study-card { display:none !important; }
