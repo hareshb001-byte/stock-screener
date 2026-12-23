@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bullopedia Learn — Pre-Breakout Framework</title>
-<meta name="description" content="Bullopedia study page: 5 pillars, linear base, smooth mover, healthy volume, RS, strong sector and the 7 setups.">
+<title>Bullopedia Learn — Learn to Find Strong Stocks</title>
+<meta name="description" content="Bullopedia Stock Market Learning System: simple charts, powerful concepts, better stock selection. Minervini, SEPA, Stage 2, RS, VCP, EP and the 7 setups in 2-minute lessons.">
 <meta name="theme-color" content="#050505">
 <style>
   * { box-sizing: border-box; }
@@ -286,6 +286,93 @@
   .ex-sub b{color:#fcd34d}
   .ex-date{margin-top:6px;color:#a1a1aa;font-size:12px}
   .ex-stack{display:grid;gap:10px}
+
+  /* v116 Premium Learn redesign: minimal, beginner-first, Bento black-gold */
+  body{line-height:1.65}
+  .wrap{max-width:820px}
+  .learn-hero{padding:34px 24px 26px;margin:6px 0 18px;border-radius:26px;position:relative;overflow:hidden;
+    background:linear-gradient(150deg,#1c1c1f,#0d0d0f 60%);border:1px solid rgba(246,183,60,.35);
+    box-shadow:0 24px 48px rgba(0,0,0,.55)}
+  .learn-hero::after{content:"";position:absolute;right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;
+    background:radial-gradient(circle,rgba(34,197,94,.28),rgba(246,183,60,.10) 55%,transparent 70%)}
+  .hero-kicker{color:#22c55e;font-weight:900;letter-spacing:2.2px;font-size:12px;text-transform:uppercase;margin:0}
+  .learn-hero h1{font-size:40px;margin:10px 0 8px;color:#fff;max-width:560px}
+  .hero-sub{color:#d6d3cd;font-size:17px;margin:0 0 6px}
+  .hero-flow{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:16px 0 20px;font-size:13px;font-weight:850;color:#fcd34d}
+  .hero-flow i{color:#22c55e;font-style:normal}
+  .hero-cta{display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+  .cta{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:999px;text-decoration:none;
+    font-weight:900;font-size:15.5px;transition:transform .15s ease}
+  .cta:active{transform:scale(.96)}
+  .cta-start{color:#08130b;background:linear-gradient(180deg,#4ade80,#22c55e);box-shadow:0 10px 24px rgba(34,197,94,.35)}
+  .cta-continue{color:#fcd34d;border:1px solid rgba(246,183,60,.65);background:rgba(246,183,60,.08)}
+  .hero-progress{margin-top:22px;position:relative;z-index:1}
+  .hero-progress-row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:#d6d3cd;font-weight:750}
+  .hero-progress-row b{color:#fff}
+  .progress-track{height:10px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;margin-top:8px}
+  .progress-fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#22c55e,#f6b73c);
+    transition:width .8s cubic-bezier(.2,.8,.25,1)}
+  .level-head{display:flex;align-items:baseline;gap:10px;margin:30px 2px 12px}
+  .level-head h2{margin:0;font-size:21px;color:#fff}
+  .level-head span{color:#a1a1aa;font-size:13.5px}
+  .level-head .lv{color:#08130b;background:#22c55e;border-radius:999px;padding:3px 10px;font-size:11.5px;
+    font-weight:900;letter-spacing:1px;text-transform:uppercase}
+  .level-head .lv.mid{background:#f6b73c}.level-head .lv.adv{background:#fb923c}
+  .module{padding:20px;margin:12px 0;border-radius:22px}
+  .module-top{display:flex;gap:14px;align-items:flex-start}
+  .module-num{flex:0 0 auto;width:46px;height:46px;border-radius:15px;display:grid;place-items:center;
+    font-weight:950;font-size:18px;color:#1a1205;background:linear-gradient(180deg,#fcd34d,#f59e0b)}
+  .module h3{margin:2px 0 3px;color:#fff;font-size:20px}
+  .module p{margin:0;color:#c9c9cf;font-size:14.5px;line-height:1.55}
+  .module-meta{margin-left:auto;flex:0 0 auto;color:#22c55e;font-size:12.5px;font-weight:850;text-align:right}
+  .lesson-list{display:grid;gap:8px;margin-top:16px}
+  .lesson-link{display:flex;align-items:center;gap:11px;min-height:52px;padding:10px 13px;border-radius:15px;
+    text-decoration:none;color:#fff;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);
+    font-weight:780;font-size:15px;transition:transform .15s ease,border-color .2s ease}
+  .lesson-link:active{transform:scale(.985)}
+  .lesson-link small{margin-left:auto;color:#a1a1aa;font-weight:700;font-size:12.5px;white-space:nowrap}
+  .lesson-link .play{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+    color:#08130b;background:#22c55e;font-size:12px}
+  .lesson-link.done{border-color:rgba(34,197,94,.65)}
+  .lesson-link.done .play{background:#14532d;color:#4ade80}
+  .lesson-link.done small::after{content:" · ✓ Done";color:#4ade80}
+  .setup-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .setup-chips a{color:#fde68a;text-decoration:none;font-size:13.5px;font-weight:800;padding:9px 13px;border-radius:999px;
+    border:1px solid rgba(246,183,60,.4);background:rgba(246,183,60,.07)}
+  .lesson-panel{padding:18px;margin:14px 0;border-radius:20px;border-color:rgba(34,197,94,.30)}
+  .lesson-meta{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  .lesson-meta span{font-size:12px;font-weight:850;padding:5px 10px;border-radius:999px;color:#d6d3cd;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04)}
+  .lesson-meta .gold{color:#1a1205;background:linear-gradient(180deg,#fcd34d,#f59e0b);border-color:transparent}
+  .lesson-meta .green{color:#4ade80;border-color:rgba(34,197,94,.5)}
+  .lesson-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .lesson-box h4{margin:0 0 7px;color:#f6b73c;font-size:15px}
+  .lesson-box ul{margin:0;padding-left:19px}
+  .lesson-box li{margin:5px 0;font-size:14.5px;line-height:1.55}
+  .quiz{margin-top:16px;padding:15px;border-radius:16px;background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.30)}
+  .quiz h4{margin:0 0 4px;color:#fff;font-size:15.5px}
+  .quiz p{margin:0 0 11px;font-size:15px}
+  .quiz-opts{display:grid;gap:8px}
+  .quiz-opt{min-height:46px;text-align:left;padding:10px 13px;border-radius:13px;cursor:pointer;color:#fff;
+    font-size:14.5px;font-weight:720;background:#17171a;border:1px solid rgba(255,255,255,.14);
+    transition:transform .13s ease,border-color .2s ease,background .2s ease}
+  .quiz-opt:active{transform:scale(.985)}
+  .quiz-opt.right{background:rgba(34,197,94,.20);border-color:#22c55e;color:#bbf7d0}
+  .quiz-opt.wrong{background:rgba(239,68,68,.16);border-color:#ef4444;color:#fecaca}
+  .quiz-msg{margin:10px 0 0;font-size:14px;font-weight:780;min-height:20px}
+  .lesson-nav{display:flex;gap:10px;margin:18px 0 6px}
+  .lesson-nav a{flex:1;display:flex;align-items:center;justify-content:center;min-height:50px;padding:10px;
+    border-radius:15px;text-decoration:none;font-weight:880;font-size:14.5px;color:#fcd34d;
+    border:1px solid rgba(246,183,60,.45);background:rgba(246,183,60,.06);text-align:center}
+  .lesson-nav a.next{color:#08130b;background:linear-gradient(180deg,#4ade80,#22c55e);border-color:transparent}
+  .lesson-nav .spacer{flex:1}
+  .card{box-shadow:0 14px 30px rgba(0,0,0,.45)}
+  @media (max-width:640px){
+    .learn-hero{padding:26px 19px 22px}.learn-hero h1{font-size:32px}
+    .lesson-grid{grid-template-columns:1fr}.module{padding:17px}
+    .cta{flex:1;justify-content:center;padding:0 12px}
+  }
+  @media (prefers-reduced-motion:reduce){.cta,.lesson-link,.quiz-opt,.progress-fill{transition:none}}
 </style>
 </head>
 <body>
@@ -296,29 +383,84 @@
     <a class="back" href="./">← Back to Scanner</a>
   </header>
 
-  <h1 class="hero-in">📚 Bullopedia Study</h1>
-  <p class="tag hero-in d1" style="font-weight:700;color:#fb923c">Pre-Breakout Stock Selection · Chart Study · 7 Setups</p>
-  <p class="tag hero-in d2">Goal breakout ke baad nahi — strength pehle pehchano. Turn the market in your favor.</p>
-
-  <nav class="card chapter-index" aria-label="Study chapters">
-    <h2>📖 Chapter Index</h2>
-    <p>Jo chapter padhna hai, us par tap karo — seedha wahi pahuncho ge. Upar wali sunehri patti batayegi kitna padh liya. <span class="done-count" id="doneCount"></span></p>
-    <div class="chapter-grid">
-      <a href="#ch-linear-base"><b>01</b>Linear Base</a>
-      <a href="#ch-smooth"><b>02</b>Smooth Mover</a>
-      <a href="#ch-volume"><b>03</b>Healthy Volume</a>
-      <a href="#ch-rs"><b>04</b>Relative Strength</a>
-      <a href="#ch-sector"><b>05</b>Strong Sector</a>
-      <a href="#ch-stages"><b>06</b>Stages</a>
-      <a href="#ch-setups"><b>07</b>7 Setups</a>
-      <a href="#ch-ep"><b>08</b>EP Samjho</a>
-      <a href="#ch-chart"><b>09</b>Chart Study</a>
-      <a href="#ch-checklist"><b>10</b>Daily Checklist</a>
-      <a href="#ch-guru"><b>11</b>Guru Minervini</a>
-      <a class="star" href="#knowledgeOfMinervini"><b>12</b>🙏 Knowledge of Minervini — Guru ka saara gyaan</a>
-      <a href="#ch-how-to-pick"><b>13</b>How to Pick Stocks — Minervini Tutorial</a>
+  <section class="learn-hero hero-in" aria-label="Bullopedia learning home">
+    <p class="hero-kicker">Bullopedia · Stock Market Learning System</p>
+    <h1>Learn to Find Strong Stocks</h1>
+    <p class="hero-sub">Simple Charts. Powerful Concepts. Better Stock Selection.</p>
+    <div class="hero-flow"><span>Learn</span><i>→</i><span>Understand</span><i>→</i><span>Identify</span><i>→</i><span>Practice</span></div>
+    <div class="hero-cta">
+      <a class="cta cta-start" id="startLearning" href="#ch-chart">▶ Start Learning</a>
+      <a class="cta cta-continue" id="continueLearning" href="#ch-chart">Continue Learning</a>
     </div>
-  </nav>
+    <div class="hero-progress">
+      <div class="hero-progress-row"><span><b id="doneLessons">0</b> of <b id="totalLessons">13</b> lessons completed</span><span id="progressPct">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="done-count" id="doneCount" style="margin-top:7px;font-size:13px"></div>
+    </div>
+  </section>
+
+  <div class="level-head"><span class="lv">Beginner</span><h2>Start Here</h2><span>2–3 minute lessons</span></div>
+
+  <section class="card module" aria-label="Module 1 Chart Basics">
+    <div class="module-top"><div class="module-num">1</div><div>
+      <h3>Chart Basics</h3><p>Chart padhna seekho — stage, trend aur volume ka simple matlab.</p></div>
+      <div class="module-meta">3 lessons<br>~7 min</div></div>
+    <div class="lesson-list">
+      <a class="lesson-link" href="#ch-chart"><span class="play">▶</span>Chart Study — Drawing Dekh Kar Samjho<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-stages"><span class="play">▶</span>Stages — Kab Trade Karein, Kab Nahi<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-volume"><span class="play">▶</span>Healthy Volume Behaviour<small>2 min</small></a>
+    </div>
+  </section>
+
+  <section class="card module" aria-label="Module 2 Find Strong Stocks">
+    <div class="module-top"><div class="module-num">2</div><div>
+      <h3>Find Strong Stocks</h3><p>Strong sector, high RS aur smooth base — leader stock pehchano.</p></div>
+      <div class="module-meta">4 lessons<br>~9 min</div></div>
+    <div class="lesson-list">
+      <a class="lesson-link" href="#ch-rs"><span class="play">▶</span>Strong Relative Strength (RS)<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-sector"><span class="play">▶</span>Strong Sector<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-linear-base"><span class="play">▶</span>Clean &amp; Linear Base<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-smooth"><span class="play">▶</span>Smooth Price Action — Smooth Mover<small>2 min</small></a>
+    </div>
+  </section>
+
+  <div class="level-head"><span class="lv mid">Intermediate</span><h2>Patterns &amp; Setups</h2><span>Entry ka sahi point</span></div>
+
+  <section class="card module" aria-label="Module 3 Learn Chart Patterns">
+    <div class="module-top"><div class="module-num">3</div><div>
+      <h3>Learn Chart Patterns</h3><p>VCP aur Episodic Pivot — breakout se pehle ki taakat dekho.</p></div>
+      <div class="module-meta">2 lessons<br>~5 min</div></div>
+    <div class="lesson-list">
+      <a class="lesson-link" href="#ch-setups"><span class="play">▶</span>VCP — Ghumav Chhota, Phir Breakout<small>3 min</small></a>
+      <a class="lesson-link" href="#ch-ep"><span class="play">▶</span>EP — Episodic Pivot Samjho<small>2 min</small></a>
+    </div>
+  </section>
+
+  <section class="card module" aria-label="Module 4 Bullopedia 7 Setups">
+    <div class="module-top"><div class="module-num">4</div><div>
+      <h3>Bullopedia 7 Setups</h3><p>Saat setup, ek hi rule — strength pehle, breakout baad mein.</p></div>
+      <div class="module-meta">7 setups<br>~3 min</div></div>
+    <div class="setup-chips">
+      <a href="#ch-setups">1. Big Base</a><a href="#ch-setups">2. Continuation Base</a>
+      <a href="#ch-setups">3. Flag / Character Change</a><a href="#ch-setups">4. EP</a>
+      <a href="#ch-setups">5. Pullback</a><a href="#ch-setups">6. IPO Base</a>
+      <a href="#ch-setups">7. Shakeout</a>
+    </div>
+  </section>
+
+  <div class="level-head"><span class="lv adv">Advanced</span><h2>Trade Like a Pro</h2><span>Optional · Guru ka gyaan</span></div>
+
+  <section class="card module" aria-label="Module 5 Trade Like a Pro">
+    <div class="module-top"><div class="module-num">5</div><div>
+      <h3>Trade Like a Pro</h3><p>Minervini SEPA, checklist aur scanner se stock chunne ka pura rasta.</p></div>
+      <div class="module-meta">4 lessons<br>~10 min</div></div>
+    <div class="lesson-list">
+      <a class="lesson-link" href="#ch-checklist"><span class="play">▶</span>Daily Checklist<small>2 min</small></a>
+      <a class="lesson-link" href="#ch-guru"><span class="play">▶</span>Guru — Mark Minervini · SEPA<small>3 min</small></a>
+      <a class="lesson-link" href="#knowledgeOfMinervini"><span class="play">▶</span>🙏 Knowledge of Minervini<small>3 min</small></a>
+      <a class="lesson-link" href="#ch-how-to-pick"><span class="play">▶</span>How to Pick Stocks — Minervini Tutorial<small>3 min</small></a>
+    </div>
+  </section>
 
 
   <div class="study-tools" aria-label="Padhai tools">
@@ -774,7 +916,7 @@
     });
 
     // ---- Latest study template v111 ----
-    var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter-grid a'));
+    var chapters = Array.prototype.slice.call(document.querySelectorAll('.lesson-link'));
     var chipsBox = document.getElementById('chapterChips');
     var doneKey = 'bullopediaStudyDoneV1', fontKey = 'bullopediaStudyFontV1';
     var done = {};
@@ -817,7 +959,7 @@
       var id = a.getAttribute('href').slice(1);
       var chip = document.createElement('a');
       chip.href = '#' + id; chip.dataset.ch = id;
-      chip.textContent = a.textContent.replace(/\s+/g,' ').trim();
+      chip.textContent = a.textContent.replace(/▶/g,'').replace(/\d+ min/g,'').replace(/\s+/g,' ').trim();
       chipsBox.appendChild(chip);
       var head = document.getElementById(id);
       if (head && head.tagName === 'H2') {
@@ -871,6 +1013,156 @@
     fontBtn.addEventListener('click', function(){
       fi = (fi + 1) % 3; applyFont();
       try { localStorage.setItem(fontKey, String(fi)); } catch (e) {}
+    });
+
+
+    // ---- v116 Lesson panels: takeaways, mistakes, quiz, prev/next ----
+    var LESSONS = {
+      'ch-chart':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Trend upar hai ya neeche','Base tight hai ya bikhra hua','Pivot line kahan hai'],
+        take:['Chart pehle, khabar baad mein','Tight base = kam risk','Pivot ke upar hi entry socho'],
+        miss:['Gira hua stock sasta samajhna','Bina pivot ke chase karna'],
+        q:'Chart mein sabse pehle kya dekho ge?',o:['Stock kitna gira hai','Trend aur base ki quality','Sirf aaj ka % move'],a:1,
+        why:'Sahi — trend aur base hi asal taakat batate hain.'},
+      'ch-stages':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Stage 2 uptrend hai?','Price 50 DMA ke upar hai?','Stage 4 girna toh nahi'],
+        take:['Sirf Stage 2 mein trade','Stage 1 dead hai, Stage 4 khatra','Cash bhi ek position hai'],
+        miss:['Stage 4 mein sasta dekh kar ghusna','Stage 1 mein paisa phasana'],
+        q:'Trade kis stage mein karna hai?',o:['Stage 1','Stage 2','Stage 4'],a:1,
+        why:'Sahi — Stage 2 hi uptrend hai, wahi paisa banta hai.'},
+      'ch-volume':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Base mein volume dry-up','Breakout par volume phata?','Girne par volume kam hai?'],
+        take:['Volume sach bolta hai','Dry-up = bechne wale thake','Bina volume breakout jhootha ho sakta hai'],
+        miss:['Kam volume wale breakout par kudna','Volume ignore karke sirf price dekhna'],
+        q:'Base mein volume kam hona kya batata hai?',o:['Stock dead hai','Bechne wale thak gaye — dry-up','Turant khareedo'],a:1,
+        why:'Sahi — dry-up ke baad breakout par volume phatna chahiye.'},
+      'ch-rs':{m:'Module 2 · Find Strong Stocks',lv:'Beginner',look:['RS Rank 90+ hai?','Nifty se tez daud raha hai?','Correction mein kam gira?'],
+        take:['Leader hi khareedo','RS high = asli taakat','Laggard sasta nahi, kamzor hai'],
+        miss:['RS 30 wala sasta samajhna','Sirf price dekh kar leader chunna'],
+        q:'RS Rank 97 ka matlab kya hai?',o:['Stock 97% gira hai','Lagbhag sabse tez leader hai','97 din purana hai'],a:1,
+        why:'Sahi — RS 97 matlab market ke sabse tez stockon mein hai.'},
+      'ch-sector':{m:'Module 2 · Find Strong Stocks',lv:'Beginner',look:['Heatmap mein sector hara hai?','Sector ke leader kaun hain?','Paisa kis sector mein ja raha hai?'],
+        take:['Pehle sector, phir stock','Hara sector = hawa peeche hai','Laal sector ka stock mat lo'],
+        miss:['Laal sector mein akela stock dhundna','Sector dekhe bina entry'],
+        q:'Stock chunne ka pehla step kya hai?',o:['Sabse sasta stock','Strong sector','Sabse zyada gira stock'],a:1,
+        why:'Sahi — pehle sector, phir uska leader stock.'},
+      'ch-linear-base':{m:'Module 2 · Find Strong Stocks',lv:'Beginner',look:['Base seedhi line mein hai?','Wild swing toh nahi?','Pivot paas hai?'],
+        take:['Linear base = saaf structure','Tight base, tight stop','Smooth stock hi smooth daudta hai'],
+        miss:['Bikhre base mein entry','Pivot se door chase karna'],
+        q:'Linear base kyun achha hai?',o:['Price seedha aur shaant chalta hai','Bahut zyada swing hota hai','Volume zero hota hai'],a:0,
+        why:'Sahi — shaant seedha base hi saaf breakout deta hai.'},
+      'ch-smooth':{m:'Module 2 · Find Strong Stocks',lv:'Beginner',look:['Upar ki chaal smooth hai?','Girna chhota aur shaant hai?','Jhatke wali candle toh nahi?'],
+        take:['Smooth mover, smooth munafa','Choppy stock dimag khata hai','Character dekho, sirf price nahi'],
+        miss:['Choppy stock mein phasna','Ek tez candle dekh kar kudna'],
+        q:'Smooth mover ki pehchan kya hai?',o:['Roz bade jhatke','Shaant upar chaal, chhota girna','Sirf gap-up'],a:1,
+        why:'Sahi — smooth chaal hi leader ka character hai.'},
+      'ch-setups':{m:'Module 3 · Patterns · Module 4 · 7 Setups',lv:'Intermediate',look:['Setup ka naam pehchano','Base tight ho raha hai?','Pivot aur stop paas hain?'],
+        take:['7 setup, ek rule — strength pehle','VCP mein ghumav chhota hota hai','Pehla breakout sabse saaf'],
+        miss:['Setup bina sirf tip par trade','Teesra-chautha breakout chase karna'],
+        q:'VCP mein breakout se pehle kya hota hai?',o:['Ghumav bada hota hai','Ghumav chhota-chhota hota hai','Volume phat jata hai roz'],a:1,
+        why:'Sahi — contraction chhota, phir pivot par breakout.'},
+      'ch-ep':{m:'Module 3 · Patterns',lv:'Intermediate',look:['Gap-up ke saath heavy volume?','Pivot ke upar tika hai?','Extended candle toh nahi?'],
+        take:['EP = achanak taakat','Entry pivot hold ya pullback par','Extended candle chase mat karo'],
+        miss:['Gap-up dekh kar turant kudna','Bina volume khabar par trade'],
+        q:'EP wale din sahi entry kab hai?',o:['Gap-up candle ke beech mein','Pivot ke upar tike ya pullback par','Agle din bina dekhe'],a:1,
+        why:'Sahi — pivot hold confirm kare, tab entry socho.'},
+      'ch-checklist':{m:'Module 5 · Trade Like a Pro',lv:'Advanced',look:['Gate open hai?','Sector hara, RS high hai?','Stop loss tay hai?'],
+        take:['Checklist bina trade nahi','Taiyaari pehle, trade baad mein','Ek bhi point fail toh ruk jao'],
+        miss:['Mood ke hisaab se trade','Stop loss baad mein sochna'],
+        q:'Checklist ka sabse bada fayda kya hai?',o:['Roz trade milega','Galti aur jaldbazi rukegi','Munafa pakka hoga'],a:1,
+        why:'Sahi — checklist discipline hai, munafa guarantee nahi.'},
+      'ch-guru':{m:'Module 5 · Trade Like a Pro',lv:'Advanced',look:['Market Gate open hai?','SEPA ke point pure hain?','Risk pehle tay hai?'],
+        take:['Market → Sector → Stock','Risk pehle, munafa baad mein','Pilot size se shuru karo'],
+        miss:['Gate band mein full size','Haarte trade mein paisa dalna'],
+        q:'Minervini ka pehla rule kya hai?',o:['Sasta stock lo','Market direction pehle dekho','Roz trade karo'],a:1,
+        why:'Sahi — Gate band ho toh cash hi best position hai.'},
+      'knowledgeOfMinervini':{m:'Module 5 · Trade Like a Pro',lv:'Advanced',look:['Leader hai ya laggard?','Cash rakhna behtar toh nahi?','Stop loss izzat se nibhaoge?'],
+        take:['Baithne ki taakat superpower hai','Galti chhoti, jeet badi','Discipline hi guru hai'],
+        miss:['Winner jaldi kaatna','Stop hit par ruk jana'],
+        q:'Guru ke hisaab se cash kab sahi hai?',o:['Kabhi nahi','Setup na mile ya market kharab ho','Sirf saal ke aakhir mein'],a:1,
+        why:'Sahi — cash bhi ek position hai.'},
+      'ch-how-to-pick':{m:'Module 5 · Trade Like a Pro',lv:'Advanced',look:['Gate aur Heatmap dekha?','Daily Top 20 mein RS 90+ hai?','Verdict aur Gyaan card padha?'],
+        take:['8 step, ek-ek karke','Entry sirf pivot cross par','3–5 best stock hi watchlist mein'],
+        miss:['Scanner ke har stock ke peeche bhagna','Pivot se pehle entry'],
+        q:'Scanner se stock chunne ka sahi order kya hai?',o:['Stock → Sector → Market','Market Gate → Sector → Leader → Pivot','Tip → Entry → Stop'],a:1,
+        why:'Sahi — yahi guru wala rasta hai.'}
+    };
+    var order = chapters.map(function(a){ return a.getAttribute('href').slice(1); });
+    var titleOf = {};
+    chapters.forEach(function(a){ titleOf[a.getAttribute('href').slice(1)] =
+      a.textContent.replace(/▶/g,'').replace(/\d+ min/g,'').replace(/\s+/g,' ').trim(); });
+    function li(items){ return items.map(function(x){ return '<li>' + x + '</li>'; }).join(''); }
+    order.forEach(function(id, idx){
+      var L = LESSONS[id], head = document.getElementById(id);
+      if (!L || !head) return;
+      var panel = document.createElement('div');
+      panel.className = 'card lesson-panel';
+      panel.innerHTML =
+        '<div class="lesson-meta"><span class="gold">' + L.m + '</span><span class="green">' + L.lv + '</span>' +
+        '<span>⏱ 2 min read</span><span>Learn → Understand → Identify → Practice</span></div>' +
+        '<div class="lesson-grid">' +
+        '<div class="lesson-box"><h4>👀 What to look for</h4><ul>' + li(L.look) + '</ul></div>' +
+        '<div class="lesson-box"><h4>⭐ 3 Key Takeaways</h4><ul>' + li(L.take) + '</ul></div>' +
+        '<div class="lesson-box"><h4>⚠️ Common Mistakes</h4><ul>' + li(L.miss) + '</ul></div>' +
+        '<div class="lesson-box"><h4>🎯 Practice</h4><ul><li>Neeche chart lesson chalao</li>' +
+        '<li>Aaj ka Example stock khol kar ye point dhundho</li><li>Phir quiz do</li></ul></div></div>' +
+        '<div class="quiz"><h4>Quick Quiz</h4><p>' + L.q + '</p><div class="quiz-opts">' +
+        L.o.map(function(opt, i){ return '<button type="button" class="quiz-opt" data-i="' + i + '">' + opt + '</button>'; }).join('') +
+        '</div><p class="quiz-msg" aria-live="polite"></p></div>';
+      if (head.tagName === 'SECTION') {
+        var h2 = head.querySelector('h2');
+        if (h2 && h2.nextSibling) head.insertBefore(panel, h2.nextSibling); else head.appendChild(panel);
+      } else if (head.nextSibling) { head.parentNode.insertBefore(panel, head.nextSibling); }
+      panel.querySelectorAll('.quiz-opt').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var ok = Number(btn.dataset.i) === L.a;
+          panel.querySelectorAll('.quiz-opt').forEach(function(b){
+            b.classList.toggle('right', Number(b.dataset.i) === L.a);
+            b.classList.toggle('wrong', b === btn && !ok);
+          });
+          panel.querySelector('.quiz-msg').textContent = ok ? '✅ ' + L.why
+            : '❌ Galat — hara wala sahi jawab hai. ' + L.why;
+          panel.querySelector('.quiz-msg').style.color = ok ? '#4ade80' : '#fca5a5';
+        });
+      });
+      // Previous / Next lesson
+      var nav = document.createElement('div');
+      nav.className = 'lesson-nav';
+      var prev = order[idx - 1], next = order[idx + 1];
+      nav.innerHTML = (prev ? '<a href="#' + prev + '">← Previous<br>' + titleOf[prev] + '</a>' : '<span class="spacer"></span>') +
+        (next ? '<a class="next" href="#' + next + '">Next Lesson →<br>' + titleOf[next] + '</a>'
+              : '<a class="next" href="./">Scanner kholo →<br>Practice karo</a>');
+      if (head.tagName === 'SECTION') { head.appendChild(nav); }
+      else {
+        var els = chapterEls(id), last = els[els.length - 1];
+        var boundary = els.filter(function(el){
+          return el.tagName === 'SECTION' && (el.id || el.querySelector('h2[id]'));
+        })[0];
+        if (boundary && boundary.parentNode) boundary.parentNode.insertBefore(nav, boundary);
+        else if (last && last.parentNode) last.parentNode.insertBefore(nav, last.nextSibling);
+      }
+    });
+    // Hero progress + Start/Continue (saved ticks wahi purane)
+    var lastKey = 'bullopediaStudyLastV1';
+    function refreshHero(){
+      var n = order.filter(function(id){ return done[id]; }).length;
+      var pct = Math.round(n / order.length * 100);
+      var d = document.getElementById('doneLessons'), t = document.getElementById('totalLessons');
+      var f = document.getElementById('progressFill'), pc = document.getElementById('progressPct');
+      if (d) d.textContent = n; if (t) t.textContent = order.length;
+      if (f) f.style.width = pct + '%'; if (pc) pc.textContent = pct + '%';
+      var firstOpen = order.filter(function(id){ return !done[id]; })[0] || order[0];
+      var start = document.getElementById('startLearning');
+      if (start) start.href = '#' + firstOpen;
+      var last = null;
+      try { last = localStorage.getItem(lastKey); } catch (e) {}
+      var cont = document.getElementById('continueLearning');
+      if (cont) cont.href = '#' + (last && LESSONS[last] ? last : firstOpen);
+    }
+    var oldRefresh = refreshDone;
+    refreshDone = function(){ oldRefresh(); refreshHero(); };
+    refreshDone();
+    chapters.forEach(function(a){
+      a.addEventListener('click', function(){
+        try { localStorage.setItem(lastKey, a.getAttribute('href').slice(1)); } catch (e) {}
+      });
     });
 
     // ---- Chart lessons: ▶ Chalao + screen par aate hi ek baar ----
@@ -939,7 +1231,7 @@
       if (key === 'volume' && st.dry != null) bits.push('Volume <b>' + Math.round(st.dry * 100) + '%</b> of avg');
       if (key === 'ep' && st.gap != null) bits.push('Gap <b>+' + st.gap + '%</b>');
       if (st.p != null) bits.push('Aaj <b>' + (st.p >= 0 ? '+' : '') + st.p + '%</b>');
-      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=115">'
+      return '<a class="ex-card" href="./?symbol=' + encodeURIComponent(st.s) + '&v=116">'
         + '<span class="ex-top"><span class="ex-tag">Aaj ka Example</span>'
         + '<span class="ex-sym">' + esc(st.s) + '</span>'
         + '<span class="ex-price">' + inr(st.c) + '</span></span>'
@@ -989,7 +1281,7 @@
     function load() {
       if (started) return; started = true;
       var cacheEx = fromCache();
-      fetch('./data/study-examples.json?v=115', { cache: 'no-cache' })
+      fetch('./data/study-examples.json?v=116', { cache: 'no-cache' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           var ex = (data && data.examples) || {};
