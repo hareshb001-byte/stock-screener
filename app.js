@@ -2364,15 +2364,40 @@
     bar("breadthAdvBar", adv); bar("breadthUnchBar", unch); bar("breadthDecBar", dec);
   }
 
+  // Naya NSE snapshot aate hi list ke price turant badlo — pura scan
+  // (15 min wala) ka intezaar nahi. Stage 2 filter/scroll bhi nahi hilega.
+  function applyNseLiveToRows() {
+    const quotes = state.nseLive?.quotes;
+    if (!quotes || !getIstClock().regularHours) return;
+    document.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
+      const q = quotes[row.dataset.stage2Symbol];
+      if (!Array.isArray(q) || !(q[0] > 0)) return;
+      const priceEl = row.querySelector(".bp-conviction");
+      if (priceEl) priceEl.textContent = "₹" + Number(q[0]).toLocaleString("en-IN");
+    });
+    if (!state.radarScanning && state.radarResults?.length) {
+      let changed = false;
+      for (const r of state.radarResults) {
+        const q = quotes[String(r.symbol || "").replace(/\.(NS|BO)$/, "")];
+        if (!Array.isArray(q) || !(q[0] > 0) || !r.lastBar) continue;
+        if (r.lastBar.close !== q[0]) { r.lastBar.close = q[0]; changed = true; }
+        if (Number.isFinite(q[5])) r.changePct = q[5];
+      }
+      if (changed) renderRadarTable();
+    }
+  }
+
   async function fetchNseLive() {
     try {
-      const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-cache" });
+      const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data?.quotes || !Object.keys(data.quotes).length) return;
+      const isNew = data.updatedAt !== state.nseLive?.updatedAt;
       state.nseLive = data;
       renderFeedDiagnostics();
       renderMarketBreadth();
+      if (isNew) applyNseLiveToRows();
     } catch {}
   }
 
@@ -5478,9 +5503,18 @@
     maybeAutoScan();
   }, 9000);
   restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
-  setInterval(maybeAutoScan, 15 * 60 * 1000);
+  // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
+  // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
+  setInterval(maybeAutoScan, 5 * 60 * 1000);
   fetchNseLive();
-  setInterval(() => { if (getIstClock().regularHours) fetchNseLive(); }, 5 * 60 * 1000);
+  setInterval(() => { if (getIstClock().regularHours && !document.hidden) fetchNseLive(); }, 5 * 60 * 1000);
+  // Tab/app wapas khulte hi fresh NSE snapshot, 5-min tick ka wait nahi.
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && getIstClock().regularHours) { fetchNseLive(); maybeAutoScan(); }
+  });
+  window.addEventListener("focus", () => {
+    if (getIstClock().regularHours) fetchNseLive();
+  });
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
