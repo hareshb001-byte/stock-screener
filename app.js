@@ -123,6 +123,24 @@
   const studyOutcomeStrip = document.getElementById("studyOutcomeStrip");
   const studyLiveBtn = document.getElementById("studyLiveBtn");
   const chartHud = document.getElementById("chartHud");
+  const chartHudToggle = document.getElementById("chartHudToggle");
+  let chartHudHidden = false;
+  try { chartHudHidden = localStorage.getItem("bullopediaChartHudHidden") === "1"; } catch {}
+  function syncChartHudToggle(available) {
+    if (!chartHudToggle) return;
+    chartHudToggle.classList.toggle("hidden", !available);
+    chartHudToggle.classList.toggle("is-hidden", chartHudHidden);
+    chartHudToggle.setAttribute("aria-pressed", String(chartHudHidden));
+    chartHudToggle.setAttribute("aria-label", chartHudHidden ? "HUD dikhao" : "HUD hide karo");
+    chartHudToggle.title = chartHudHidden ? "HUD dikhao" : "HUD hide karo";
+  }
+  chartHudToggle?.addEventListener("click", () => {
+    chartHudHidden = !chartHudHidden;
+    try { localStorage.setItem("bullopediaChartHudHidden", chartHudHidden ? "1" : "0"); } catch {}
+    chartHud?.classList.toggle("hud-user-hidden", chartHudHidden);
+    syncChartHudToggle(true);
+    saveCurrentViewPrefs();
+  });
   const capitalInput = document.getElementById("capitalInput");
   const riskInput = document.getElementById("riskInput");
   const personalWatchlistTab = document.getElementById("personalWatchlistTab");
@@ -519,6 +537,7 @@
           drawColor: document.getElementById("drawColorInput")?.value || "#f97316",
           drawWidth: document.getElementById("drawWidthSelect")?.value || "2",
           toolsOpen: document.body.classList.contains("chart-tools-open"),
+          chartHudHidden,
           cleanTv: document.body.classList.contains("clean-tv"),
           v133Restore: true
         })
@@ -4144,6 +4163,7 @@
             position: "belowBar",
             color: "#38bdf8",
             shape: "arrowUp",
+            size: 0.55,
             text: `T${idx + 1}`
           });
         });
@@ -4169,6 +4189,7 @@
     studyBanner?.classList.add("hidden");
     if (isClean && lastDisp) {
       chartHud?.classList.add("hidden");
+      syncChartHudToggle(false);
       if (topTicker) {
         topTicker.innerHTML = `<strong>${escapeHtml(a.symbol.replace(".NS", ""))}</strong> · ${tfTag} · Stage ${escapeHtml(String(a.stage.code ?? ""))} · ${escapeHtml(String(bpLogic.setupName).replace(/^\d+\)\s*/, ""))}`;
         topTicker.classList.remove("hidden");
@@ -4177,21 +4198,28 @@
       topTicker?.classList.add("hidden");
       if (chartHud) {
         const legsText = a.vcp.contractions.length
-          ? a.vcp.contractions.map((c, idx) => `T${idx + 1}: -${c.depthPct.toFixed(1)}%`).join(" → ")
-          : "No multi-leg VCP yet";
+          ? a.vcp.contractions.map((c, idx) => `T${idx + 1} -${c.depthPct.toFixed(1)}%`).join(" › ")
+          : "";
         // Stage ka rang sach bole: Stage 2 hara, Stage 4 laal, Stage 3 peela.
         const stageColor = a.stage.code === 2 ? "#4ade80" : a.stage.code === 4 ? "#f87171" : a.stage.code === 3 ? "#fbbf24" : "#d4d4d4";
-        const rsText = a.rs?.rsScore != null ? `RS ${a.rs.rsScore}/99` : "RS --";
+        const stageShort = a.stage.code != null ? `Stage ${a.stage.code}` : String(a.stage.name || "Stage --");
+        const rsText = a.rs?.rsScore != null ? `RS ${a.rs.rsScore}` : "RS --";
+        const legsShort = a.vcp.contractions.length
+          ? `T ${a.vcp.contractions.map((c) => `-${c.depthPct.toFixed(1)}`).join(" › ")}`
+          : "";
+        const detailText = [legsShort, `Tight ${tightMetrics.tightnessScore ?? "--"}`].filter(Boolean).join(" · ");
+        chartHud.title = `${a.stage.name} · TT ${a.passedCount ?? "--"}/8 · ${rsText}/99${legsText ? ` · ${legsText}` : ""} · Tightness ${tightMetrics.tightnessScore ?? "--"}/100`;
         chartHud.innerHTML = `
-          <div class="chart-hud-row">
+          <div class="chart-hud-line">
             <strong>${escapeHtml(String(a.symbol).replace(".NS", ""))} (${tfTag})</strong>
-            <strong style="color:${stageColor};font-weight:800;">${escapeHtml(a.stage.name)}</strong>
+            <strong style="color:${stageColor}">${escapeHtml(stageShort)}</strong>
             <span>TT ${a.passedCount ?? "--"}/8 · ${rsText}</span>
-            <span style="color:var(--amber)">${isWeekly || isMonthly || isYearly ? "Daily VCP: " : ""}${escapeHtml(legsText)}</span>
-            <span style="color:var(--green)">Tightness: ${tightMetrics.tightnessScore ?? "--"}/100</span>
           </div>
+          <div class="chart-hud-line chart-hud-detail">${isWeekly || isMonthly || isYearly ? "Daily VCP · " : ""}${escapeHtml(detailText)}</div>
         `;
+        chartHud.classList.toggle("hud-user-hidden", chartHudHidden);
         chartHud.classList.remove("hidden");
+        syncChartHudToggle(!cleanTvOn);
       }
     }
 
@@ -4262,13 +4290,13 @@
         const x = chart.timeScale().timeToCoordinate(lastBar.time);
         const y = candleSeries.priceToCoordinate(lastBar.high);
         if (x != null && y != null && x > 34) {
-          const labelX = Math.max(12, Math.min(plotRight - 150, x - 146));
-          const labelY = Math.max(90, y - 42);
+          const labelX = Math.max(8, Math.min(plotRight - 196, x - 124));
+          const labelY = Math.max(54, y - 34);
           svgParts.push(`
             <defs><marker id="sepa-trigger-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4ade80" /></marker></defs>
-            <rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="138" height="28" rx="7" fill="rgba(6, 40, 25, 0.96)" stroke="#4ade80" stroke-width="1.5" />
-            <text x="${(labelX + 69).toFixed(1)}" y="${(labelY + 18).toFixed(1)}" text-anchor="middle" fill="#bbf7d0" font-size="11" font-weight="900" font-family="Inter, Segoe UI, sans-serif">BUY TRIGGER · VOL OK</text>
-            <line x1="${(labelX + 120).toFixed(1)}" y1="${(labelY + 28).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 5).toFixed(1)}" stroke="#4ade80" stroke-width="2" marker-end="url(#sepa-trigger-arrow)" />
+            <rect x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" width="104" height="20" rx="6" fill="rgba(6, 40, 25, 0.82)" stroke="rgba(74,222,128,0.75)" stroke-width="1" />
+            <text x="${(labelX + 52).toFixed(1)}" y="${(labelY + 13.5).toFixed(1)}" text-anchor="middle" fill="#bbf7d0" font-size="9" font-weight="800" font-family="Inter, Segoe UI, sans-serif">BUY · VOL OK</text>
+            <line x1="${(labelX + 92).toFixed(1)}" y1="${(labelY + 20).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y - 4).toFixed(1)}" stroke="rgba(74,222,128,0.85)" stroke-width="1.2" marker-end="url(#sepa-trigger-arrow)" />
           `);
         }
       }
@@ -4357,13 +4385,13 @@
               const pad = 7;
               svgParts.push(`
                 <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.04)" stroke="rgba(45,212,191,0.75)" stroke-width="1" stroke-dasharray="4 3" />
-                <text x="${Math.max(2, cx1 - pad).toFixed(1)}" y="${(cy1 - pad - 5).toFixed(1)}" fill="#2dd4bf" font-size="10" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Consolidation ${best.rangePctC.toFixed(1)}% · Tight ${tightMetrics.tightnessScore ?? "--"}</text>
+                <text x="${Math.max(2, Math.min(cx1 - pad, plotRight - 132)).toFixed(1)}" y="${(cy1 - pad - 4).toFixed(1)}" fill="rgba(45,212,191,0.92)" font-size="9" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Consol. ${best.rangePctC.toFixed(1)}% · Tight ${tightMetrics.tightnessScore ?? "--"}</text>
               `);
-              if (best.breakout) {
+              if (best.breakout && !triggerActive) {
                 const bx = chart.timeScale().logicalToCoordinate(n - 1);
                 const by = candleSeries.priceToCoordinate(bars[n - 1].high);
                 if (bx != null && by != null) {
-                  svgParts.push(`<text x="${Math.min(plotRight - 4, bx).toFixed(1)}" y="${(by - 10).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="10.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">BREAKOUT ↑</text>`);
+                  svgParts.push(`<text x="${Math.min(plotRight - 78, bx).toFixed(1)}" y="${(by - 8).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="9" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">BREAKOUT ↑</text>`);
                 }
               }
             }
@@ -4450,9 +4478,9 @@
           const midX = (xBaseStart + xBaseEnd) / 2;
           svgParts.push(`
             <line x1="${xBaseStart.toFixed(1)}" y1="${by.toFixed(1)}" x2="${xBaseEnd.toFixed(1)}" y2="${by.toFixed(1)}"
-                  stroke="#e2e8f0" stroke-width="1.6" />
-            <rect x="${(midX - 66).toFixed(1)}" y="${(by + 5).toFixed(1)}" width="132" height="18" rx="5" fill="#0284c7" />
-            <text x="${midX.toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VCP BASE (${tightMetrics.tightnessScore ?? "--"}/100)</text>
+                  stroke="rgba(226,232,240,0.75)" stroke-width="1" />
+            <rect x="${(midX - 46).toFixed(1)}" y="${(by + 4).toFixed(1)}" width="92" height="15" rx="5" fill="rgba(2,132,199,0.72)" />
+            <text x="${midX.toFixed(1)}" y="${(by + 14.5).toFixed(1)}" text-anchor="middle" fill="rgba(255,255,255,0.94)" font-size="8.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VCP · ${tightMetrics.tightnessScore ?? "--"}/100</text>
           `);
         }
       }
@@ -4465,13 +4493,13 @@
         const yVolume = Math.min(h - 18, h * 0.88);
         if (xStart != null && xEnd != null && xEnd > xStart + 36) {
           const midX = (xStart + xEnd) / 2;
-          const labelWidth = 172;
+          const labelWidth = 128;
           const labelX = Math.max(12, Math.min(plotRight - labelWidth, midX - labelWidth / 2));
           svgParts.push(`
             <defs><marker id="sepa-dryup-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#38bdf8" /></marker></defs>
-            <rect x="${labelX.toFixed(1)}" y="${(yVolume - 36).toFixed(1)}" width="${labelWidth}" height="22" rx="6" fill="rgba(8, 47, 73, 0.94)" stroke="#38bdf8" stroke-width="1.2" />
-            <text x="${(labelX + labelWidth / 2).toFixed(1)}" y="${(yVolume - 21).toFixed(1)}" text-anchor="middle" fill="#bae6fd" font-size="10" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VOLUME DRY-UP · ${a.vcp.dryUpPct.toFixed(0)}% OF AVG</text>
-            <line x1="${xStart.toFixed(1)}" y1="${yVolume.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${yVolume.toFixed(1)}" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#sepa-dryup-arrow)" />
+            <rect x="${labelX.toFixed(1)}" y="${(yVolume - 29).toFixed(1)}" width="${labelWidth}" height="17" rx="6" fill="rgba(8, 47, 73, 0.72)" stroke="rgba(56,189,248,0.65)" stroke-width="1" />
+            <text x="${(labelX + labelWidth / 2).toFixed(1)}" y="${(yVolume - 17.5).toFixed(1)}" text-anchor="middle" fill="#bae6fd" font-size="8.5" font-weight="800" font-family="Inter, Segoe UI, sans-serif">VOL DRY-UP ${a.vcp.dryUpPct.toFixed(0)}%</text>
+            <line x1="${xStart.toFixed(1)}" y1="${yVolume.toFixed(1)}" x2="${xEnd.toFixed(1)}" y2="${yVolume.toFixed(1)}" stroke="rgba(56,189,248,0.8)" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#sepa-dryup-arrow)" />
           `);
         }
       }
@@ -5675,6 +5703,7 @@
     if (widthEl) widthEl.value = savedPrefs.drawWidth;
   }
 
+  if (typeof savedPrefs?.chartHudHidden === "boolean") chartHudHidden = savedPrefs.chartHudHidden;
   if (savedPrefs?.toolsOpen) {
     document.body.classList.add("chart-tools-open");
     const toggleEl = document.getElementById("chartToolsToggle");
