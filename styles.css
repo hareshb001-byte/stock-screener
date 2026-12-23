@@ -3523,3 +3523,11 @@ img, svg, canvas { max-width: 100%; }
 .learn-tool-card a{color:#fb923c;font-size:13px;font-weight:800;text-decoration:none}
 @media (max-width:520px){.learn-tool-head{align-items:flex-start;flex-direction:column;gap:2px}.learn-tool-head span{text-align:left}}
 @media (prefers-reduced-motion:reduce){.learn-tool-pill:active{transform:none}}
+
+/* Study Card v128: stock ke neeche ek relevant lesson. */
+.study-card{border:1px solid rgba(249,115,22,.30);background:linear-gradient(165deg,#1d1a16 0%,#141210 100%)}
+.study-card-title{display:block;color:#fff;font-size:16px;line-height:1.35;margin:2px 0 6px}
+.study-card-text{margin:0 0 10px;color:#d4d4d8;font-size:14px;line-height:1.55}
+.study-card-link{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;background:#f97316;color:#fff;font-size:13.5px;font-weight:800;text-decoration:none}
+.study-card-link:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.study-card-link:active{transform:none}}
