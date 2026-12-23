@@ -3531,3 +3531,12 @@ body.clean-tv #chartHud, body.clean-tv #chartTopTicker { display: none !importan
   body.minervini-tech-on .chart-hud { max-width: calc(100% - 76px); font-size: 10.5px; padding: 5px 8px; }
   body.minervini-tech-on .chart-hud-row { gap: 4px 8px; }
 }
+
+/* Chart scale/layout v134: RS + Verdict floating bottom nav ke peeche na chhupe. */
+.chart-card { scroll-margin-bottom: 120px; }
+#rsChart { margin-bottom: 10px; }
+#verdictCard { scroll-margin-bottom: 120px; }
+@media (max-width: 860px) {
+  .chart-card { margin-bottom: 14px; }
+  #rsChart { height: 96px; }
+}
