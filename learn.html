@@ -260,6 +260,16 @@
     #readProgress,#knowledgeOfMinervini,.chapter-chips a.active,#backTop.show,h1.hero-in{animation:none}
     .card,.chapter-grid a{transition:none}
   }
+
+  /* v114 How to Pick Stocks tutorial */
+  .chapter-grid a:nth-child(13){animation-delay:.6s}
+  #ch-how-to-pick{border-color:rgba(246,183,60,.55)}
+  .pick-flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0;font-weight:800}
+  .pick-flow b{background:rgba(249,115,22,.14);border:1px solid rgba(246,183,60,.45);border-radius:999px;padding:7px 11px;color:#fde68a;animation:chipIn .5s cubic-bezier(.2,.8,.25,1) both}
+  .pick-flow i{color:#f97316;font-style:normal;animation:arrowSlide 1.8s ease-in-out infinite}
+  .pick-steps .setup{position:relative;overflow:hidden}
+  .pick-steps .setup::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#fcd34d,#f97316)}
+  @media (prefers-reduced-motion:reduce){.pick-flow b,.pick-flow i{animation:none}}
 </style>
 </head>
 <body>
@@ -290,6 +300,7 @@
       <a href="#ch-checklist"><b>10</b>Daily Checklist</a>
       <a href="#ch-guru"><b>11</b>Guru Minervini</a>
       <a class="star" href="#knowledgeOfMinervini"><b>12</b>🙏 Knowledge of Minervini — Guru ka saara gyaan</a>
+      <a href="#ch-how-to-pick"><b>13</b>How to Pick Stocks — Minervini Tutorial</a>
     </div>
   </nav>
 
@@ -667,6 +678,31 @@
       </div>
     </div>
     <p class="rule">Pehle Market, phir Sector, phir Stock — aur har trade mein risk pehle, munafa baad mein.</p>
+  </section>
+
+
+  <section class="card" id="ch-how-to-pick">
+    <h2 style="margin-top:0;"><span class="num">13</span> How to Pick Stocks — Minervini Tutorial</h2>
+    <p>Bullopedia scanner mein <strong>roz stock kaise chunein</strong> — guru ke order mein: pehle Market, phir Sector, phir Stock. Neeche ke 8 step ek-ek karke follow karo, shortcut mat lo.</p>
+    <div class="pick-flow"><b>Market Gate</b><i>→</i><b>Strong Sector</b><i>→</i><b>Daily Top 20</b><i>→</i><b>Chart Check</b><i>→</i><b>Verdict + Gyaan</b><i>→</i><b>Earnings</b><i>→</i><b>Size</b><i>→</i><b>Pivot Entry</b></div>
+    <div class="card anim-lesson">
+      <div class="anim-head"><h3>Chart Lesson · Gate → Sector → Leader → Pivot</h3><button class="anim-play" type="button">▶ Chalao</button></div>
+      <svg class="anim-svg" viewBox="0 0 360 190" role="img" aria-label="Market Gate se pivot entry tak ka safar"><line x1="16" y1="45" x2="344" y2="45" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="85" x2="344" y2="85" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="125" x2="344" y2="125" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="165" x2="344" y2="165" stroke="rgba(255,255,255,.06)"/><rect class="lbl" style="--d:1.2s" x="150" y="72" width="112" height="30" rx="6" fill="rgba(20,184,166,.10)" stroke="#14b8a6" stroke-dasharray="5 4"/><line class="lbl" style="--d:1.3s" x1="150" y1="72" x2="318" y2="72" stroke="rgba(246,183,60,.7)" stroke-dasharray="6 4"/><path class="draw" pathLength="100" d="M18,160 L66,128 L104,104 L140,94 L176,98 L212,90 L248,94 L282,62 L318,38 L342,26" fill="none" stroke="#22c55e" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><text class="lbl" style="--d:.6s" x="62" y="180" text-anchor="middle" fill="#22c55e" font-size="12.5" font-weight="800">Gate OPEN ✓</text><text class="lbl" style="--d:1.6s" x="206" y="60" text-anchor="middle" fill="#2dd4bf" font-size="12.5" font-weight="800">Tight base · Pivot</text><text class="lbl" style="--d:2.4s" x="306" y="92" text-anchor="middle" fill="#fb923c" font-size="12.5" font-weight="800">Volume entry ↑</text></svg>
+      <ul class="anim-cap"><li style="--d:.6s"><b>1.</b> Gate khula ho tabhi aage badho — band ho toh cash.</li><li style="--d:1.6s"><b>2.</b> Strong sector ka leader tight base mein pivot ke paas ruke.</li><li style="--d:2.4s"><b>3.</b> Pivot volume ke saath cross ho tab entry, stop pehle se tay.</li></ul>
+    </div>
+    <div class="grid pick-steps">
+      <div class="card setup"><h3><span>1</span> Market Gate pehle</h3><p>Home par <strong>Market Regime</strong> dekho. RISK ON = aage badho. RISK OFF = cash, koi naya trade nahi. Breadth kamzor ho toh sirf <strong>pilot size</strong>, full zor nahi.</p></div>
+      <div class="card setup"><h3><span>2</span> Strong Sector chuno</h3><p><strong>Sector Heatmap</strong> mein hara sector hi lo. Laal sector ka stock kitna bhi sasta lage, mat lo. Pehle sector, phir stock — paisa jahan ja raha hai, wahi daud hai.</p></div>
+      <div class="card setup"><h3><span>3</span> Stage 2 · Daily Top 20</h3><p>Stage 2 mein <strong>Daily Top 20</strong> dabao — roj ke swing candidate. <strong>RS Rank 90+</strong> wale pehle dekho, leader wahi hai. Laggard ko sasta samajh kar mat uthao.</p></div>
+      <div class="card setup"><h3><span>4</span> Chart check — 4 cheez</h3><p><strong>Trend Template 8/8</strong> hai? Base tight aur linear hai? Pivot se kitna door hai — 5% se zyada upar hai toh extended hai, <strong>chase mat karo</strong>. Base mein volume dry-up ho raha hai?</p></div>
+      <div class="card setup"><h3><span>5</span> Verdict + Gyaan card</h3><p>Stock khol kar <strong>Verdict card</strong> mein Entry, Stop Loss aur Risk dekho. <strong>Minervini Gyaan card</strong> chart padh kar salah dega — leader hai ya laggard, wahi sach hai.</p></div>
+      <div class="card setup"><h3><span>6</span> Earnings check</h3><p><strong>E chip</strong> hara hai toh sales/profit badh raha hai — SEPA ka E pura. Laal ho toh savdhaan, sirf chart dekh kar mat jao.</p></div>
+      <div class="card setup"><h3><span>7</span> Size tay karo</h3><p><strong>Position Sizer</strong> mein capital aur risk % dalo. Pehla trade <strong>pilot size</strong> — stock kama kar dikhaye toh badhao, galat ho toh nuksaan chhota.</p></div>
+      <div class="card setup"><h3><span>8</span> Entry sirf pivot cross par</h3><p>Pivot ke upar <strong>volume ke saath</strong> band ho tabhi entry. Stop loss pehle se tay rakho — hit ho toh bina soche bahar. Stop loss izzat hai.</p></div>
+    </div>
+    <h3>Roz ka routine</h3>
+    <p>Subah pehle <strong>Gate + Heatmap</strong>, phir <strong>Daily Top 20</strong> mein se 3–5 best watchlist mein rakho, baaki bhool jao. Setup na mile toh cash — <strong>cash bhi ek position hai</strong>. Taiyaari pehle, trade baad mein.</p>
+    <p class="rule">Market → Sector → Stock → Pivot → Size. Is order ko kabhi ulta mat karo.</p>
   </section>
 
   <p class="foot">Bullopedia educational study material hai, SEBI-registered investment advice nahi.
