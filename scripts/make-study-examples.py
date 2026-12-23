@@ -61,6 +61,12 @@ for path in sorted(glob.glob(os.path.join(ROOT, "data/shards/shard_*.json"))):
             gap=round((bars[-1][1] / closes[-2] - 1) * 100, 2),
             upmove=round((close / closes[-41] - 1) * 100, 1) if len(closes) > 40 else 0,
             sma200_up=len(closes) > 220 and s200 > sma(closes[:-20], 200),
+            shake=max(((max(highs[max(0,i-5):i+1]) - lows[i]) / max(highs[max(0,i-5):i+1]) * 100
+                       if closes[i] > lows[i] * 1.06 else 0) for i in range(len(bars)-15, len(bars))),
+            mother=max(((highs[i]-lows[i])/closes[i]*100 if closes[i] >= lows[i]+0.7*(highs[i]-lows[i]) else 0)
+                       for i in range(len(bars)-12, len(bars)-2)),
+            supply=round((close / max(highs[-120:-5]) - 1) * 100, 1),
+            volseq=round((vols[-1]/sma(vols,50)) / max(0.2, sma(vols[-6:-1],5)/sma(vols,50)), 2) if sma(vols,50) else 0,
         ))
 
 # RS Rank 1-99 percentile
@@ -103,6 +109,14 @@ examples["ep"] = pick([s for s in stocks if s["gap"] >= 3 and s["p"] >= 4 and (s
                       lambda s: s["p"] + (s["vol"] or 0) * 2, used)
 examples["leader"] = pick([s for s in stocks if s["rs"] >= 90 and s["tt"] >= 8],
                           lambda s: s["score"], used)
+examples["shakeout"] = pick([s for s in stocks if s["shake"] >= 9 and s["dist"] >= -12 and s["tt"] >= 6 and s["rs"] >= 65],
+                            lambda s: s["shake"] + s["rs"] * 0.2, used)
+examples["mother"] = pick([s for s in stocks if s["mother"] >= 5 and s["tt"] >= 7 and -7 <= s["dist"] <= 3],
+                          lambda s: s["mother"] * 3 + s["rs"] * 0.2, used)
+examples["supply"] = pick([s for s in stocks if s["tt"] >= 7 and s["rs"] >= 80 and -4 <= s["supply"] <= 1.5],
+                          lambda s: s["rs"] - abs(s["supply"]) * 5, used)
+examples["volseq"] = pick([s for s in stocks if s["tt"] >= 7 and s["dry"] is not None and s["dry"] <= 1.1
+                           and (s["vol"] or 0) >= 1.3 and s["p"] > 0], lambda s: s["volseq"] * 10 + s["rs"] * 0.2, used)
 examples["weak"] = pick([s for s in stocks if s["rs"] <= 40 and s["c"] < s["s50"]],
                         lambda s: -s["rs"], used)
 
