@@ -944,7 +944,8 @@
           position: "belowBar",
           color: "#10b981",
           shape: "arrowUp",
-          text: "S2 ↑"
+          text: "S2",
+          size: 0.7
         });
         stageState = 2;
         lastSignalIdx = i;
@@ -954,7 +955,8 @@
           position: "aboveBar",
           color: "#fbbf24",
           shape: "arrowDown",
-          text: "S3 ↓"
+          text: "S3",
+          size: 0.7
         });
         stageState = 3;
         lastSignalIdx = i;
@@ -964,7 +966,8 @@
           position: "aboveBar",
           color: "#f43f5e",
           shape: "arrowDown",
-          text: "S4 ↓"
+          text: "S4",
+          size: 0.7
         });
         stageState = 4;
         lastSignalIdx = i;

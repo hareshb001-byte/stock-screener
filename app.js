@@ -3978,23 +3978,23 @@
 
     // Thick & dark 10 EMA and 20 EMA lines
     if (document.getElementById("togEma10")?.checked && ema10Period > 1) {
-      const e10 = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
+      const e10 = chart.addLineSeries({ color: "rgba(245,158,11,0.75)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e10.setData(calcEma(displayBars, ema10Period));
     }
     if (document.getElementById("togEma20")?.checked) {
-      const e20 = chart.addLineSeries({ color: "#2962ff", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
+      const e20 = chart.addLineSeries({ color: "rgba(41,98,255,0.75)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e20.setData(calcEma(displayBars, ema20Period));
     }
     if (document.getElementById("togSma50")?.checked) {
-      const s50 = chart.addLineSeries({ color: "#ab47bc", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
+      const s50 = chart.addLineSeries({ color: "rgba(171,71,188,0.7)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s50.setData(calcSma(displayBars, sma50Period));
     }
     if (document.getElementById("togSma150")?.checked) {
-      const s150 = chart.addLineSeries({ color: "#ff7043", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
+      const s150 = chart.addLineSeries({ color: "rgba(255,112,67,0.7)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s150.setData(calcSma(displayBars, sma150Period));
     }
     if (document.getElementById("togSma200")?.checked) {
-      const s200 = chart.addLineSeries({ color: "#787b86", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
+      const s200 = chart.addLineSeries({ color: "rgba(120,123,134,0.8)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s200.setData(calcSma(displayBars, sma200Period));
     }
 
@@ -4023,17 +4023,11 @@
       calcSma(displayBars, 150).forEach((pt, idx) => { s150Arr[idx + 149] = pt.value; });
       calcSma(displayBars, 200).forEach((pt, idx) => { s200Arr[idx + 199] = pt.value; });
       const stageMarkers = window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr);
-      // Stage chalu dikh rahe hisse se pehle hua ho toh arrow screen ke
-      // bahar reh jata tha (PARAS S2 July, visible uske baad se). Aakhri
-      // purana transition left kinare wali candle par dikhao.
       const visibleStartIdx = Math.max(0, displayBars.length - barsToShow);
       const visibleStartTime = displayBars[visibleStartIdx]?.time;
-      const beforeVisible = stageMarkers.filter((m) => visibleStartTime && m.time < visibleStartTime);
-      const inVisible = stageMarkers.filter((m) => !visibleStartTime || m.time >= visibleStartTime);
-      if (beforeVisible.length && visibleStartTime) {
-        allMarkers.push({ ...beforeVisible[beforeVisible.length - 1], time: visibleStartTime });
-      }
-      allMarkers.push(...inVisible);
+      // Sirf asli transition candle par chhota marker. Purana transition
+      // left kinare par chipkana confusion tha — current Stage HUD mein hai.
+      allMarkers.push(...stageMarkers.filter((m) => !visibleStartTime || m.time >= visibleStartTime));
     }
 
     {
@@ -4157,7 +4151,6 @@
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
-      const isStage2 = Number(a?.stage?.code) === 2;
       if (!displayBars.length) {
         overlaySvg.innerHTML = "";
         return;
@@ -4207,25 +4200,6 @@
         }
       }
 
-      // Stage 2 uptrend arrow — pehle wala nishan, default dikhega.
-      if (!cleanTvOn && isStage2 && displayBars.length > 20) {
-        const lb = displayBars[displayBars.length - 1];
-        const ax = chart.timeScale().timeToCoordinate(lb.time);
-        const ay = candleSeries.priceToCoordinate(lb.low);
-        if (ax != null && ay != null) {
-          const labelW = 136;
-          const lx = 8;
-          // Label down side: candle ke neeche, volume pane (top ~81.5%) ke upar khaali jagah.
-          const ly = Math.max(120, Math.round(h * 0.735));
-          svgParts.push(`
-            <defs><marker id="stage2-up-arrow" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4ade80" /></marker></defs>
-            <rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${labelW}" height="22" rx="7" fill="rgba(6,40,25,0.92)" stroke="#4ade80" stroke-width="1.5" />
-            <text x="${(lx + labelW / 2).toFixed(1)}" y="${(ly + 15).toFixed(1)}" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2 UPTREND ↑</text>
-            <line x1="${(lx + labelW - 8).toFixed(1)}" y1="${ly.toFixed(1)}" x2="${Math.min(plotRight - 6, ax).toFixed(1)}" y2="${(ay + 8).toFixed(1)}" stroke="#4ade80" stroke-width="2.2" marker-end="url(#stage2-up-arrow)" />
-          `);
-        }
-      }
-
       // Bullopedia Technical drawing: Linear/Choppy Base + Consolidation box.
       // Daily/Weekly only — Monthly/12M par 5-6 candle ka "base" jhootha label deta tha.
       if (!cleanTvOn && state.bullopediaTech && !isMonthly && !isYearly && displayBars.length > 40) {
@@ -4250,7 +4224,7 @@
         const maBars = displayBars.slice(-(isWeekly ? 10 : 50));
         const ma50 = maBars.reduce((sum, b) => sum + b.close, 0) / maBars.length;
         const aboveMa = lastClose > ma50;
-        const baseLabel = !aboveMa ? `Weak Base ${rangePct.toFixed(0)}% · ${isWeekly ? "10W" : "50 DMA"} ke neeche`
+        const baseLabel = !aboveMa ? `Weak Base · ${isWeekly ? "10W" : "50 DMA"} neeche`
           : linearScore >= 60 ? `Linear Base ${rangePct.toFixed(0)}%`
           : `Choppy Base ${rangePct.toFixed(0)}%`;
         const baseColor = !aboveMa ? "#f87171" : "#fb923c";
@@ -4309,8 +4283,8 @@
               if (svgParts.length > linearSvgIndex) svgParts.splice(linearSvgIndex, 1);
               const pad = 7;
               svgParts.push(`
-                <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1.6" stroke-dasharray="6 4" />
-                <text x="${Math.max(2, cx1 - pad).toFixed(1)}" y="${(cy1 - pad - 5).toFixed(1)}" fill="#2dd4bf" font-size="10.5" font-weight="800" letter-spacing="0.6" font-family="-apple-system, Segoe UI, sans-serif">CONSOLIDATION · ${best.rangePctC.toFixed(1)}% tight · Tightness ${tightMetrics.tightnessScore ?? "--"}/100</text>
+                <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.04)" stroke="rgba(45,212,191,0.75)" stroke-width="1" stroke-dasharray="4 3" />
+                <text x="${Math.max(2, cx1 - pad).toFixed(1)}" y="${(cy1 - pad - 5).toFixed(1)}" fill="#2dd4bf" font-size="10" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Consolidation ${best.rangePctC.toFixed(1)}% · Tight ${tightMetrics.tightnessScore ?? "--"}</text>
               `);
               if (best.breakout) {
                 const bx = chart.timeScale().logicalToCoordinate(n - 1);
