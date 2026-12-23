@@ -1643,7 +1643,7 @@
     const list = (sectors || []).filter((s) => s._count >= 8).slice(0, 24);
     if (list.length < 4) { wrap.hidden = true; return; }
     const short = (name) => {
-      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Metals & Mining": "Metals", "Healthcare": "Health" };
+      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Construction": "Constr", "Telecommunication": "Telecom", "Metals & Mining": "Metals", "Healthcare": "Health" };
       return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 12);
     };
     const heat = (score) => score >= 55 ? "hot" : score >= 45 ? "warm" : score >= 35 ? "cool" : "cold";
