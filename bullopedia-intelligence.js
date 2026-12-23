@@ -265,6 +265,13 @@
     if (!contentEl || !titleEl) return;
 
     const reg = state.regime || {};
+    const subtitleEl = document.getElementById('bpActiveSubtitle');
+    const subtitles = {
+      regime: 'Smallcap / Midcap breadth · kitne stocks 10 EMA ke upar hain.',
+      sectors: 'Sector rotation map · dot ya row tap karo, stocks khulenge.',
+      'sector-leaders': 'Strong sector ke leader stocks · tap = chart.',
+    };
+    if (subtitleEl && subtitles[state.activeTab]) subtitleEl.textContent = subtitles[state.activeTab];
     const smallcapStatus = reg.smallcapRegime || 'Awaiting Smallcap 100 vs 10 EMA data';
     if (regimeBanner) {
       regimeBanner.textContent = `Smallcap 100 Regime: ${smallcapStatus}`;
@@ -272,7 +279,7 @@
 
     switch (state.activeTab) {
       case 'regime':
-        titleEl.textContent = 'Market Regime';
+        titleEl.textContent = 'Market';
         const regimeCard = (label, raw) => {
           const text = String(raw || '—');
           const pct = text.match(/([\d.]+)%/);
@@ -314,7 +321,7 @@
           });
           break;
         }
-        titleEl.textContent = 'Sector Rotation';
+        titleEl.textContent = 'Sectors';
         const sortedSectors = [...state.sectors].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
         const quadDot = (sec) => {
           const x = Math.max(4, Math.min(96, 50 + (sec._rs3mNum || 0) * 2.2));
@@ -356,7 +363,7 @@
         break;
       }
       case 'sector-leaders':
-        titleEl.textContent = 'Sector Leaders';
+        titleEl.textContent = 'Leaders';
         contentEl.innerHTML = renderTable(state.stocks.filter((s) => !/LAGGING|WEAKENING/i.test(s.entryStatus)));
         break;
       case 'smooth-movers':
