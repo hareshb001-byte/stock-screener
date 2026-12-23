@@ -278,33 +278,78 @@
     }
 
     switch (state.activeTab) {
-      case 'regime':
+      case 'regime': {
         titleEl.textContent = 'Market';
-        const regimeCard = (label, raw) => {
+        // Animated dashboard (v101): bars/count-up/ring only — data aur
+        // Gate logic bilkul same, sirf dikhawa animated hai.
+        const breadthTone = (num, text) => {
+          if (num != null && Number.isFinite(num)) return num > 50 ? 'good' : num >= 35 ? 'mid' : 'bad';
+          return /FAVOURABLE|ABOVE RISING/i.test(text) ? 'good'
+            : /CAUTIOUS|WEAK|BELOW/i.test(text) ? 'bad' : 'mid';
+        };
+        const regimeCard = (label, raw, delay) => {
           const text = String(raw || '—');
           const pct = text.match(/([\d.]+)%/);
-          const tone = /FAVOURABLE|ABOVE RISING/i.test(text) ? 'good'
-            : /CAUTIOUS|WEAK|BELOW/i.test(text) ? 'bad' : 'mid';
+          const num = pct ? Math.max(0, Math.min(100, parseFloat(pct[1]))) : null;
+          const tone = breadthTone(num, text);
           const word = /FAVOURABLE/i.test(text) ? 'Favourable'
             : /CAUTIOUS/i.test(text) ? 'Cautious'
             : /MIXED/i.test(text) ? 'Mixed' : text;
-          return `<div class="bullopedia-stat-card">
+          return `<div class="bullopedia-stat-card bp-dash-card" style="animation-delay:${delay}ms">
               <span class="bullopedia-stat-label">${label}</span>
-              <span class="bullopedia-stat-val tone-${tone}"><i class="regime-dot"></i>${escapeText(word)}</span>
-              ${pct ? `<span class="bullopedia-stat-sub">${pct[1]}% stocks above 10 EMA</span>` : ''}
+              <span class="bp-dash-row">
+                <span class="bullopedia-stat-val tone-${tone}"><i class="regime-dot bp-pulse-dot"></i>${escapeText(word)}</span>
+                ${num != null ? `<span class="bp-dash-pct tone-${tone}" data-bp-count="${num}">0.0%</span>` : ''}
+              </span>
+              ${num != null ? `<span class="bp-breadth-bar" aria-hidden="true"><span class="bp-breadth-fill fill-${tone}" style="width:${num}%"></span><i class="bp-breadth-tick" style="left:35%"></i><i class="bp-breadth-tick" style="left:50%"></i></span>
+              <span class="bullopedia-stat-sub">${pct[1]}% stocks above 10 EMA</span>` : ''}
             </div>`;
         };
+        const uniNum = reg.above10EmaPct != null && Number.isFinite(Number(reg.above10EmaPct))
+          ? Math.max(0, Math.min(100, Number(reg.above10EmaPct))) : null;
+        const uniTone = breadthTone(uniNum, '');
+        const ringC = 213.6; // 2πr, r=34
+        const ringOff = uniNum != null ? (ringC * (1 - uniNum / 100)).toFixed(1) : ringC;
         contentEl.innerHTML = `
           <div class="bullopedia-grid-3">
-            ${regimeCard('Smallcap 100 Breadth', reg.smallcapRegime)}
-            ${regimeCard('Midcap Breadth', reg.midcapTrend)}
-            <div class="bullopedia-stat-card">
-              <span class="bullopedia-stat-label">Universe Above 10 EMA</span>
-              <span class="bullopedia-stat-val">${fmtCell(reg.above10EmaPct != null ? `${escapeText(reg.above10EmaPct)}%` : null)}</span>
-              <span class="bullopedia-stat-sub">of all NSE stocks scanned</span>
+            ${regimeCard('Smallcap 100 Breadth', reg.smallcapRegime, 0)}
+            ${regimeCard('Midcap Breadth', reg.midcapTrend, 90)}
+            <div class="bullopedia-stat-card bp-dash-card bp-universe-card" style="animation-delay:180ms">
+              ${uniNum != null ? `<span class="bp-ring-wrap" aria-hidden="true">
+                <svg class="bp-ring" viewBox="0 0 84 84">
+                  <circle class="bp-ring-track" cx="42" cy="42" r="34"></circle>
+                  <circle class="bp-ring-fill ring-${uniTone}" cx="42" cy="42" r="34"
+                    stroke-dasharray="${ringC}" stroke-dashoffset="${ringOff}"
+                    style="--bp-ring-from:${ringC};--bp-ring-to:${ringOff}"></circle>
+                </svg>
+                <span class="bp-ring-pct tone-${uniTone}" data-bp-count="${uniNum}">0.0%</span>
+              </span>` : ''}
+              <span class="bp-universe-text">
+                <span class="bullopedia-stat-label">Universe Above 10 EMA</span>
+                ${uniNum == null ? `<span class="bullopedia-stat-val">${fmtCell(null)}</span>` : ''}
+                <span class="bullopedia-stat-sub">of all NSE stocks scanned</span>
+              </span>
             </div>
           </div>`;
+        // Count-up % numbers (halka, ek baar; reduced-motion par seedha final)
+        const countEls = contentEl.querySelectorAll('[data-bp-count]');
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        countEls.forEach((el) => {
+          const target = parseFloat(el.getAttribute('data-bp-count'));
+          if (!Number.isFinite(target)) return;
+          if (reduceMotion) { el.textContent = `${target.toFixed(1)}%`; return; }
+          const t0 = performance.now();
+          const tick = (now) => {
+            const p = Math.min(1, (now - t0) / 850);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = `${(target * eased).toFixed(1)}%`;
+            if (p < 1) requestAnimationFrame(tick);
+            else el.textContent = `${target.toFixed(1)}%`;
+          };
+          requestAnimationFrame(tick);
+        });
         break;
+      }
       case 'sectors': {
         if (state.selectedSector) {
           const want = state.selectedSector.toLowerCase();
