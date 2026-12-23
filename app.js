@@ -518,7 +518,7 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -3142,6 +3142,28 @@
     return best;
   }
 
+  // EP (Episodic Pivot): pichhle 60 din mein sabse recent gap-up candle
+  // heavy volume ke saath. Chart marker aur Learning Card ek hi pehchan.
+  // RPEL jaisa chhota gap + bada din + phata volume bhi EP hai.
+  function detectEpisodicPivot(bars) {
+    if (!Array.isArray(bars) || bars.length < 25) return null;
+    for (let i = bars.length - 1; i >= Math.max(1, bars.length - 60); i--) {
+      const prev = bars[i - 1];
+      const bar = bars[i];
+      if (!(prev.close > 0) || !(bar.close > bar.open)) continue;
+      const gap = ((bar.open - prev.close) / prev.close) * 100;
+      const dayGain = ((bar.close - prev.close) / prev.close) * 100;
+      const prior = bars.slice(Math.max(0, i - 20), i);
+      const avgVol = prior.length ? prior.reduce((sum, b) => sum + (b.volume || 0), 0) / prior.length : 0;
+      const volRatio = avgVol > 0 ? (bar.volume || 0) / avgVol : 0;
+      if (volRatio < 1.5) continue;
+      if (gap >= 4 || (gap >= 2.5 && dayGain >= 8 && volRatio >= 2)) {
+        return { bar, index: i, gap, dayGain, volRatio };
+      }
+    }
+    return null;
+  }
+
   // Learning Card — stock ke neeche, is chart se jude concepts + lesson.
   function renderStudyCard(a, rsRank) {
     const titleEl = document.getElementById("studyCardTitle");
@@ -3154,11 +3176,7 @@
     const below50 = cur.sma50 != null && close != null && close < cur.sma50;
     const tight = computeTightnessAndEntry(bars, a);
     const dist = a.distFromPivotPct;
-    let ep = null;
-    for (let i = bars.length - 1; i >= Math.max(1, bars.length - 60); i--) {
-      const gap = bars[i - 1].close > 0 ? ((bars[i].open - bars[i - 1].close) / bars[i - 1].close) * 100 : 0;
-      if (gap >= 5 && bars[i].close > bars[i].open) { ep = { bar: bars[i], gap }; break; }
-    }
+    const ep = detectEpisodicPivot(bars);
     let supplyDist = null, supplyTop = null;
     const supplyLook = bars.slice(-252, -5);
     if (supplyLook.length && close != null) {
@@ -4442,6 +4460,28 @@
         }
       }
 
+      // EP marker: pehle chart par dikhta tha, declutter mein gaya tha.
+      // Chhota orange nishan EP candle ke upar, default ON (Tools toggle),
+      // Clean TV mein chhupa. Bada pill nahi, Entry/SL/Price tag se door.
+      const showEp = document.getElementById("togEpMarker")?.checked !== false;
+      if (showEp && !cleanTvOn && !isWeekly && !isMonthly && !isYearly) {
+        const epFound = detectEpisodicPivot(displayBars);
+        if (epFound) {
+          const exRaw = chart.timeScale().logicalToCoordinate(epFound.index);
+          const ey = candleSeries.priceToCoordinate(epFound.bar.high);
+          if (exRaw != null && ey != null) {
+            const ex = Math.max(12, Math.min(plotRight - 12, exRaw));
+            const cy = ey > 66 ? ey - 16 : ey + 18;
+            const stemY2 = ey > 66 ? cy + 9 : cy - 9;
+            svgParts.push(`
+              <line x1="${ex.toFixed(1)}" y1="${stemY2.toFixed(1)}" x2="${exRaw.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="rgba(249,115,22,0.8)" stroke-width="1" />
+              <circle cx="${ex.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="#f97316" stroke="rgba(0,0,0,0.45)" stroke-width="1" />
+              <text x="${ex.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="8" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">EP</text>
+            `);
+          }
+        }
+      }
+
       for (const d of currentSaved) {
         if (d.type === "trend" && d.p1 && d.p2) {
           const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p1.time));
@@ -5087,7 +5127,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
