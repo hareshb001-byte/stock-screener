@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bullopedia Learn — Pre-Breakout Framework</title>
 <meta name="description" content="Bullopedia study page: 5 pillars, linear base, smooth mover, healthy volume, RS, strong sector and the 7 setups.">
-<meta name="theme-color" content="#0c1f16">
+<meta name="theme-color" content="#050505">
 <style>
   * { box-sizing: border-box; }
   body {
@@ -134,45 +134,43 @@
   @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hero-in,.flow b{animation:none}
     .reveal{opacity:1;transform:none;transition:none}#backTop,.chapter-grid a{transition:none}}
 
-  /* Library theme v109: deep green + wood brown, old book royal feel */
-  body{color:#f3e9d2;background:
-    radial-gradient(900px 500px at 85% -5%,rgba(217,180,91,.16),transparent 60%),
-    radial-gradient(700px 450px at -10% 30%,rgba(138,90,43,.20),transparent 60%),
-    linear-gradient(180deg,#10281c,#0c1f16 40%,#08170f)}
-  .brand{color:#f3e9d2;text-shadow:0 2px 0 rgba(0,0,0,.8),0 6px 18px rgba(217,180,91,.30)}
-  .brand span{color:#d9b45b}
-  .back{color:#f8efdb;background:linear-gradient(180deg,#8a5a2b,#5f3d1c);box-shadow:0 4px 0 #3c2610,0 10px 22px rgba(0,0,0,.45)}
-  .back:active{box-shadow:0 1px 0 #3c2610}
-  h1,h2,h3{color:#e8cf8f;font-family:Georgia,"Times New Roman",serif;letter-spacing:.2px}
-  h1{text-shadow:0 2px 0 rgba(0,0,0,.85),0 10px 28px rgba(217,180,91,.25)}
-  .tag{color:#cfe3cf!important}
-  h2 .num{color:#f8efdb;background:linear-gradient(180deg,#8a5a2b,#5f3d1c);box-shadow:0 4px 0 #3c2610,0 10px 20px rgba(0,0,0,.45)}
-  p,li{color:#eee3cb}
-  strong{color:#fff6df}
-  .card{background:linear-gradient(160deg,#173626,#10281c 55%,#0b1e14);
-    border:1px solid rgba(217,180,91,.28);border-left:6px solid #6b4423;border-radius:14px;
-    box-shadow:inset 0 1px 0 rgba(243,233,210,.12),inset 0 -14px 28px rgba(0,0,0,.40),0 18px 34px rgba(0,0,0,.50)}
-  .card::before{background:linear-gradient(115deg,rgba(243,233,210,.08),transparent 42%)}
-  .flow{color:#f8efdb}
-  .flow b{background:linear-gradient(180deg,#1d4230,#122b1e);border-color:rgba(217,180,91,.55)}
-  .flow i{color:#d9b45b}
-  li::marker{color:#d9b45b}
-  th{color:#e8cf8f}
-  th,td{border-bottom-color:rgba(217,180,91,.16)}
-  .rule{border-left-color:#d9b45b;color:#fff6df;background:linear-gradient(90deg,rgba(138,90,43,.30),transparent 70%)}
-  .setup h3{color:#f3e9d2}
-  .setup h3 span{background:linear-gradient(180deg,#8a5a2b,#5f3d1c);box-shadow:0 3px 0 #3c2610,0 8px 16px rgba(0,0,0,.45)}
-  .foot{color:#b9c9b4}
-  #readProgress{background:linear-gradient(90deg,#8a5a2b,#d9b45b,#f3e9d2);box-shadow:0 0 12px rgba(217,180,91,.7)}
-  .chapter-index p{color:#d8e2cf}
-  .chapter-grid a{color:#f3e9d2;background:linear-gradient(160deg,#1d4230,#10281c);border-color:rgba(217,180,91,.35)}
-  .chapter-grid a b{color:#2a1a08;background:linear-gradient(180deg,#e8cf8f,#c49a45);box-shadow:0 3px 0 #6b4423}
-  .chapter-grid a.star{border-color:rgba(217,180,91,.85);
-    background:linear-gradient(120deg,rgba(138,90,43,.45),rgba(217,180,91,.20),#173626)}
-  #knowledgeOfMinervini{border:1px solid rgba(217,180,91,.75);border-left:8px solid #8a5a2b;
-    background:linear-gradient(160deg,#1d4230,#122b1e 55%,#0b1e14);
-    box-shadow:inset 0 1px 0 rgba(243,233,210,.16),0 0 0 1px rgba(138,90,43,.35),0 22px 44px rgba(0,0,0,.55),0 0 34px rgba(217,180,91,.18)}
-  #backTop{color:#2a1a08;border-color:rgba(217,180,91,.7);background:linear-gradient(180deg,#e8cf8f,#b98a3e)}
+
+  /* Latest study template v110: Bento black-gold, easy animated study */
+  .study-tools{position:sticky;top:8px;z-index:50;display:flex;gap:8px;align-items:center;
+    padding:10px;border-radius:16px;margin:14px 0 10px;
+    background:rgba(16,16,18,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(246,183,60,.35);box-shadow:0 14px 30px rgba(0,0,0,.55)}
+  .study-tools input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid rgba(246,183,60,.3);
+    background:#0b0b0c;color:#fff;padding:0 12px;font-size:15px;outline:none}
+  .study-tools input:focus{border-color:#f6b73c;box-shadow:0 0 0 3px rgba(246,183,60,.18)}
+  .tool-btn{flex:0 0 auto;height:42px;min-width:42px;padding:0 10px;border-radius:12px;cursor:pointer;
+    border:1px solid rgba(246,183,60,.4);background:linear-gradient(160deg,#26262a,#141416);
+    color:#f6b73c;font-weight:800;font-size:14px;transition:transform .15s ease}
+  .tool-btn:active{transform:scale(.94)}
+  .chapter-chips{position:sticky;top:70px;z-index:49;display:flex;gap:8px;overflow-x:auto;padding:6px 2px 10px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chapter-chips::-webkit-scrollbar{display:none}
+  .chapter-chips a{flex:0 0 auto;padding:8px 13px;border-radius:999px;text-decoration:none;font-size:13px;font-weight:750;
+    color:#e7e7ea;background:rgba(20,20,22,.92);border:1px solid rgba(255,255,255,.14);
+    transition:transform .15s ease,background .2s ease,color .2s ease}
+  .chapter-chips a:active{transform:scale(.95)}
+  .chapter-chips a.active{color:#1a1205;background:linear-gradient(180deg,#fcd34d,#f59e0b);border-color:#f6b73c}
+  .chapter-chips a.done::after{content:" ✓";color:#22c55e;font-weight:900}
+  .chapter-chips a.active.done::after{color:#14532d}
+  .done-count{color:#fdba74;font-weight:800}
+  h2[id]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;scroll-margin-top:132px}
+  section[id]{scroll-margin-top:132px}
+  .ch-toggle,.ch-done{margin-left:auto;height:34px;min-width:40px;padding:0 10px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(246,183,60,.4);background:#141416;color:#f6b73c;font-weight:800;font-size:13px}
+  .ch-done{margin-left:0}
+  .ch-done.is-done{background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;border-color:#22c55e}
+  .chapter-grid a.done{border-color:rgba(34,197,94,.7)}
+  .chapter-grid a.done::after{content:"✓";margin-left:auto;color:#22c55e;font-weight:900;font-size:16px}
+  .ch-hidden{display:none!important}
+  .search-hidden{display:none!important}
+  body.font-s{font-size:15px} body.font-l{font-size:18.5px}
+  #noResult{display:none;text-align:center;color:#fdba74;font-weight:750;padding:22px 10px}
+  @media (prefers-reduced-motion:reduce){.tool-btn,.chapter-chips a{transition:none}}
 </style>
 </head>
 <body>
@@ -189,7 +187,7 @@
 
   <nav class="card chapter-index" aria-label="Study chapters">
     <h2>📖 Chapter Index</h2>
-    <p>Jo chapter padhna hai, us par tap karo — seedha wahi pahuncho ge. Upar wali sunehri patti batayegi kitna padh liya.</p>
+    <p>Jo chapter padhna hai, us par tap karo — seedha wahi pahuncho ge. Upar wali sunehri patti batayegi kitna padh liya. <span class="done-count" id="doneCount"></span></p>
     <div class="chapter-grid">
       <a href="#ch-linear-base"><b>01</b>Linear Base</a>
       <a href="#ch-smooth"><b>02</b>Smooth Mover</a>
@@ -205,6 +203,15 @@
       <a class="star" href="#knowledgeOfMinervini"><b>12</b>🙏 Knowledge of Minervini — Guru ka saara gyaan</a>
     </div>
   </nav>
+
+
+  <div class="study-tools" role="search">
+    <input id="lessonSearch" type="search" placeholder="🔎 Lesson dhundho — EP, VCP, leader…" aria-label="Lesson search">
+    <button class="tool-btn" id="fontBtn" type="button" aria-label="Font size badlo">A+</button>
+    <button class="tool-btn" id="foldBtn" type="button">Sab band</button>
+  </div>
+  <div class="chapter-chips" id="chapterChips" aria-label="Chapter shortcuts"></div>
+  <p id="noResult">Kuch nahi mila bhai — dusra shabd try karo 🔎</p>
 
   <div class="card">
     <div class="flow">
@@ -575,6 +582,106 @@
     onScroll();
     topBtn.addEventListener('click', function () {
       window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    });
+
+    // ---- Latest study template v110 ----
+    var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter-grid a'));
+    var chipsBox = document.getElementById('chapterChips');
+    var doneKey = 'bullopediaStudyDoneV1', fontKey = 'bullopediaStudyFontV1';
+    var done = {};
+    try { done = JSON.parse(localStorage.getItem(doneKey) || '{}') || {}; } catch (e) { done = {}; }
+    function saveDone(){ try { localStorage.setItem(doneKey, JSON.stringify(done)); } catch (e) {} }
+    function chapterEls(id){
+      var head = document.getElementById(id); if (!head) return [];
+      if (head.tagName === 'SECTION') return [head];
+      var out = [], el = head.nextElementSibling;
+      while (el && !(el.tagName === 'H2' && el.id) && el.id !== 'knowledgeOfMinervini') { out.push(el); el = el.nextElementSibling; }
+      return out;
+    }
+    function refreshDone(){
+      var n = 0;
+      chapters.forEach(function(a){
+        var id = a.getAttribute('href').slice(1), is = !!done[id];
+        if (is) n++;
+        a.classList.toggle('done', is);
+        var chip = chipsBox.querySelector('[data-ch="' + id + '"]');
+        if (chip) chip.classList.toggle('done', is);
+        var btn = document.querySelector('[data-done="' + id + '"]');
+        if (btn) { btn.classList.toggle('is-done', is); btn.textContent = is ? '✓ Ho gaya' : '✓ Padh liya'; }
+      });
+      var dc = document.getElementById('doneCount');
+      if (dc) dc.textContent = n ? ('· ' + n + '/' + chapters.length + ' chapter ho gaye ✓') : '';
+    }
+    chapters.forEach(function(a){
+      var id = a.getAttribute('href').slice(1);
+      var chip = document.createElement('a');
+      chip.href = '#' + id; chip.dataset.ch = id;
+      chip.textContent = a.textContent.replace(/\s+/g,' ').trim();
+      chipsBox.appendChild(chip);
+      var head = document.getElementById(id);
+      if (head && head.tagName === 'H2') {
+        var fold = document.createElement('button');
+        fold.type = 'button'; fold.className = 'ch-toggle'; fold.textContent = 'Band karo';
+        fold.addEventListener('click', function(){
+          var els = chapterEls(id), hidden = els.length && els[0].classList.contains('ch-hidden');
+          els.forEach(function(el){ el.classList.toggle('ch-hidden', !hidden); el.classList.add('in'); });
+          fold.textContent = hidden ? 'Band karo' : 'Kholo';
+        });
+        var doneBtn = document.createElement('button');
+        doneBtn.type = 'button'; doneBtn.className = 'ch-done'; doneBtn.dataset.done = id;
+        doneBtn.addEventListener('click', function(){ done[id] = !done[id]; saveDone(); refreshDone(); });
+        head.appendChild(fold); head.appendChild(doneBtn);
+      } else if (head && head.tagName === 'SECTION') {
+        var sBtn = document.createElement('button');
+        sBtn.type = 'button'; sBtn.className = 'ch-done'; sBtn.dataset.done = id;
+        sBtn.addEventListener('click', function(){ done[id] = !done[id]; saveDone(); refreshDone(); });
+        var sh = head.querySelector('h2'); if (sh) sh.appendChild(sBtn);
+      }
+    });
+    refreshDone();
+    // Active chapter chip scroll par
+    var chipIO = ('IntersectionObserver' in window) ? new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (!en.isIntersecting) return;
+        chipsBox.querySelectorAll('a').forEach(function(c){ c.classList.toggle('active', c.dataset.ch === en.target.id); });
+        var act = chipsBox.querySelector('a.active');
+        if (act) act.scrollIntoView({ block:'nearest', inline:'center', behavior: reduced ? 'auto' : 'smooth' });
+      });
+    }, { rootMargin:'-25% 0px -65% 0px' }) : null;
+    if (chipIO) chapters.forEach(function(a){ var h = document.getElementById(a.getAttribute('href').slice(1)); if (h) chipIO.observe(h); });
+    // Lesson search/filter
+    var search = document.getElementById('lessonSearch'), noRes = document.getElementById('noResult');
+    var lessonCards = Array.prototype.slice.call(document.querySelectorAll('.wrap .card:not(.chapter-index)'));
+    search.addEventListener('input', function(){
+      var q = search.value.trim().toLowerCase(), shown = 0;
+      lessonCards.forEach(function(card){
+        var hit = !q || card.textContent.toLowerCase().indexOf(q) !== -1;
+        card.classList.toggle('search-hidden', !hit);
+        if (hit) { shown++; card.classList.add('in'); }
+      });
+      noRes.style.display = shown ? 'none' : 'block';
+    });
+    // Sab band / sab kholo
+    var foldAll = document.getElementById('foldBtn'), allFolded = false;
+    foldAll.addEventListener('click', function(){
+      allFolded = !allFolded;
+      chapters.forEach(function(a){
+        chapterEls(a.getAttribute('href').slice(1)).forEach(function(el){
+          el.classList.toggle('ch-hidden', allFolded); el.classList.add('in');
+        });
+      });
+      document.querySelectorAll('.ch-toggle').forEach(function(b){ b.textContent = allFolded ? 'Kholo' : 'Band karo'; });
+      foldAll.textContent = allFolded ? 'Sab kholo' : 'Sab band';
+    });
+    // Font size A+ cycle, saved
+    var sizes = ['', 'font-l', 'font-s'], labels = ['A+', 'A++', 'A'], fi = 0;
+    try { fi = Math.min(2, Math.max(0, parseInt(localStorage.getItem(fontKey) || '0', 10) || 0)); } catch (e) {}
+    var fontBtn = document.getElementById('fontBtn');
+    function applyFont(){ document.body.classList.remove('font-l','font-s'); if (sizes[fi]) document.body.classList.add(sizes[fi]); fontBtn.textContent = labels[fi]; }
+    applyFont();
+    fontBtn.addEventListener('click', function(){
+      fi = (fi + 1) % 3; applyFont();
+      try { localStorage.setItem(fontKey, String(fi)); } catch (e) {}
     });
     // Gentle 3D tilt sirf mouse par, padhai mein rukawat nahi.
     if (!reduced && window.matchMedia('(hover:hover) and (pointer:fine)').matches) {
