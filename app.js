@@ -876,7 +876,7 @@
       <p class="pattern-guru-name">Pattern Guru: ${escapeHtml(info.name)} lagta hai</p>
       <p class="pattern-guru-logic">${escapeHtml(info.logic)}</p>
       <p class="muted-note">${escapeHtml(pivotTxt)} · Ye computer ka andaza hai, pakka nahi — final faisla chart, pivot, stop loss aur Market Gate se.</p>
-      <a class="pattern-guru-link" href="learn.html?v=121#${info.anchor}">Study mein ye pattern seekho →</a>`;
+      <a class="pattern-guru-link" href="learn.html?v=122#${info.anchor}">Study mein ye pattern seekho →</a>`;
   }
 
   function extractSectorName(r) {
