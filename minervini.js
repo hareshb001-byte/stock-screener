@@ -941,8 +941,8 @@
           time: bars[i].time,
           position: "belowBar",
           color: "#10b981",
-          shape: "circle",
-          text: "S2"
+          shape: "arrowUp",
+          text: "S2 ↑"
         });
         inStage2 = true;
         lastSignalIdx = i;
@@ -951,8 +951,8 @@
           time: bars[i].time,
           position: "aboveBar",
           color: "#f43f5e",
-          shape: "circle",
-          text: "S4"
+          shape: "arrowDown",
+          text: "S4 ↓"
         });
         inStage2 = false;
         lastSignalIdx = i;
