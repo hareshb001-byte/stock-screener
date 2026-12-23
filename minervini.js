@@ -971,7 +971,9 @@
         });
         stageState = 4;
         lastSignalIdx = i;
-      } else if (!stage2Now && c < s150 && stageState === 2) {
+      } else if (!stage2Now && !stage3Now && !stage4Now && c < s150 && stageState === 2) {
+        // S3/S4 cooldown ke kaaran marker ruka ho toh state mat mitao,
+        // warna tez girawat mein S3/S4 marker hamesha ke liye chhoot jata tha.
         stageState = 0;
       }
     }
