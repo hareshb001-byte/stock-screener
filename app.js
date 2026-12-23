@@ -3076,21 +3076,21 @@
       if (mother.high - mother.low < avgRange * 1.8) motherInside = 0;
     }
     let pick;
-    if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=130#ch-ep",
+    if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=131#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=130#ch-setups",
+    else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=131#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
-    else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=130#ch-mother-candle",
+    else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=131#ch-mother-candle",
       text: `${a.symbol} mein badi candle ke andar ${motherInside} candle tight rahi lagti hain. Mother candle ke high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.` };
-    else if (a.footprints?.vdu && !below50) pick = { title: "Volume Sequence", href: "learn.html?v=130#ch-volume-sequence",
+    else if (a.footprints?.vdu && !below50) pick = { title: "Volume Sequence", href: "learn.html?v=131#ch-volume-sequence",
       text: `${a.symbol} ke base mein volume dry-up lagta hai — bechne wale kam hue hain. Ab breakout par volume phatna chahiye, wahi sequence seekho.` };
-    else if (supplyDist != null && supplyDist >= 0 && supplyDist <= 3 && !below50) pick = { title: "Supply Zone", href: "learn.html?v=130#ch-supply-zone",
+    else if (supplyDist != null && supplyDist >= 0 && supplyDist <= 3 && !below50) pick = { title: "Supply Zone", href: "learn.html?v=131#ch-supply-zone",
       text: `${a.symbol} purane high ₹${supplyTop.toFixed(1)} se sirf ${supplyDist.toFixed(1)}% neeche hai. Yahan bechne wale baithe ho sakte hain — zone ke upar band hona dekho.` };
-    else if (below50 || (rsRank != null && rsRank < 60) || (a.stage?.code && a.stage.code !== 2)) pick = { title: "Knowledge of Minervini — Leader aur Cash", href: "learn.html?v=130#knowledgeOfMinervini",
+    else if (below50 || (rsRank != null && rsRank < 60) || (a.stage?.code && a.stage.code !== 2)) pick = { title: "Knowledge of Minervini — Leader aur Cash", href: "learn.html?v=131#knowledgeOfMinervini",
       text: `${a.symbol} abhi leader wala structure nahi dikha raha${rsRank != null ? ` (RS Rank ${rsRank}/99)` : ""}. Guru rule yaad karo: leader hi khareedo, setup na ho toh cash bhi ek position hai.` };
-    else if (dist != null && dist >= -6 && dist <= 2) pick = { title: "Clean & Linear Base", href: "learn.html?v=130#ch-linear-base",
+    else if (dist != null && dist >= -6 && dist <= 2) pick = { title: "Clean & Linear Base", href: "learn.html?v=131#ch-linear-base",
       text: `${a.symbol} pivot ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%). Base saaf aur linear hai ya choppy, ye pehchanna hi entry se pehle ka kaam hai.` };
-    else pick = { title: "How to Pick Stocks — Minervini Tutorial", href: "learn.html?v=130#ch-how-to-pick",
+    else pick = { title: "How to Pick Stocks — Minervini Tutorial", href: "learn.html?v=131#ch-how-to-pick",
       text: `${a.symbol} ko poori checklist se dekho: pehle Market Gate, phir strong sector, phir RS aur base. Ek step bhi adhoora ho toh jaldi mat karo.` };
     // Learning Card: Seekhne wale concept ab chart par nahi, yahan
     // stock ke hisaab se 2-3 short line mein aayenge.
@@ -3100,18 +3100,18 @@
     };
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
-    if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=130#ch-ep");
-    if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=130#ch-setups");
-    if (mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=130#ch-mother-candle");
+    if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=131#ch-ep");
+    if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=131#ch-setups");
+    if (mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=131#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
     const volRatio = avgVol(bars.slice(-20)) > 0 ? avgVol(bars.slice(-5)) / avgVol(bars.slice(-20)) : 0;
-    if (volRatio > 0 && volRatio <= 0.8 && !below50) addConcept("Volume Sequence", `Volume dry-up lagta hai (average ka ${Math.round(volRatio * 100)}%) — breakout par expansion chahiye.`, "learn.html?v=130#ch-volume-sequence");
-    else if (volRatio >= 1.25 && !below50) addConcept("Volume Sequence", `Volume expansion lagta hai (average ka ${Math.round(volRatio * 100)}%) — price ke saath taakat confirm karo.`, "learn.html?v=130#ch-volume-sequence");
-    if (supplyDist != null && supplyDist >= 0 && supplyDist <= 5 && !below50) addConcept("Supply Zone", `Purana high ₹${supplyTop.toFixed(1)} sirf ${supplyDist.toFixed(1)}% upar hai — zone ke upar band hona dekho.`, "learn.html?v=130#ch-supply-zone");
+    if (volRatio > 0 && volRatio <= 0.8 && !below50) addConcept("Volume Sequence", `Volume dry-up lagta hai (average ka ${Math.round(volRatio * 100)}%) — breakout par expansion chahiye.`, "learn.html?v=131#ch-volume-sequence");
+    else if (volRatio >= 1.25 && !below50) addConcept("Volume Sequence", `Volume expansion lagta hai (average ka ${Math.round(volRatio * 100)}%) — price ke saath taakat confirm karo.`, "learn.html?v=131#ch-volume-sequence");
+    if (supplyDist != null && supplyDist >= 0 && supplyDist <= 5 && !below50) addConcept("Supply Zone", `Purana high ₹${supplyTop.toFixed(1)} sirf ${supplyDist.toFixed(1)}% upar hai — zone ke upar band hona dekho.`, "learn.html?v=131#ch-supply-zone");
     const pivot = Number(a.vcp?.pivotPrice || 0);
-    if (pivot > 0 && dist != null && dist >= -8 && dist <= 3 && !below50) addConcept("Pivot", `Pivot ₹${pivot.toFixed(1)} ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%) — volume ke saath cross hi entry ka signal hoga.`, "learn.html?v=130#ch-how-to-pick");
-    if (stageText) addConcept("Stage", stageText, "learn.html?v=130#ch-stages");
-    if (concepts.length < 2) addConcept("How to Pick Stocks", "Gate → Sector → RS → Base → Pivot, poori checklist se dekho.", "learn.html?v=130#ch-how-to-pick");
+    if (pivot > 0 && dist != null && dist >= -8 && dist <= 3 && !below50) addConcept("Pivot", `Pivot ₹${pivot.toFixed(1)} ke paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%) — volume ke saath cross hi entry ka signal hoga.`, "learn.html?v=131#ch-how-to-pick");
+    if (stageText) addConcept("Stage", stageText, "learn.html?v=131#ch-stages");
+    if (concepts.length < 2) addConcept("How to Pick Stocks", "Gate → Sector → RS → Base → Pivot, poori checklist se dekho.", "learn.html?v=131#ch-how-to-pick");
     const conceptsEl = document.getElementById("studyCardConcepts");
     if (conceptsEl) conceptsEl.innerHTML = concepts.slice(0, 3).map((c) =>
       `<li><strong>${escapeHtml(c.name)}:</strong> ${escapeHtml(c.text)} <a href="${c.href}">Seekho →</a></li>`).join("");
@@ -3689,6 +3689,7 @@
   function applyMinerviniTechnicalSetup(event) {
     state.minerviniTech = !state.minerviniTech;
     event?.currentTarget?.classList.toggle("min-tech-on", state.minerviniTech);
+    document.body.classList.toggle("minervini-tech-on", state.minerviniTech);
     const toggleIdsToEnable = [
       "togEma10",
       "togEma20",
@@ -3699,9 +3700,23 @@
       "togVcpLines"
     ];
 
-    for (const id of toggleIdsToEnable) {
-      const el = document.getElementById(id);
-      if (el) el.checked = true;
+    if (state.minerviniTech) {
+      // ON: pehle wale toggle yaad rakho, phir guru setup lagao.
+      state._preMinTechToggles = {};
+      for (const id of toggleIdsToEnable) {
+        const el = document.getElementById(id);
+        if (el) {
+          state._preMinTechToggles[id] = Boolean(el.checked);
+          el.checked = true;
+        }
+      }
+    } else if (state._preMinTechToggles) {
+      // OFF: jo toggle pehle jaise the, wapas waisi hi — zabardasti ON nahi.
+      for (const id of toggleIdsToEnable) {
+        const el = document.getElementById(id);
+        if (el && id in state._preMinTechToggles) el.checked = state._preMinTechToggles[id];
+      }
+      state._preMinTechToggles = null;
     }
 
     // Minervini Technical sirf drawing/toggles badalta hai, timeframe nahi.
@@ -3733,7 +3748,8 @@
     if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
 
     const isClean = !state.minerviniTech; // Minervini Technical shows full SEPA study drawing
-    const showPatterns = Boolean(document.getElementById("togPatterns")?.checked) && !isMonthlyTf() && !isYearlyTf();
+    const cleanTvOn = document.body.classList.contains("clean-tv"); // Clean TV = sirf saaf chart, koi drawing nahi
+    const showPatterns = !cleanTvOn && Boolean(document.getElementById("togPatterns")?.checked) && !isMonthlyTf() && !isYearlyTf();
     function isMonthlyTf(){return state.timeframe==="M";}
     function isYearlyTf(){return state.timeframe==="Y";}
 
@@ -3895,7 +3911,7 @@
     const sma200Period = isYearly ? 10 : isWeekly ? 40 : isMonthly ? 10 : 200;
     const tfUnit = isYearly ? "Y" : isMonthly ? "M" : isWeekly ? "W" : "D";
     const maLabels = isWeekly || isMonthly || isYearly ? {
-      togEma10: `${ema10Period}${tfUnit} EMA`, togEma20: `${ema20Period}${tfUnit} EMA`,
+      togEma10: ema10Period > 1 ? `${ema10Period}${tfUnit} EMA` : "10 EMA (Daily)", togEma20: `${ema20Period}${tfUnit} EMA`,
       togSma50: `${sma50Period}${tfUnit} SMA`, togSma150: `${sma150Period}${tfUnit} SMA`,
       togSma200: `${sma200Period}${tfUnit} SMA`, togVolAvg: `${isYearly ? 5 : isMonthly ? 3 : 10}${tfUnit} Vol Avg`
     } : { togEma10: "10 EMA", togEma20: "20 EMA", togSma50: "50 SMA", togSma150: "150 SMA", togSma200: "200 SMA", togVolAvg: "50D Vol Avg" };
@@ -3962,7 +3978,7 @@
     }
 
     const showDrawings = Boolean(document.getElementById("togVcpLines")?.checked);
-    const showStageHist = Boolean(document.getElementById("togStageMarkers")?.checked);
+    const showStageHist = !cleanTvOn && Boolean(document.getElementById("togStageMarkers")?.checked);
     const allMarkers = [];
 
     if (showStageHist && !isWeekly && !isMonthly && !isYearly && window.MinerviniEngine.computeHistoricalMarkers) {
@@ -4009,7 +4025,7 @@
         });
       }
 
-      if (showDrawings && !isClean && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions.length) {
+      if (!cleanTvOn && showDrawings && !isClean && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           allMarkers.push({
             time: c.troughTime,
@@ -4051,20 +4067,23 @@
         const legsText = a.vcp.contractions.length
           ? a.vcp.contractions.map((c, idx) => `T${idx + 1}: -${c.depthPct.toFixed(1)}%`).join(" → ")
           : "No multi-leg VCP yet";
+        // Stage ka rang sach bole: Stage 2 hara, Stage 4 laal, Stage 3 peela.
+        const stageColor = a.stage.code === 2 ? "#4ade80" : a.stage.code === 4 ? "#f87171" : a.stage.code === 3 ? "#fbbf24" : "#d4d4d4";
+        const rsText = a.rs?.rsScore != null ? `RS ${a.rs.rsScore}/99` : "RS --";
         chartHud.innerHTML = `
           <div class="chart-hud-row">
-            <strong>${escapeHtml(a.symbol)} (${tfTag})</strong>
-            <strong style="color:#4ade80;font-weight:800;">${escapeHtml(a.stage.name)}</strong>
-            <span style="color:var(--amber)">${escapeHtml(legsText)}</span>
+            <strong>${escapeHtml(String(a.symbol).replace(".NS", ""))} (${tfTag})</strong>
+            <strong style="color:${stageColor};font-weight:800;">${escapeHtml(a.stage.name)}</strong>
+            <span>TT ${a.passedCount ?? "--"}/8 · ${rsText}</span>
+            <span style="color:var(--amber)">${isWeekly || isMonthly || isYearly ? "Daily VCP: " : ""}${escapeHtml(legsText)}</span>
             <span style="color:var(--green)">Tightness: ${tightMetrics.tightnessScore ?? "--"}/100</span>
-            <span style="color:#93c5fd;">${escapeHtml(bpLogic.setupName)} · ${escapeHtml(bpLogic.bullopediaLogic)}</span>
           </div>
         `;
         chartHud.classList.remove("hidden");
       }
     }
 
-    if (isYearly && topTicker) {
+    if (isYearly && isClean && topTicker) {
       topTicker.innerHTML = `<strong>${escapeHtml(String(a.symbol).replace(".NS", ""))}</strong> · 12M · ${displayBars.length} yearly candles${yearlyLoading ? " · history load ho raha hai…" : ""}`;
       topTicker.classList.remove("hidden");
     }
@@ -4123,7 +4142,7 @@
         pivot > 0 &&
         lastClose >= pivot &&
         volumeRatio >= 1.35;
-      if (!isClean && !isWeekly && !isMonthly && !isYearly && triggerActive) {
+      if (!cleanTvOn && !isClean && !isWeekly && !isMonthly && !isYearly && triggerActive) {
         const lastBar = displayBars[displayBars.length - 1];
         const x = chart.timeScale().timeToCoordinate(lastBar.time);
         const y = candleSeries.priceToCoordinate(lastBar.high);
@@ -4140,7 +4159,7 @@
       }
 
       // Bullopedia Technical drawing: Linear/Choppy Base + Consolidation box.
-      if (state.bullopediaTech && displayBars.length > (isMonthly || isYearly ? 8 : 40)) {
+      if (!cleanTvOn && state.bullopediaTech && displayBars.length > (isMonthly || isYearly ? 8 : 40)) {
         // Linear / Choppy Base box+label — tools toggle (default ON).
         // OFF hides only this box; consolidation/supply/mother candle stay.
         const showBaseBox = Boolean(document.getElementById("togBaseBox")?.checked);
@@ -4247,7 +4266,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
+      if (!cleanTvOn && !isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -4265,7 +4284,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
+      if (!cleanTvOn && !isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -5450,6 +5469,7 @@
   }
   if (savedPrefs?.minerviniTech) {
     state.minerviniTech = true;
+    document.body.classList.add("minervini-tech-on");
     document.getElementById("minerviniTechBtn")?.classList.add("min-tech-on");
   }
   if (savedPrefs?.drawColor) {
@@ -5480,6 +5500,8 @@
   document.getElementById("cleanTvBtn")?.addEventListener("click", () => {
     document.body.classList.toggle("clean-tv");
     saveCurrentViewPrefs();
+    // Drawing turant hate/wapas aaye — sirf resize se overlay nahi badalta.
+    if (state.analysis) renderCharts(state.analysis);
     setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
   });
 

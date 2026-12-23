@@ -3521,3 +3521,13 @@ img, svg, canvas { max-width: 100%; }
 .study-card-concepts a{color:#fdba74;font-weight:800;text-decoration:none;white-space:nowrap}
 /* Clean TV mein sirf clean chart */
 body.clean-tv #verdictCard, body.clean-tv .minervini-gyaan-card, body.clean-tv .study-card { display:none !important; }
+
+/* Minervini Technical v131: HUD sirf tab dikhe jab tool ON ho.
+   Upar wali .chart-hud{display:none!important} mobile clutter rokne ke liye hai,
+   par usse Minervini ON par bhi Stage label gayab ho jata tha. */
+body.minervini-tech-on .chart-hud:not(.hidden) { display: block !important; }
+body.clean-tv #chartHud, body.clean-tv #chartTopTicker { display: none !important; }
+@media (max-width: 720px) {
+  body.minervini-tech-on .chart-hud { max-width: calc(100% - 76px); font-size: 10.5px; padding: 5px 8px; }
+  body.minervini-tech-on .chart-hud-row { gap: 4px 8px; }
+}
