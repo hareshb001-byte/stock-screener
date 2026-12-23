@@ -4022,7 +4022,18 @@
       calcSma(displayBars, 50).forEach((pt, idx) => { s50Arr[idx + 49] = pt.value; });
       calcSma(displayBars, 150).forEach((pt, idx) => { s150Arr[idx + 149] = pt.value; });
       calcSma(displayBars, 200).forEach((pt, idx) => { s200Arr[idx + 199] = pt.value; });
-      allMarkers.push(...window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr));
+      const stageMarkers = window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr);
+      // Stage chalu dikh rahe hisse se pehle hua ho toh arrow screen ke
+      // bahar reh jata tha (PARAS S2 July, visible uske baad se). Aakhri
+      // purana transition left kinare wali candle par dikhao.
+      const visibleStartIdx = Math.max(0, displayBars.length - barsToShow);
+      const visibleStartTime = displayBars[visibleStartIdx]?.time;
+      const beforeVisible = stageMarkers.filter((m) => visibleStartTime && m.time < visibleStartTime);
+      const inVisible = stageMarkers.filter((m) => !visibleStartTime || m.time >= visibleStartTime);
+      if (beforeVisible.length && visibleStartTime) {
+        allMarkers.push({ ...beforeVisible[beforeVisible.length - 1], time: visibleStartTime });
+      }
+      allMarkers.push(...inVisible);
     }
 
     {
@@ -4204,12 +4215,13 @@
         if (ax != null && ay != null) {
           const labelW = 136;
           const lx = 8;
-          const ly = 56;
+          // Label down side: candle ke neeche, volume pane (top ~81.5%) ke upar khaali jagah.
+          const ly = Math.max(120, Math.round(h * 0.735));
           svgParts.push(`
             <defs><marker id="stage2-up-arrow" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#4ade80" /></marker></defs>
             <rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${labelW}" height="22" rx="7" fill="rgba(6,40,25,0.92)" stroke="#4ade80" stroke-width="1.5" />
             <text x="${(lx + labelW / 2).toFixed(1)}" y="${(ly + 15).toFixed(1)}" text-anchor="middle" fill="#bbf7d0" font-size="10.5" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2 UPTREND ↑</text>
-            <line x1="${(lx + labelW - 8).toFixed(1)}" y1="${(ly + 22).toFixed(1)}" x2="${Math.min(plotRight - 6, ax).toFixed(1)}" y2="${(ay + 8).toFixed(1)}" stroke="#4ade80" stroke-width="2.2" marker-end="url(#stage2-up-arrow)" />
+            <line x1="${(lx + labelW - 8).toFixed(1)}" y1="${ly.toFixed(1)}" x2="${Math.min(plotRight - 6, ax).toFixed(1)}" y2="${(ay + 8).toFixed(1)}" stroke="#4ade80" stroke-width="2.2" marker-end="url(#stage2-up-arrow)" />
           `);
         }
       }
