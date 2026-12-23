@@ -2958,8 +2958,86 @@
     const strong = (d.sales ?? -99) >= 20 && (d.profit ?? -99) >= 20;
     const ok = (d.sales ?? -99) >= 10 && (d.profit ?? -99) >= 10;
     const chip = strong ? "🟢 Earnings Strong" : ok ? "🟠 Earnings Theek" : "🔴 Earnings Kamzor";
+    const gEarn = document.getElementById("minerviniGyaanEarnings");
+    if (gEarn) gEarn.innerHTML = strong
+      ? "📈 <strong>Earnings bhi saath hai</strong> — SEPA ka E mazboot hai. Guru taakat wale stock mein hi zor lagate hain, par entry pivot par hi."
+      : ok ? "📈 <strong>Earnings theek hai</strong> — E chal raha hai, par sirf earnings dekh kar mat kudo; chart aur pivot pehle."
+      : "📉 <strong>Earnings kamzor hai</strong> — SEPA ka E saath nahi de raha. Chart kitna bhi achha lage, size aur stop mein sakhti rakho.";
     el.innerHTML = `<strong>${chip}</strong> · Sales growth ${fmt(d.sales)} · Profit growth ${fmt(d.profit)}${d.eps != null ? ` · EPS ₹${Number(d.eps).toFixed(1)}` : ""}${d.roe != null ? ` · ROE ${Number(d.roe).toFixed(1)}%` : ""} <span class="muted-note">(saal-dar-saal, TTM)</span>`;
   }
+
+  // 🙏 Minervini Gyaan — is stock ke chart/technical dekh kar guru ke rule.
+  // Buy signal nahi: data se honest line, faisla pivot/stop/Gate ka.
+  function renderMinerviniGyaan(a, rsRank) {
+    const list = document.getElementById("minerviniGyaanList");
+    if (!list || !a) return;
+    const earnEl = document.getElementById("minerviniGyaanEarnings");
+    if (earnEl) earnEl.innerHTML = "";
+    const cur = a.indicators?.current || {};
+    const close = a.lastBar?.close;
+    const lines = [];
+    const add = (icon, text) => { if (lines.length < 5) lines.push({ icon, text }); };
+
+    // 1) Stage + Trend Template + 50 DMA
+    if (cur.sma50 != null && close != null && close < cur.sma50) {
+      add("🔴", `Price 50 DMA ke neeche hai (${a.stage?.name || "Stage 2 nahi"}) — guru Stage 2 ke bahar khareedte nahi. Cash bhi ek position hai, pehle trend wapas bane.`);
+    } else if ((a.stage?.code === 2 || /stage 2/i.test(a.stage?.name || "")) && a.passedCount >= 7) {
+      add("🟢", `${a.stage.name}, Trend Template ${a.passedCount}/8 — structure leader wala hai. Guru aise hi stock mein setup dhundhte hain.`);
+    } else {
+      add("🟠", `${a.stage?.name || "Stage saaf nahi"}, Trend Template ${a.passedCount ?? "--"}/8 — structure adhoora hai. Selective raho, pilot size se zyada zor mat lagao.`);
+    }
+
+    // 2) RS Rank — leader ya laggard
+    if (rsRank != null && rsRank >= 90) add("👑", `RS Rank ${rsRank}/99 — ye leader hai. Guru bolte hain leader hi khareedo, sasta laggard nahi.`);
+    else if (rsRank != null && rsRank >= 80) add("💪", `RS Rank ${rsRank}/99 — Nifty se tez chal raha hai, taakat dikh rahi hai. Character achha hai: uthne mein aage.`);
+    else if (rsRank != null && rsRank < 60) add("⚠️", `RS Rank sirf ${rsRank}/99 — ye laggard hai. Gira/sasta lagna taakat nahi hai; guru leader ke peeche jaate hain.`);
+    else if (rsRank != null) add("➖", `RS Rank ${rsRank}/99 — beech wala haal hai. Leader wali taakat abhi saaf nahi, setup aur tight ho tabhi dhyaan do.`);
+
+    // 3) Base / VCP / pivot distance
+    const tight = computeTightnessAndEntry(state.dailyBars, a);
+    const dist = a.distFromPivotPct;
+    const baseNo = a.baseCount?.number;
+    if (dist != null && dist > 5) {
+      add("🚫", `Pivot se ${dist.toFixed(1)}% upar nikal gaya hai — extended hai. Guru chase nahi karte; pullback ya naya tight base bane tab dekho.`);
+    } else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) {
+      add("🎯", `Base tight hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai (${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%) — tight base, tight stop. Yahi VCP wala kamaal hai, risk pehle tay rakho.`);
+    } else if (baseNo != null && baseNo >= 4) {
+      add("⏳", `Ye Base #${baseNo} hai — late base mein bheed hoti hai. Guru pehla-dusra breakout sabse saaf maante hain, size chhota rakho.`);
+    } else if (dist != null && dist < -6) {
+      add("🧭", `Pivot abhi ${Math.abs(dist).toFixed(1)}% door hai — taiyaari ka time hai, kudne ka nahi. Watchlist mein rakho, base tight hone do.`);
+    } else if (a.vcp?.detected) {
+      add("🎯", `VCP structure dikh raha hai — volatility sikud rahi hai. Pivot ke upar volume ke saath nikle tabhi baat banti hai, pehle nahi.`);
+    }
+
+    // 4) Volume sach bolta hai
+    const vol = cur.volRatio;
+    if (vol != null && vol >= 1.5 && a.changePct > 0) add("🔊", `Volume aam din se ${vol.toFixed(1)} guna hai aur price upar — bade khiladi ki hawa lagti hai. Volume sach bolta hai.`);
+    else if (vol != null && vol >= 1.5 && a.changePct < 0) add("🔻", `Girne par volume ${vol.toFixed(1)} guna hai — bechne wale zor par hain. Khabar jo bhi ho, chart pehle bolta hai.`);
+    else if (a.footprints?.vdu) add("🤫", `Base mein volume dry-up hai — bechne wale kam ho gaye hain. Healthy sequence yahi hai: dry-up, tightness, phir volume breakout.`);
+
+    // 5) Sector + Market Gate + Breadth (Gate logic unchanged, breadth sirf display)
+    const sectorName = extractSectorName({ metaExtra: { sector: state.stockMeta.sector } });
+    const sectorScore = state.sectorScoreMap?.get(sectorName);
+    let gateTone = null;
+    try {
+      const bars = state.niftyDailyBars || state.nifty10yBars;
+      if (bars?.length >= 220 && window.MinerviniEngine?.computeNiftyRegime) gateTone = window.MinerviniEngine.computeNiftyRegime(bars).tone;
+    } catch {}
+    const ad = parseFloat(document.getElementById("breadthAD")?.textContent || "");
+    if (gateTone === "danger") add("🚦", `Market Gate band hai — guru ka pehla rule: pehle market, phir sector, phir stock. Cash king hai, watchlist banao.`);
+    else if (sectorScore != null && sectorScore >= 60) add("🔥", `Sector strong hai (score ${Math.round(sectorScore)}) — hawa peeche se dhakel rahi hai. Strong sector + leader stock, yahi guru ka khel hai.`);
+    else if (sectorScore != null && sectorScore < 40) add("🧊", `Sector kamzor hai (score ${Math.round(sectorScore)}) — akela stock sector ke khilaf mushkil jeet-ta hai. Selective raho.`);
+    else if (gateTone === "warning") add("🚦", `Market Gate half hai — sirf A+ setup, pilot size. Stock ko pehle kama kar dikhana hoga, tab size badhega.`);
+    else if (!Number.isNaN(ad) && ad < 0.8) add("📊", `Breadth kamzor hai (A/D ${ad.toFixed(2)}) — Gate jo bhi bole, aaj hawa kam hai. Baithne ki taakat bhi superpower hai.`);
+
+    // Bharna ho toh risk/discipline wali line
+    const risk = a.mentor?.tradePlan?.riskPct;
+    if (lines.length < 3 && risk != null) add("🛑", `Stop tak risk ${risk.toFixed(1)}% hai — risk pehle, munafa baad mein. Stop hit ho toh bina soche niklo, stop loss izzat hai.`);
+    if (lines.length < 3) add("🙏", `Discipline hi guru hai — rule mood se mat badlo. Setup saaf na ho toh cash bhi ek position hai.`);
+
+    list.innerHTML = lines.slice(0, 5).map((l) => `<li><span aria-hidden="true">${l.icon}</span> ${escapeHtml(l.text)}</li>`).join("");
+  }
+
   function renderVerdictCard(a, rsRank) {
     const grid = document.getElementById("verdictGrid");
     if (!grid) return;
@@ -2978,6 +3056,7 @@
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
     renderEarnings(a.symbol);
+    renderMinerviniGyaan(a, rsRank);
   }
   function renderHero(a) {
     document.getElementById("heroSymbol").textContent = a.symbol;
