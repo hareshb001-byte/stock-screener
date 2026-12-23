@@ -1114,6 +1114,22 @@
   }
 
 
+  // Market Regime: ek hi saaf card (Gate logic bilkul wahi Minervini
+  // Stage 2 wala — breadth sirf display hai, faisla Gate ka hi hai).
+  function updateMarketRegimeTiles() {
+    const set = (id, v) => { const n = document.getElementById(id); if (n && v) n.textContent = v; };
+    const ad = document.getElementById("breadthAD")?.textContent?.trim();
+    const adv = document.getElementById("breadthAdv")?.textContent?.trim();
+    const dec = document.getElementById("breadthDec")?.textContent?.trim();
+    if (ad && ad !== "--") set("regimeBreadth", "A/D " + ad);
+    if (adv && dec && adv !== "--") set("regimeBreadthSub", adv + " upar · " + dec + " neeche");
+    if (state._topSector) {
+      set("regimeSector", state._topSector.name);
+      set("regimeSectorSub", "Score " + state._topSector.score + (state._topSector.rs ? " · RS " + state._topSector.rs : ""));
+    }
+    if (state._stage2Count) set("regimeStage2", state._stage2Count.toLocaleString("en-IN") + " stocks");
+  }
+
   function renderMarketGate() {
     const el = document.getElementById("marketGate");
     if (!el || !window.MinerviniEngine?.computeNiftyRegime) return;
@@ -1121,15 +1137,25 @@
     if (!bars || bars.length < 220) return;
     const reg = window.MinerviniEngine.computeNiftyRegime(bars);
     const map = {
-      success: ["🟢 MARKET GATE OPEN — Stage 2 uptrend", "Minervini: buy leaders, full position size chalega."],
-      warning: ["🟠 MARKET GATE HALF — Pullback / Selective", "Minervini: sirf A+ VCP, chhota size."],
-      danger: ["🔴 MARKET GATE BAND — Correction", "Minervini: naye buy mat karo, cash rakho. Watchlist banao, breakout ka wait karo."]
+      success: ["RISK ON", "🟢 MARKET GATE OPEN — Stage 2 uptrend", "Minervini: buy leaders, full position size chalega.", "Stage 2 uptrend"],
+      warning: ["SELECTIVE", "🟠 MARKET GATE HALF — Pullback / Selective", "Minervini: sirf A+ VCP, chhota size.", "Pullback / Selective"],
+      danger: ["RISK OFF", "🔴 MARKET GATE BAND — Correction", "Minervini: naye buy mat karo, cash rakho. Watchlist banao, breakout ka wait karo.", "Correction"]
     };
-    const [title, sub] = map[reg.tone] || map.warning;
+    const [risk, title, sub, niftyTrend] = map[reg.tone] || map.warning;
     el.hidden = false;
     el.className = "market-gate gate-" + reg.tone;
-    el.innerHTML = `<strong>${title}</strong><span>${sub}</span>`;
+    el.innerHTML = `
+      <div class="regime-head"><h3>Market Regime</h3><span class="regime-gate-line">${title}</span></div>
+      <strong class="regime-risk">${risk}</strong>
+      <span class="regime-sub">${sub}</span>
+      <div class="regime-tiles">
+        <div class="regime-tile"><span class="regime-tile-label">Nifty Trend</span><strong>${niftyTrend}</strong><span>${escapeHtml(reg.detail || "")}</span></div>
+        <div class="regime-tile"><span class="regime-tile-label">Breadth</span><strong id="regimeBreadth">--</strong><span id="regimeBreadthSub">A/D ratio</span></div>
+        <div class="regime-tile"><span class="regime-tile-label">Strong Sector</span><strong id="regimeSector">--</strong><span id="regimeSectorSub">Sector score</span></div>
+        <div class="regime-tile"><span class="regime-tile-label">Stage 2</span><strong id="regimeStage2">--</strong><span>Chartink criteria</span></div>
+      </div>`;
     document.body.classList.toggle("market-gate-closed", reg.tone === "danger");
+    updateMarketRegimeTiles();
   }
 
   function buildRegimeSnapshot() {
@@ -1342,6 +1368,8 @@
     if (!wrap || !stocks.length) return;
     const badge = document.getElementById("stage2CountBadge");
     countUpBadge(badge, stocks.length);
+    state._stage2Count = stocks.length;
+    updateMarketRegimeTiles();
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
@@ -1458,7 +1486,7 @@
 
 
   // Hide/Show for every home section, state saved
-  ["strongSectorsSection", "bullopediaIntelligencePanel"].forEach((id) => {
+  ["bullopediaIntelligencePanel"].forEach((id) => {
     const section = document.getElementById(id);
     const header = section?.querySelector(".card-header");
     if (!section || !header || header.querySelector("[data-hide-toggle]")) return;
@@ -1653,6 +1681,8 @@
         <span class="heat-meta">${s._scoreNum}${s.rs3m ? " · RS " + s.rs3m : ""}</span>
       </button>`).join("");
     wrap.hidden = false;
+    if (list[0]) state._topSector = { name: list[0]._baseName, score: list[0]._scoreNum, rs: list[0].rs3m || "" };
+    updateMarketRegimeTiles();
     grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
       tile.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
@@ -2362,6 +2392,7 @@
     set("breadthSource", source);
     const bar = (id, n) => { const b = document.getElementById(id); if (b) b.style.width = (n / total * 100).toFixed(1) + "%"; };
     bar("breadthAdvBar", adv); bar("breadthUnchBar", unch); bar("breadthDecBar", dec);
+    updateMarketRegimeTiles();
   }
 
   // Naya NSE snapshot aate hi list ke price turant badlo — pura scan
