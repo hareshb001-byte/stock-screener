@@ -2979,7 +2979,8 @@
     const add = (icon, text) => { if (lines.length < 5) lines.push({ icon, text }); };
 
     // 1) Stage + Trend Template + 50 DMA
-    if (cur.sma50 != null && close != null && close < cur.sma50) {
+    const below50 = cur.sma50 != null && close != null && close < cur.sma50;
+    if (below50) {
       add("🔴", `Price 50 DMA ke neeche hai (${a.stage?.name || "Stage 2 nahi"}) — guru Stage 2 ke bahar khareedte nahi. Cash bhi ek position hai, pehle trend wapas bane.`);
     } else if ((a.stage?.code === 2 || /stage 2/i.test(a.stage?.name || "")) && a.passedCount >= 7) {
       add("🟢", `${a.stage.name}, Trend Template ${a.passedCount}/8 — structure leader wala hai. Guru aise hi stock mein setup dhundhte hain.`);
@@ -2988,7 +2989,8 @@
     }
 
     // 2) RS Rank — leader ya laggard
-    if (rsRank != null && rsRank >= 90) add("👑", `RS Rank ${rsRank}/99 — ye leader hai. Guru bolte hain leader hi khareedo, sasta laggard nahi.`);
+    if (rsRank != null && rsRank >= 90 && below50) add("👑", `RS Rank ${rsRank}/99 — taakat purani hai, par price 50 DMA ke neeche hai. Leader bhi tabhi, jab trend wapas Stage 2 bane; abhi cash/selective.`); 
+    else if (rsRank != null && rsRank >= 90) add("👑", `RS Rank ${rsRank}/99 — ye leader hai. Guru bolte hain leader hi khareedo, sasta laggard nahi.`);
     else if (rsRank != null && rsRank >= 80) add("💪", `RS Rank ${rsRank}/99 — Nifty se tez chal raha hai, taakat dikh rahi hai. Character achha hai: uthne mein aage.`);
     else if (rsRank != null && rsRank < 60) add("⚠️", `RS Rank sirf ${rsRank}/99 — ye laggard hai. Gira/sasta lagna taakat nahi hai; guru leader ke peeche jaate hain.`);
     else if (rsRank != null) add("➖", `RS Rank ${rsRank}/99 — beech wala haal hai. Leader wali taakat abhi saaf nahi, setup aur tight ho tabhi dhyaan do.`);
@@ -3016,7 +3018,7 @@
     else if (a.footprints?.vdu) add("🤫", `Base mein volume dry-up hai — bechne wale kam ho gaye hain. Healthy sequence yahi hai: dry-up, tightness, phir volume breakout.`);
 
     // 5) Sector + Market Gate + Breadth (Gate logic unchanged, breadth sirf display)
-    const sectorName = extractSectorName({ metaExtra: { sector: state.stockMeta.sector } });
+    const sectorName = extractSectorName({ symbol: a.symbol, metaExtra: { sector: state.stockMeta.sector } });
     const sectorScore = state.sectorScoreMap?.get(sectorName);
     let gateTone = null;
     try {
@@ -3024,9 +3026,10 @@
       if (bars?.length >= 220 && window.MinerviniEngine?.computeNiftyRegime) gateTone = window.MinerviniEngine.computeNiftyRegime(bars).tone;
     } catch {}
     const ad = parseFloat(document.getElementById("breadthAD")?.textContent || "");
+    const caution = gateTone === "warning" ? " Par Market Gate half hai — sirf A+ setup, pilot size." : (!Number.isNaN(ad) && ad < 0.8 ? ` Par breadth kamzor hai (A/D ${ad.toFixed(2)}) — selective raho, baithne ki taakat bhi superpower hai.` : "");
     if (gateTone === "danger") add("🚦", `Market Gate band hai — guru ka pehla rule: pehle market, phir sector, phir stock. Cash king hai, watchlist banao.`);
-    else if (sectorScore != null && sectorScore >= 60) add("🔥", `Sector strong hai (score ${Math.round(sectorScore)}) — hawa peeche se dhakel rahi hai. Strong sector + leader stock, yahi guru ka khel hai.`);
-    else if (sectorScore != null && sectorScore < 40) add("🧊", `Sector kamzor hai (score ${Math.round(sectorScore)}) — akela stock sector ke khilaf mushkil jeet-ta hai. Selective raho.`);
+    else if (sectorScore != null && sectorScore >= 60) add("🔥", `Sector strong hai (score ${Math.round(sectorScore)}) — hawa peeche se dhakel rahi hai. Strong sector + leader stock, yahi guru ka khel hai.${caution}`);
+    else if (sectorScore != null && sectorScore < 40) add("🧊", `Sector kamzor hai (score ${Math.round(sectorScore)}) — akela stock sector ke khilaf mushkil jeet-ta hai. Selective raho.${caution}`);
     else if (gateTone === "warning") add("🚦", `Market Gate half hai — sirf A+ setup, pilot size. Stock ko pehle kama kar dikhana hoga, tab size badhega.`);
     else if (!Number.isNaN(ad) && ad < 0.8) add("📊", `Breadth kamzor hai (A/D ${ad.toFixed(2)}) — Gate jo bhi bole, aaj hawa kam hai. Baithne ki taakat bhi superpower hai.`);
 
