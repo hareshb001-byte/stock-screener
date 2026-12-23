@@ -518,7 +518,7 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -3142,6 +3142,66 @@
     return best;
   }
 
+  // Stage Strip: har din ka stage rang — chart ke neeche patli patti.
+  // Hara Stage 2, halka hara early 2A (pehle 20 din), peela sideways
+  // Stage 1/3, halka laal improving, laal Stage 4, grey data kam.
+  function computeStageStripStates(bars) {
+    if (!Array.isArray(bars) || !bars.length) return [];
+    const closes = bars.map((b) => b.close);
+    const smaAt = (period, i) => {
+      if (i < period - 1) return null;
+      let sum = 0;
+      for (let k = i - period + 1; k <= i; k++) sum += closes[k];
+      return sum / period;
+    };
+    const out = [];
+    let stage2Run = 0;
+    for (let i = 0; i < bars.length; i++) {
+      const s50 = smaAt(50, i), s150 = smaAt(150, i), s200 = smaAt(200, i);
+      let state = "grey";
+      if (s50 != null && s150 != null && s200 != null && i >= 221) {
+        const c = bars[i].close;
+        const s200Prev = smaAt(200, i - 21);
+        const s50Prev = smaAt(50, i - 10);
+        const s150Prev = smaAt(150, i - 21);
+        const stage2 = c > s50 && s50 > s150 && s150 > s200 && s200 > s200Prev;
+        if (stage2) {
+          stage2Run++;
+          state = stage2Run <= 20 ? "2A" : "2";
+        } else {
+          stage2Run = 0;
+          if (c < s200 && s200 < s200Prev && s50 < s150) state = "4";
+          else if (c > s50 && s50 > s50Prev && (c > s150 || s150 >= s150Prev * 0.999)) state = "imp";
+          else state = "side";
+        }
+      } else {
+        stage2Run = 0;
+      }
+      const rangePct = bars[i].close > 0 ? ((bars[i].high - bars[i].low) / bars[i].close) * 100 : 99;
+      out.push({ state, tight: (state === "2" || state === "2A") && rangePct <= 2.5 });
+    }
+    // 1-2 din ke flicker saaf karo — patti shaant dikhe.
+    let changed = true;
+    while (changed) {
+      changed = false;
+      let i = 0;
+      while (i < out.length) {
+        let j = i;
+        while (j < out.length && out[j].state === out[i].state) j++;
+        if (j - i < 3 && i > 0 && j < out.length) {
+          for (let k = i; k < j; k++) out[k] = { ...out[k], state: out[i - 1].state };
+          changed = true;
+        }
+        i = j;
+      }
+    }
+    out.forEach((x, i) => {
+      const rangePct = bars[i].close > 0 ? ((bars[i].high - bars[i].low) / bars[i].close) * 100 : 99;
+      x.tight = (x.state === "2" || x.state === "2A") && rangePct <= 2.5;
+    });
+    return out;
+  }
+
   // EP (Episodic Pivot): pichhle 60 din mein sabse recent gap-up candle
   // heavy volume ke saath. Chart marker aur Learning Card ek hi pehchan.
   // RPEL jaisa chhota gap + bada din + phata volume bhi EP hai.
@@ -4267,6 +4327,60 @@
       return best;
     }
 
+    const stageStripStates = computeStageStripStates(dailyBars);
+    function drawStageStrip(w, plotRight) {
+      const strip = document.getElementById("stageStrip");
+      const stripSvg = document.getElementById("stageStripSvg");
+      if (!strip || !stripSvg) return;
+      const show = !cleanTvOn && document.getElementById("togStageStrip")?.checked !== false;
+      strip.classList.toggle("hidden", !show);
+      if (!show || !displayBars.length) { stripSvg.innerHTML = ""; return; }
+      const colors = { "2": "#16a34a", "2A": "#86efac", side: "#eab308", imp: "#fca5a5", "4": "#dc2626", grey: "#52525b" };
+      // Display candle ko us period ke aakhri daily din ka stage do,
+      // taaki Weekly/Monthly par bhi patti candle se aligned rahe.
+      const mapped = [];
+      let dIdx = -1;
+      for (let i = 0; i < displayBars.length; i++) {
+        const nextTime = displayBars[i + 1]?.time;
+        while (dIdx + 1 < dailyBars.length && (!nextTime || dailyBars[dIdx + 1].time < nextTime)) dIdx++;
+        // Yearly purane saal: daily data hi nahi, grey.
+        const inRange = dIdx >= 0 && dailyBars[dIdx].time >= displayBars[i].time.slice(0, 4) + "-01-01" &&
+          (!isYearly || dailyBars[dIdx].time.slice(0, 4) === displayBars[i].time.slice(0, 4));
+        mapped.push(inRange ? stageStripStates[dIdx] : { state: "grey", tight: false });
+      }
+      const parts = [`<rect x="0" y="4" width="${plotRight.toFixed(1)}" height="8" rx="3" fill="rgba(255,255,255,0.05)" />`];
+      let i = 0;
+      while (i < displayBars.length) {
+        let j = i;
+        while (j + 1 < displayBars.length && mapped[j + 1].state === mapped[i].state) j++;
+        const x1 = chart.timeScale().logicalToCoordinate(i);
+        const x2 = chart.timeScale().logicalToCoordinate(j);
+        const xNext = chart.timeScale().logicalToCoordinate(j + 1);
+        const xPrev = chart.timeScale().logicalToCoordinate(i - 1);
+        if (x1 != null && x2 != null) {
+          const halfR = xNext != null ? Math.abs(xNext - x2) / 2 : 4;
+          const halfL = xPrev != null ? Math.abs(x1 - xPrev) / 2 : halfR;
+          const left = Math.max(0, x1 - halfL);
+          const right = Math.min(plotRight, x2 + halfR);
+          if (right > left && right > 0 && left < plotRight) {
+            parts.push(`<rect x="${left.toFixed(1)}" y="4" width="${(right - left).toFixed(1)}" height="8" fill="${colors[mapped[i].state] || colors.grey}" opacity="0.92" />`);
+          }
+        }
+        i = j + 1;
+      }
+      // Neeli chhoti dash: uptrend mein tight din.
+      for (let k = 0; k < displayBars.length; k++) {
+        if (!mapped[k].tight) continue;
+        const x = chart.timeScale().logicalToCoordinate(k);
+        if (x == null || x < 2 || x > plotRight - 2) continue;
+        parts.push(`<rect x="${(x - 2.5).toFixed(1)}" y="0.5" width="5" height="2.5" rx="1" fill="#38bdf8" />`);
+      }
+      parts.push(`<text x="${(plotRight + 7).toFixed(1)}" y="11" fill="#a1a1aa" font-size="9" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Stage</text>`);
+      stripSvg.setAttribute("viewBox", `0 0 ${w} 14`);
+      const html = parts.join("");
+      if (stripSvg._lastHtml !== html) { stripSvg._lastHtml = html; stripSvg.innerHTML = html; }
+    }
+
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
@@ -4670,6 +4784,7 @@
         }
       }
 
+      drawStageStrip(w, plotRight);
       overlaySvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
       const nextHtml = svgParts.join("");
       if (overlaySvg._lastHtml !== nextHtml) {
@@ -5127,7 +5242,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
