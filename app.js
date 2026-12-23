@@ -68,6 +68,8 @@
     studyBox: null,
     patterns: null,
     redrawOverlay: null,
+    learnTool: "",
+    learnToolInfo: null,
     staticMode: null,
     chartMemCache: new Map(),
     shardMap: null,
@@ -3634,6 +3636,127 @@
 
   document.getElementById("minerviniTechBtn")?.addEventListener("click", applyMinerviniTechnicalSetup);
 
+
+  // Learn Tool: Learn page ke concept asli chart par, ek time par ek hi.
+  // Default kuch select nahi — chart saaf rehta hai.
+  const LEARN_TOOLS = {
+    stage: { title: "Stage", href: "learn.html?v=127#ch-stages", logic: "Stage batata hai stock dead phase, uptrend, topping ya decline mein lagta hai." },
+    base: { title: "Base", href: "learn.html?v=127#ch-linear-base", logic: "Base woh tight range lagta hai jahan stock breakout se pehle taakat jama karta hai." },
+    supply: { title: "Supply Zone", href: "learn.html?v=127#ch-supply-zone", logic: "Supply Zone purana high lagta hai — yahan bechne wale baithe ho sakte hain." },
+    mother: { title: "Mother Candle", href: "learn.html?v=127#ch-mother-candle", logic: "Mother Candle sabse badi candle lagti hai; uske high ke upar taakat confirm hoti hai." },
+    volume: { title: "Volume Sequence", href: "learn.html?v=127#ch-volume-sequence", logic: "Volume sequence dry-up se expansion tak ka badlav dikhata hai." },
+    ep: { title: "EP — Episodic Pivot", href: "learn.html?v=127#ch-ep", logic: "EP gap-up wali badi taakat ka nishan lagta hai; extended candle chase mat karo." },
+    pivot: { title: "Pivot", href: "learn.html?v=127#ch-how-to-pick", logic: "Pivot woh level lagta hai jiske upar volume ke saath band hona breakout confirm karta hai." }
+  };
+
+  function updateLearnToolCard() {
+    const tool = LEARN_TOOLS[state.learnTool];
+    document.querySelectorAll("[data-learn-tool]").forEach((btn) => {
+      const active = btn.dataset.learnTool === state.learnTool;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const baseToggle = document.getElementById("togBaseBox");
+    if (baseToggle) baseToggle.checked = state.learnTool === "base";
+    const card = document.getElementById("learnToolCard");
+    if (!card) return;
+    if (!tool) {
+      card.classList.add("hidden");
+      return;
+    }
+    document.getElementById("learnToolTitle").textContent = tool.title;
+    document.getElementById("learnToolLogic").textContent = state.learnToolInfo?.[state.learnTool] || tool.logic;
+    const link = document.getElementById("learnToolLink");
+    link.href = tool.href;
+    link.textContent = "Learn mein seekho →";
+    card.classList.remove("hidden");
+  }
+
+  function buildLearnToolInfo(a, bars, tf) {
+    const info = {};
+    if (!bars?.length) return info;
+    const last = bars[bars.length - 1];
+    const stageCode = Number(a?.stage?.code || 0);
+    const stageLogic = {
+      1: "Stage 1 lagta hai — dead phase hai, Stage 2 banne ka intezaar karo.",
+      2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.",
+      3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.",
+      4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai."
+    };
+    info.stage = stageLogic[stageCode] || LEARN_TOOLS.stage.logic;
+
+    const baseCount = tf === "Y" ? 5 : tf === "M" ? 6 : tf === "W" ? 12 : 30;
+    const baseBars = bars.slice(-baseCount);
+    const baseHigh = Math.max(...baseBars.map((b) => b.high));
+    const baseLow = Math.min(...baseBars.map((b) => b.low));
+    const baseRange = last.close > 0 ? ((baseHigh - baseLow) / last.close) * 100 : 0;
+    info.base = `${baseRange <= 18 ? "Tight/linear base" : "Choppy base"} lagta hai — range lagbhag ${baseRange.toFixed(0)}% hai, pivot ke paas tightness dekho.`;
+
+    const supplyLook = bars.slice(-252, -5);
+    if (supplyLook.length) {
+      const zoneTop = Math.max(...supplyLook.map((b) => b.high));
+      const dist = zoneTop > 0 ? ((zoneTop - last.close) / zoneTop) * 100 : 0;
+      info.supply = dist >= 0
+        ? `Supply Zone ₹${zoneTop.toFixed(1)} ke paas lagta hai — price usse ${dist.toFixed(1)}% neeche hai, yahan bechne wale baithe ho sakte hain.`
+        : `Price purane Supply Zone ₹${zoneTop.toFixed(1)} ke upar lagta hai — zone paar hua hai, retest par tikna dekho.`;
+    }
+
+    const recentCount = tf === "Y" ? 4 : tf === "M" ? 6 : tf === "W" ? 8 : 15;
+    const recent = bars.slice(-recentCount);
+    let motherIdx = 0;
+    recent.forEach((b, i) => { if (b.high - b.low > recent[motherIdx].high - recent[motherIdx].low) motherIdx = i; });
+    const mother = recent[motherIdx];
+    const inside = recent.slice(motherIdx + 1).filter((b) => b.high <= mother.high && b.low >= mother.low).length;
+    info.mother = `Mother Candle ka high ₹${mother.high.toFixed(1)} lagta hai${inside ? `, uske baad ${inside} candle uske andar tight rahi` : ""} — high ke upar breakout dekho.`;
+
+    const volShort = tf === "M" || tf === "Y" ? 3 : tf === "W" ? 4 : 5;
+    const volLong = tf === "M" || tf === "Y" ? 8 : tf === "W" ? 10 : 20;
+    const avg = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
+    const shortVol = avg(bars.slice(-volShort));
+    const longVol = avg(bars.slice(-volLong));
+    const volRatio = longVol > 0 ? shortVol / longVol : 0;
+    info.volume = volRatio <= 0.8
+      ? `Volume sequence dry-up lagta hai — recent volume average ka ${Math.round(volRatio * 100)}% hai, breakout par expansion dekho.`
+      : volRatio >= 1.25
+        ? `Volume sequence expansion lagta hai — recent volume average ka ${Math.round(volRatio * 100)}% hai, price ke saath taakat confirm karo.`
+        : `Volume sequence normal lagta hai — recent volume average ka ${Math.round(volRatio * 100)}% hai, dry-up ya expansion ka saaf signal nahi.`;
+
+    let epFound = null;
+    const epLook = tf === "M" || tf === "Y" ? 12 : tf === "W" ? 26 : 60;
+    for (let i = bars.length - 1; i >= Math.max(1, bars.length - epLook); i--) {
+      const gap = bars[i - 1].close > 0 ? ((bars[i].open - bars[i - 1].close) / bars[i - 1].close) * 100 : 0;
+      if (gap >= 5 && bars[i].close > bars[i].open) { epFound = { bar: bars[i], gap }; break; }
+    }
+    info.ep = epFound
+      ? `EP ${epFound.bar.time} ko lagta hai — ${epFound.gap.toFixed(1)}% gap-up aaya tha, extended ho toh chase mat karo.`
+      : "Recent chart mein saaf EP gap-up nahi dikha — ye concept is stock par abhi lagta nahi hai.";
+
+    const pivot = Number(a?.vcp?.pivotPrice || 0);
+    if (pivot > 0) {
+      const dist = ((pivot - last.close) / pivot) * 100;
+      info.pivot = dist >= 0
+        ? `Pivot ₹${pivot.toFixed(1)} lagta hai — price usse ${dist.toFixed(1)}% neeche hai, volume ke saath cross dekho.`
+        : `Price pivot ₹${pivot.toFixed(1)} ke upar lagta hai — ab pivot par tikna aur volume confirm karo.`;
+    } else {
+      info.pivot = "Is stock ka saaf pivot abhi nahi mila — pehle tight base banna zaroori hai.";
+    }
+    return info;
+  }
+
+  document.querySelectorAll("[data-learn-tool]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.learnTool;
+      state.learnTool = state.learnTool === next ? "" : next;
+      if (state.learnTool) {
+        state.bullopediaTech = true;
+        document.getElementById("bullopediaTechBtn")?.classList.add("bp-tech-on");
+      }
+      updateLearnToolCard();
+      if (state.analysis) renderCharts(state.analysis);
+    });
+  });
+  updateLearnToolCard();
+
   state.bullopediaTech = true;
   document.getElementById("bullopediaTechBtn")?.addEventListener("click", (event) => {
     state.bullopediaTech = !state.bullopediaTech;
@@ -3698,6 +3821,8 @@
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
     const bpLogic = detectBullopediaSetupLogic(displayBars, a, patterns);
+    state.learnToolInfo = buildLearnToolInfo(a, displayBars, tf);
+    updateLearnToolCard();
 
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
     if (tightnessPillEl) {
@@ -4017,17 +4142,18 @@
       if (!w || !h) return;
 
       let svgParts = [];
+      const learnTool = state.learnTool || "";
       const plotRight = chart.timeScale().width() || w - 60;
 
 
-      if (!isClean && isStage2) {
+      if (learnTool === "stage" && !isClean && isStage2) {
         svgParts.push(`
           <rect x="12" y="62" width="132" height="24" rx="6" fill="rgba(21, 128, 61, 0.92)" stroke="#4ade80" stroke-width="1.2" />
           <text x="78" y="78" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="Inter, Segoe UI, sans-serif">STAGE 2 UPTREND</text>
         `);
       }
 
-      if (!isClean && isStage2 && !isWeekly && !isMonthly && !isYearly) {
+      if (learnTool === "stage" && !isClean && isStage2 && !isWeekly && !isMonthly && !isYearly) {
         const trendLine = calcSma(displayBars, 50);
         const startIndex = Math.max(0, trendLine.length - state.visibleDays);
         const endIndex = Math.min(trendLine.length - 1, startIndex + Math.max(8, Math.round(state.visibleDays * 0.2)));
@@ -4098,7 +4224,7 @@
           4: ["STAGE 4 — DECLINING", "AVOID"]
         };
         const label = stageLabels[stageCode];
-        if (label && displayBars.length > 40) {
+        if (learnTool === "stage" && label && displayBars.length > 40) {
           if (stageCode === 1) {
             const baseBars = displayBars.slice(-Math.min(260, displayBars.length));
             const baseHigh = Math.max(...baseBars.map((b) => b.high));
@@ -4140,7 +4266,8 @@
       if (state.bullopediaTech && displayBars.length > (isMonthly || isYearly ? 8 : 40)) {
         // Linear / Choppy Base box+label — tools toggle (default ON).
         // OFF hides only this box; consolidation/supply/mother candle stay.
-        const showBaseBox = document.getElementById("togBaseBox")?.checked !== false;
+        const showBaseBox = learnTool === "base";
+        const linearSvgIndex = svgParts.length;
         if (showBaseBox) {
         const baseBars = displayBars.slice(-(isYearly ? 5 : isMonthly ? 6 : isWeekly ? 12 : 30));
         const baseHigh = Math.max(...baseBars.map((b) => b.high));
@@ -4163,7 +4290,7 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
+        if (learnTool === "base" && !isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
           // 20 EMA (rising check) from closes
@@ -4200,6 +4327,7 @@
             const cy1 = candleSeries.priceToCoordinate(best.hi);
             const cy2 = candleSeries.priceToCoordinate(best.lo);
             if (cx1 != null && cx2 != null && cy1 != null && cy2 != null && cx2 > cx1 + 18) {
+              if (svgParts.length > linearSvgIndex) svgParts.splice(linearSvgIndex, 1);
               const pad = 7;
               svgParts.push(`
                 <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.08)" stroke="#2dd4bf" stroke-width="1.6" stroke-dasharray="6 4" />
@@ -4215,19 +4343,21 @@
             }
           }
         }
-        const recent = displayBars.slice(-(isYearly ? 4 : isMonthly ? 6 : isWeekly ? 8 : 15));
-        let mother = recent[0];
-        recent.forEach((b) => { if (b.high - b.low > mother.high - mother.low) mother = b; });
-        const my = candleSeries.priceToCoordinate(mother.high);
-        const mx = chart.timeScale().timeToCoordinate(mother.time);
+        const recent = learnTool === "mother" ? displayBars.slice(-(isYearly ? 4 : isMonthly ? 6 : isWeekly ? 8 : 15)) : [];
+        let mother = recent[0] || null;
+        recent.forEach((b) => { if (mother && b.high - b.low > mother.high - mother.low) mother = b; });
+        const my = mother ? candleSeries.priceToCoordinate(mother.high) : null;
+        const mx = mother ? chart.timeScale().timeToCoordinate(mother.time) : null;
+        const motherLowY = mother ? candleSeries.priceToCoordinate(mother.low) : null;
         if (my != null && mx != null) {
           svgParts.push(`
-            <line x1="${Math.max(0, mx).toFixed(1)}" y1="${my.toFixed(1)}" x2="${plotRight}" y2="${my.toFixed(1)}" stroke="rgba(255,255,255,0.55)" stroke-width="1" stroke-dasharray="2 3" />
-            <text x="${Math.max(64, Math.min(plotRight - 84, mx)).toFixed(1)}" y="${(my - 16).toFixed(1)}" text-anchor="middle" fill="#e4e4e7" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
+            ${motherLowY != null ? `<rect x="${Math.max(0, mx - 6).toFixed(1)}" y="${my.toFixed(1)}" width="12" height="${Math.max(4, motherLowY - my).toFixed(1)}" fill="rgba(249,115,22,0.18)" stroke="#f97316" stroke-width="1.4" />` : ""}
+            <line x1="${Math.max(0, mx).toFixed(1)}" y1="${my.toFixed(1)}" x2="${plotRight}" y2="${my.toFixed(1)}" stroke="rgba(249,115,22,0.75)" stroke-width="1" stroke-dasharray="2 3" />
+            <text x="${Math.max(64, Math.min(plotRight - 84, mx)).toFixed(1)}" y="${(my - 16).toFixed(1)}" text-anchor="middle" fill="#fb923c" font-size="10" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Mother Candle ₹${mother.high.toFixed(1)}</text>
           `);
         }
         // EP marker: recent gap-up candle on strong volume.
-        for (let i = Math.max(1, displayBars.length - (isMonthly || isYearly ? 12 : isWeekly ? 26 : 60)); i < displayBars.length; i++) {
+        for (let i = learnTool === "ep" ? displayBars.length - 1 : -1; i >= Math.max(1, displayBars.length - (isMonthly || isYearly ? 12 : isWeekly ? 26 : 60)); i--) {
           const prevBar = displayBars[i - 1];
           const bar = displayBars[i];
           const gapPct = prevBar.close > 0 ? ((bar.open - prevBar.close) / prevBar.close) * 100 : 0;
@@ -4243,8 +4373,8 @@
             break;
           }
         }
-        // Shakeout marker: undercut of recent low, then fast recovery.
-        {
+        // Shakeout marker band hai — Learn Tool mein iska pill nahi, chart saaf rakho.
+        if (learnTool === "shakeout") {
           const look = displayBars.slice(-(isMonthly || isYearly ? 12 : isWeekly ? 20 : 40));
           let lowIdx = 0;
           look.forEach((b, i) => { if (b.low < look[lowIdx].low) lowIdx = i; });
@@ -4276,28 +4406,51 @@
           else downVol += displayBars[i].volume || 0;
         }
         const volLabels = [];
-        if (vol20 > 0 && vol5 / vol20 <= 0.8) volLabels.push("Volume Dry-Up");
-        if (upVol > downVol * 1.2) volLabels.push("Accumulation");
+        if (learnTool === "volume" && vol20 > 0 && vol5 / vol20 <= 0.8) volLabels.push("Volume Sequence · Dry-Up");
+        else if (learnTool === "volume" && vol20 > 0 && vol5 / vol20 >= 1.25) volLabels.push("Volume Sequence · Expansion");
+        else if (learnTool === "volume") volLabels.push("Volume Sequence · Normal");
+        if (learnTool === "volume" && upVol > downVol * 1.2) volLabels.push("Accumulation");
         if (volLabels.length) {
-          svgParts.push(`<text x="10" y="${(h - 34).toFixed(1)}" fill="#34d399" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${volLabels.join(" · ")}</text>`);
+          const vx1 = chart.timeScale().logicalToCoordinate(Math.max(0, displayBars.length - volLong));
+          const vx2 = chart.timeScale().logicalToCoordinate(displayBars.length - 1);
+          const vy = Math.min(h - 42, h * 0.82);
+          if (vx1 != null && vx2 != null && vx2 > vx1 + 24) {
+            svgParts.push(`<line x1="${vx1.toFixed(1)}" y1="${vy.toFixed(1)}" x2="${vx2.toFixed(1)}" y2="${vy.toFixed(1)}" stroke="#f97316" stroke-width="1.6" /><line x1="${vx1.toFixed(1)}" y1="${(vy - 5).toFixed(1)}" x2="${vx1.toFixed(1)}" y2="${(vy + 5).toFixed(1)}" stroke="#f97316" stroke-width="1.6" /><line x1="${vx2.toFixed(1)}" y1="${(vy - 5).toFixed(1)}" x2="${vx2.toFixed(1)}" y2="${(vy + 5).toFixed(1)}" stroke="#f97316" stroke-width="1.6" />`);
+          }
+          svgParts.push(`<text x="10" y="${(h - 34).toFixed(1)}" fill="#fb923c" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">${volLabels.join(" · ")}</text>`);
         }
       }
 
       // Supply zone: prior 52-week high area price has not cleared yet.
-      if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
-        const lookback = displayBars.slice(-252, -5);
+      if (learnTool === "supply" && displayBars.length > 20) {
+        const lookback = displayBars.slice(-(isYearly ? 20 : isMonthly ? 60 : isWeekly ? 52 : 252), isWeekly || isMonthly || isYearly ? -1 : -5);
         const zoneTop = Math.max(...lookback.map((b) => b.high));
         const lastCloseNow = displayBars[displayBars.length - 1].close;
-        if (zoneTop > lastCloseNow && lastCloseNow > zoneTop * 0.8) {
+        if (zoneTop > 0) {
           const yTop = candleSeries.priceToCoordinate(zoneTop);
           const yBot = candleSeries.priceToCoordinate(zoneTop * 0.98);
           if (yTop != null && yBot != null && yTop > 4 && yBot < h) {
             svgParts.push(`
-              <rect x="0" y="${yTop.toFixed(1)}" width="${plotRight.toFixed(1)}" height="${Math.max(3, yBot - yTop).toFixed(1)}" fill="rgba(245, 158, 11, 0.08)" />
-              <line x1="0" y1="${yTop.toFixed(1)}" x2="${plotRight.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="rgba(245, 158, 11, 0.65)" stroke-width="1" stroke-dasharray="5 4" />
-              <text x="8" y="${(yTop - 5).toFixed(1)}" fill="#f59e0b" font-size="10" font-weight="600" font-family="-apple-system, Segoe UI, sans-serif">Supply Zone</text>
+              <rect x="0" y="${yTop.toFixed(1)}" width="${plotRight.toFixed(1)}" height="${Math.max(3, yBot - yTop).toFixed(1)}" fill="rgba(249, 115, 22, 0.13)" />
+              <line x1="0" y1="${yTop.toFixed(1)}" x2="${plotRight.toFixed(1)}" y2="${yTop.toFixed(1)}" stroke="rgba(249, 115, 22, 0.85)" stroke-width="1" stroke-dasharray="5 4" />
+              <text x="8" y="${(yTop - 5).toFixed(1)}" fill="#fb923c" font-size="10.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Supply Zone</text>
             `);
           }
+        }
+      }
+
+      if (learnTool === "pivot" && pivot > 0) {
+        const py = candleSeries.priceToCoordinate(pivot);
+        if (py != null && py > 14 && py < h - 18) {
+          const distPct = ((pivot - lastClose) / pivot) * 100;
+          const pivotText = `Pivot ₹${pivot.toFixed(1)} · ${Math.abs(distPct).toFixed(1)}% ${distPct >= 0 ? "door" : "upar"}`;
+          const labelW = Math.min(190, Math.max(118, pivotText.length * 6.2 + 16));
+          const labelX = Math.max(8, plotRight - labelW - 8);
+          svgParts.push(`
+            <line x1="0" y1="${py.toFixed(1)}" x2="${plotRight}" y2="${py.toFixed(1)}" stroke="#f97316" stroke-width="2" stroke-dasharray="7 4" />
+            <rect x="${labelX.toFixed(1)}" y="${(py - 24).toFixed(1)}" width="${labelW.toFixed(1)}" height="20" rx="6" fill="rgba(67,20,7,0.95)" stroke="#f97316" stroke-width="1.2" />
+            <text x="${(labelX + labelW / 2).toFixed(1)}" y="${(py - 10).toFixed(1)}" text-anchor="middle" fill="#fed7aa" font-size="10.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${pivotText}</text>
+          `);
         }
       }
 
@@ -4326,7 +4479,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
+      if (learnTool !== "base" && !isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -4344,7 +4497,7 @@
         }
       }
 
-      if (!isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
+      if (learnTool !== "volume" && !isClean && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -4950,6 +5103,10 @@
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
+        if (id === "togBaseBox") {
+          state.learnTool = el.checked ? "base" : (state.learnTool === "base" ? "" : state.learnTool);
+          updateLearnToolCard();
+        }
         saveCurrentViewPrefs();
         if (state.analysis) renderCharts(state.analysis);
       });
@@ -5523,6 +5680,7 @@
       if (el) el.checked = Boolean(on);
     });
   }
+  updateLearnToolCard();
   if (typeof savedPrefs?.bullopediaTech === "boolean") {
     state.bullopediaTech = savedPrefs.bullopediaTech;
     document.getElementById("bullopediaTechBtn")?.classList.toggle("bp-tech-on", state.bullopediaTech);
