@@ -3648,3 +3648,9 @@ body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; tr
 .bp-breakout-row .bp-status-good { animation: none !important; }
 .card, .bullopedia-panel, .market-gate, .hero { contain: layout style; }
 #radarTableWrap { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+
+/* v152 chart gesture + data label */
+#mainChart, #mainChart canvas, #rsChart, #rsChart canvas { touch-action: pan-y pinch-zoom; }
+.chart-overlay-svg.is-drawing { touch-action: none !important; }
+.regime-source, .bp-regime-source { display:block; margin-top:4px; font-size:11px; color:#a1a1aa; font-variant-numeric:tabular-nums; }
+.breadth-source { font-variant-numeric:tabular-nums; text-align:right; }

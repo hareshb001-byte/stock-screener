@@ -1,8 +1,8 @@
-// Bullopedia app-shell cache v151 — app jaisa turant khule, atka kabhi nahi.
+// Bullopedia app-shell cache v152 — app jaisa turant khule, atka kabhi nahi.
 const CACHE = "bullopedia-v8";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=151", "./app.js?v=151",
-  "./nse-stocks.js?v=151", "./minervini.js?v=151", "./bullopedia-intelligence.js?v=151",
+const SHELL = ["./", "./index.html", "./styles.css?v=152", "./app.js?v=152",
+  "./nse-stocks.js?v=152", "./minervini.js?v=152", "./bullopedia-intelligence.js?v=152",
   "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.endsWith("nse-live.json")) { e.respondWith(fetch(e.request, { cache: "no-store" })); return; }
   const isData = (url.pathname.includes("/data/") && !url.pathname.endsWith("nse-live.json")) || url.pathname.endsWith("sectors.json") || url.pathname.endsWith("nse-universe.json");
   if (isData) {
-    // Data: cache se turant. v151: har shard har baar dobara download+write
+    // Data: cache se turant. v152: har shard har baar dobara download+write
     // hota tha (34MB bojh) — ab session mein ek baar hi revalidate.
     e.respondWith(caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(e.request);
