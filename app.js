@@ -84,6 +84,9 @@
     refreshing: false,
     liveQuote: null,
     nseLive: null,
+    tvFreshQuotes: null,
+    tvFreshAt: 0,
+    heatmapSourceText: "",
     liveError: "",
     livePollTimer: null,
     livePollInFlight: false,
@@ -522,7 +525,7 @@
         source: t("breadthSource"), advW: w("breadthAdvBar"), unchW: w("breadthUnchBar"), decW: w("breadthDecBar")
       };
     }
-    if (heat && heat.innerHTML.trim()) patch.heatmapHtml = heat.innerHTML;
+    if (heat && heat.innerHTML.trim()) { patch.heatmapHtml = heat.innerHTML; patch.heatmapSource = document.getElementById("heatmapSource")?.textContent || ""; }
     return patch;
   }
   function saveInstantNow() { saveInstant(captureInstantDom()); }
@@ -1789,6 +1792,7 @@
         <span class="heat-meta">${s._scoreNum}${s.rs3m ? " · RS " + s.rs3m : ""}</span>
       </button>`).join("");
     wrap.hidden = false;
+    if (typeof updateHeatmapSourceLabel === "function") updateHeatmapSourceLabel();
     if (list[0]) state._topSector = { name: list[0]._baseName, score: list[0]._scoreNum, rs: list[0].rs3m || "" };
     updateMarketRegimeTiles();
     scheduleInstantSave(captureInstantDom());
@@ -1806,8 +1810,11 @@
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
     state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
+    if (nseLiveIsFresh() && getIstClock().regularHours) state.heatmapSourceText = "NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt));
+    else if (tvFreshIsUsable()) state.heatmapSourceText = "TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana";
     renderStrongSectors(sectors);
     renderSectorHeatmap(sectors);
+    renderMarketBreadth();
     renderStage2();
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
@@ -2622,8 +2629,65 @@
   }
 
 
-  // Market Breadth tile: advances/declines from the NSE official snapshot,
-  // scanner radar as fallback. Compact, no extra network load.
+  // v150 Breadth/Heatmap fresh: NSE snapshot stale (>20 min ya aaj ka nahi,
+  // market hours mein) ho toh Breadth aur Sector Heatmap fresh TradingView
+  // price se bante hain, label ke saath. NSE fresh aate hi wapas NSE official.
+  // Breadth sirf display hai — Market Gate ka faisla Minervini Stage 2 se hi.
+  function istClockText(date) {
+    return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(date) + " IST";
+  }
+  function tvFreshIsUsable() {
+    if (!state.tvFreshQuotes || state.tvFreshQuotes.size < 1000) return false;
+    if (!getIstClock().regularHours) return false;
+    if (Date.now() - state.tvFreshAt > 10 * 60 * 1000) return false;
+    const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
+    let today = 0;
+    for (const q of state.tvFreshQuotes.values()) if (q.sessionDate === todayIst) today++;
+    return today >= 1000;
+  }
+  function updateHeatmapSourceLabel() {
+    const el = document.getElementById("heatmapSource");
+    if (!el) return;
+    if (state.heatmapSourceText) { el.textContent = state.heatmapSourceText; return; }
+    el.textContent = "🟢 hara = strong · 🔴 laal = kamzor · tap = stocks";
+  }
+  // Fresh quote (NSE ya TradingView) radar rows par lagao taaki sector score
+  // aaj ke price par bane, purani shard candle par nahi.
+  function applyFreshQuotesToRadar(quotes) {
+    if (!state.radarResults?.length || !quotes?.size) return false;
+    let changed = false;
+    for (const r of state.radarResults) {
+      const sym = String(r.symbol || "");
+      const q = quotes.get(sym) || quotes.get(sym.replace(/\.(NS|BO)$/, ""));
+      if (!q || !(q.price > 0)) continue;
+      if (Number.isFinite(q.changePct) && r.changePct !== q.changePct) { r.changePct = q.changePct; changed = true; }
+      if (r.lastBar && r.lastBar.close !== q.price) { r.lastBar.close = q.price; changed = true; }
+      const bars = r._bars;
+      if (Array.isArray(bars) && bars.length && q.sessionDate) {
+        const last = bars[bars.length - 1];
+        if (last.time === q.sessionDate) {
+          if (last.close !== q.price) { last.close = q.price; last.high = Math.max(last.high || q.price, q.price); last.low = Math.min(last.low || q.price, q.price); changed = true; }
+        } else if (q.sessionDate > last.time && q.bars?.[0]) {
+          bars.push(q.bars[0]); r.lastBar = q.bars[0]; changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+  function rebuildHeatmapFresh(sourceText) {
+    if (!state.radarResults || state.radarResults.length < 100) return false;
+    const sectors = buildSectorsFromRadar(state.radarResults, state.nifty10yBars || state.niftyDailyBars);
+    if (!sectors.length) return false;
+    state.sectorScoreMap = new Map(sectors.map((x) => [x._baseName, x._scoreNum]));
+    state.heatmapSourceText = sourceText;
+    renderStrongSectors(sectors);
+    renderSectorHeatmap(sectors);
+    updateHeatmapSourceLabel();
+    return true;
+  }
+
+  // Market Breadth tile: NSE official fresh ho toh NSE se, stale ho toh
+  // fresh TradingView se, warna scanner radar. Source + time saaf dikhta hai.
   function renderMarketBreadth() {
     const el = document.getElementById("marketBreadth");
     if (!el) return;
@@ -2636,8 +2700,14 @@
         if (!Number.isFinite(pct)) continue;
         if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
       }
-      const t = new Date(state.nseLive.updatedAt);
-      source = "NSE official · " + new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(t) + " IST";
+      source = "NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt));
+    } else if (tvFreshIsUsable()) {
+      const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
+      for (const q of state.tvFreshQuotes.values()) {
+        if (q.sessionDate !== todayIst || !Number.isFinite(q.changePct)) continue;
+        if (q.changePct > 0) adv++; else if (q.changePct < 0) dec++; else unch++;
+      }
+      source = "TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana";
     } else if (state.radarResults?.length > 100) {
       for (const r of state.radarResults) {
         const pct = r.changePct;
@@ -2661,8 +2731,46 @@
     scheduleInstantSave(captureInstantDom());
   }
 
+  // NSE stale hai toh poore universe ka fresh TradingView price lao (scan ka
+  // intezaar nahi) aur Breadth + Heatmap usi se fresh rakho. Har 2-min wale
+  // fetchNseLive cycle se chalta hai, beech mein throttle hai.
+  let tvFreshPromise = null;
+  let tvFreshLastTry = 0;
+  async function refreshTvBreadthHeatmapIfStale() {
+    if (!getIstClock().regularHours || nseLiveIsFresh()) return false;
+    if (document.hidden || navigator.connection?.saveData) return false;
+    if (tvFreshPromise) return tvFreshPromise;
+    if (Date.now() - tvFreshLastTry < 90 * 1000) return false;
+    tvFreshLastTry = Date.now();
+    tvFreshPromise = (async () => {
+      try {
+        const universe = await ensureNseUniverse();
+        const symbols = (universe.length ? universe : (window.NSE_STOCKS || [])).map((x) => x.symbol).filter(Boolean);
+        if (symbols.length < 1000) return false;
+        const quotes = new Map();
+        for (let i = 0; i < symbols.length; i += 500) {
+          const batch = await fetchTradingViewQuotes(symbols.slice(i, i + 500));
+          batch.forEach((q, sym) => quotes.set(sym, q));
+        }
+        const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
+        let today = 0;
+        for (const q of quotes.values()) if (q.sessionDate === todayIst) today++;
+        if (today < 1000) return false;
+        state.tvFreshQuotes = quotes;
+        state.tvFreshAt = Date.now();
+        applyFreshQuotesToRadar(quotes);
+        renderMarketBreadth();
+        rebuildHeatmapFresh("TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana");
+        return true;
+      } catch { return false; }
+      finally { tvFreshPromise = null; }
+    })();
+    return tvFreshPromise;
+  }
+
   // Naya NSE snapshot aate hi list ke price turant badlo — pura scan
   // (15 min wala) ka intezaar nahi. Stage 2 filter/scroll bhi nahi hilega.
+  // Breadth/Heatmap bhi wapas NSE official fresh par aa jate hain.
   function applyNseLiveToRows() {
     const quotes = state.nseLive?.quotes;
     if (!quotes || !getIstClock().regularHours || !nseLiveIsFresh()) return;
@@ -2672,19 +2780,23 @@
       const priceEl = row.querySelector(".bp-conviction");
       if (priceEl) priceEl.textContent = "₹" + Number(q[0]).toLocaleString("en-IN");
     });
-    if (!state.radarScanning && state.radarResults?.length) {
-      let changed = false;
-      for (const r of state.radarResults) {
-        const q = quotes[String(r.symbol || "").replace(/\.(NS|BO)$/, "")];
-        if (!Array.isArray(q) || !(q[0] > 0) || !r.lastBar) continue;
-        if (r.lastBar.close !== q[0]) { r.lastBar.close = q[0]; changed = true; }
-        if (Number.isFinite(q[5])) r.changePct = q[5];
-      }
-      if (changed) renderRadarTable();
+    const sessionDate = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+    const fresh = new Map();
+    for (const [base, q] of Object.entries(quotes)) {
+      if (!Array.isArray(q) || !(q[0] > 0)) continue;
+      fresh.set(base + ".NS", {
+        price: q[0], changePct: Number.isFinite(q[5]) ? q[5] : null, sessionDate,
+        bars: [{ time: sessionDate, open: q[1] > 0 ? q[1] : q[0], high: q[2] > 0 ? q[2] : q[0], low: q[3] > 0 ? q[3] : q[0], close: q[0], adjClose: q[0], volume: q[6] || 0 }]
+      });
     }
+    if (!state.radarScanning && state.radarResults?.length) {
+      if (applyFreshQuotesToRadar(fresh)) renderRadarTable();
+      rebuildHeatmapFresh("NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt)));
+    }
+    renderMarketBreadth();
   }
 
-  async function fetchNseLive() {
+  async function fetchNseLive(options = {}) {
     try {
       const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-store" });
       if (res.ok) {
@@ -2697,16 +2809,17 @@
             state.nseLive = data;
             renderFeedDiagnostics();
             renderMarketBreadth();
-            if (isNew) applyNseLiveToRows();
+            if (isNew || String(state.heatmapSourceText || "").startsWith("TradingView")) applyNseLiveToRows();
           }
         }
       }
     } catch {}
     // Snapshot purana hai toh browser se seedha NSE official try karo;
-    // block ho toh caller TradingView fresh fallback use karega.
+    // block ho toh Breadth/Heatmap fresh TradingView se bante hain.
     await fetchNseDirectIfStale();
     renderFeedDiagnostics();
     renderMarketBreadth();
+    if (!options.skipTvFallback) await refreshTvBreadthHeatmapIfStale();
   }
 
   // Map of "SYMBOL.NS" -> quote in the same shape fetchTradingViewQuotes
@@ -5909,7 +6022,7 @@
       if (getIstClock().regularHours) {
         try {
           const symbols = targets.map((t) => t.symbol);
-          await fetchNseLive();
+          await fetchNseLive({ skipTvFallback: true });
           nseLiveQuotes(symbols).forEach((q, sym) => liveQuotes.set(sym, q));
           const nseCount = liveQuotes.size;
           const missing = symbols.filter((s) => !liveQuotes.has(s));
@@ -6307,6 +6420,7 @@
       const wrap = document.getElementById("sectorHeatmap");
       if (grid && wrap) {
         grid.innerHTML = instantSnap.heatmapHtml; wrap.hidden = false;
+        const hs = document.getElementById("heatmapSource"); if (hs && instantSnap.heatmapSource) hs.textContent = instantSnap.heatmapSource + " · saved";
         grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
           tile.addEventListener("click", () => {
             window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
