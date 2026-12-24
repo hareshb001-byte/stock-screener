@@ -493,7 +493,17 @@
   try { instantSnap = JSON.parse(localStorage.getItem(INSTANT_KEY) || "null"); } catch {}
   if (instantSnap && instantSnap.v !== 1) instantSnap = null;
   let instantTimer = null;
-  function saveInstant(patch = {}) {
+  let instantLastWriteAt = 0;
+  function saveInstant(patch = {}, force = false) {
+    // v151: bada snapshot (Stage2+chart+heatmap) baar-baar stringify karke
+    // phone atak raha tha. Write zyada se zyada har 4s, pagehide par force.
+    if (!force && Date.now() - instantLastWriteAt < 4000) {
+      instantSnap = { ...(instantSnap || {}), ...patch, v: 1 };
+      clearTimeout(instantTimer);
+      instantTimer = setTimeout(() => saveInstant({}, true), 4100);
+      return false;
+    }
+    instantLastWriteAt = Date.now();
     instantSnap = { ...(instantSnap || {}), ...patch, v: 1, savedAt: patch.savedAt || Date.now() };
     const attempts = [
       instantSnap,
@@ -509,14 +519,14 @@
   function scheduleInstantSave(patch = {}) {
     instantSnap = { ...(instantSnap || {}), ...patch, v: 1 };
     clearTimeout(instantTimer);
-    instantTimer = setTimeout(() => saveInstant({}), 600);
+    instantTimer = setTimeout(() => saveInstant({}), 900);
   }
-  function captureInstantDom() {
+  function captureInstantDom(light = false) {
     const gate = document.getElementById("marketGate");
     const breadth = document.getElementById("marketBreadth");
     const heat = document.getElementById("heatmapGrid");
     const patch = { symbol: state.symbol, stage2Filter: state.stage2Filter || "all", scrollY: Math.round(window.scrollY || 0) };
-    if (gate && !gate.hidden && gate.innerHTML.trim()) { patch.gateHtml = gate.innerHTML; patch.gateClass = gate.className; }
+    if (!light && gate && !gate.hidden && gate.innerHTML.trim()) { patch.gateHtml = gate.innerHTML; patch.gateClass = gate.className; }
     if (breadth && !breadth.hidden) {
       const t = (id) => document.getElementById(id)?.textContent || "";
       const w = (id) => document.getElementById(id)?.style.width || "";
@@ -525,10 +535,10 @@
         source: t("breadthSource"), advW: w("breadthAdvBar"), unchW: w("breadthUnchBar"), decW: w("breadthDecBar")
       };
     }
-    if (heat && heat.innerHTML.trim()) { patch.heatmapHtml = heat.innerHTML; patch.heatmapSource = document.getElementById("heatmapSource")?.textContent || ""; }
+    if (!light && heat && heat.innerHTML.trim()) { patch.heatmapHtml = heat.innerHTML; patch.heatmapSource = document.getElementById("heatmapSource")?.textContent || ""; }
     return patch;
   }
-  function saveInstantNow() { saveInstant(captureInstantDom()); }
+  function saveInstantNow() { saveInstant(captureInstantDom(), true); }
   const compactBars = (bars, n) => (bars || []).slice(-n).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]);
   const expandBars = (rows) => (rows || []).map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, adjClose: close, volume }));
   function saveLastChart() {
@@ -557,16 +567,22 @@
     return escapeHtml(str).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
   }
 
+  // v151: drawings memory cache — chart pan ke har frame par localStorage
+  // parse hota tha, wahi chart lag ki ek badi wajah thi.
+  let drawingsCache = null;
   function loadSavedDrawings() {
+    if (drawingsCache) return drawingsCache;
     try {
       const raw = localStorage.getItem(STORAGE_DRAWINGS_KEY);
-      return raw ? JSON.parse(raw) : {};
+      drawingsCache = raw ? JSON.parse(raw) : {};
     } catch {
-      return {};
+      drawingsCache = {};
     }
+    return drawingsCache;
   }
 
   function saveDrawingsMap(mapObj) {
+    drawingsCache = mapObj;
     try {
       localStorage.setItem(STORAGE_DRAWINGS_KEY, JSON.stringify(mapObj));
     } catch {}
@@ -1243,7 +1259,7 @@
       </div>`;
     document.body.classList.toggle("market-gate-closed", reg.tone === "danger");
     updateMarketRegimeTiles();
-    scheduleInstantSave(captureInstantDom());
+    scheduleInstantSave(captureInstantDom(true));
   }
 
   function buildRegimeSnapshot() {
@@ -1488,15 +1504,14 @@
         if (row) toggleStage2Detail(row);
       });
     }
-    let paintToken = 0;
     const paint = (list) => {
-      const token = ++paintToken;
+      const token = (state._stage2PaintToken = (state._stage2PaintToken || 0) + 1);
       const CHUNK = 40;
       wrap.innerHTML = list.slice(0, CHUNK).map(rowHtml).join("");
       if (list.length <= CHUNK) return;
       let i = CHUNK;
       const step = () => {
-        if (token !== paintToken) return; // naya filter aa gaya, purana paint roko
+        if (token !== state._stage2PaintToken) return; // naya filter aa gaya, purana paint roko
         wrap.insertAdjacentHTML("beforeend", list.slice(i, i + CHUNK).map((st, j) => rowHtml(st, i + j)).join(""));
         i += CHUNK;
         if (i < list.length) requestAnimationFrame(step);
@@ -1795,7 +1810,7 @@
     if (typeof updateHeatmapSourceLabel === "function") updateHeatmapSourceLabel();
     if (list[0]) state._topSector = { name: list[0]._baseName, score: list[0]._scoreNum, rs: list[0].rs3m || "" };
     updateMarketRegimeTiles();
-    scheduleInstantSave(captureInstantDom());
+    scheduleInstantSave(captureInstantDom(true));
     grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
       tile.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
@@ -1804,7 +1819,29 @@
     });
   }
 
-  function syncBullopediaIntelligence() {
+  // v151: ye sabse bhari function hai (2618 rows + sectors + heatmap +
+  // Stage2). Pehle har stock open/live/scan tick par seedha chalta tha aur
+  // phone hang hota tha. Ab calls coalesce hokar idle mein ek baar, aur
+  // data waisa hi ho toh dobara bilkul nahi.
+  let syncIntelQueued = false;
+  let syncIntelSig = "";
+  function syncBullopediaIntelligence(force = false) {
+    if (syncIntelQueued && !force) return;
+    syncIntelQueued = true;
+    const run = () => {
+      syncIntelQueued = false;
+      const sig = [state.radarResults?.length || 0, Math.floor((state.radarScannedCount || 0) / 250),
+        state.radarScanStatus, state.symbol, state.analysis?.lastBar?.close || "",
+        state.heatmapSourceText || "", state.nseLive?.updatedAt || ""].join("|");
+      if (!force && sig === syncIntelSig && state.radarResults?.length) return;
+      syncIntelSig = sig;
+      syncBullopediaIntelligenceNow();
+    };
+    if (force) { syncIntelQueued = false; run(); return; }
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
+    else setTimeout(run, 60);
+  }
+  function syncBullopediaIntelligenceNow() {
     renderMarketGate();
     if (!window.BullopediaIntelligence || typeof window.BullopediaIntelligence.setData !== "function") return;
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
@@ -2718,6 +2755,9 @@
     }
     const total = adv + dec + unch;
     if (total < 100) { el.hidden = true; return; }
+    const breadthSig = adv + "/" + dec + "/" + unch + "/" + source;
+    if (state._breadthSig === breadthSig && !el.hidden) return; // v151: same breadth dobara paint/save nahi
+    state._breadthSig = breadthSig;
     el.hidden = false;
     const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
     set("breadthAdv", adv.toLocaleString("en-IN"));
@@ -2728,7 +2768,7 @@
     const bar = (id, n) => { const b = document.getElementById(id); if (b) b.style.width = (n / total * 100).toFixed(1) + "%"; };
     bar("breadthAdvBar", adv); bar("breadthUnchBar", unch); bar("breadthDecBar", dec);
     updateMarketRegimeTiles();
-    scheduleInstantSave(captureInstantDom());
+    scheduleInstantSave(captureInstantDom(true));
   }
 
   // NSE stale hai toh poore universe ka fresh TradingView price lao (scan ka
@@ -2796,30 +2836,40 @@
     renderMarketBreadth();
   }
 
+  // v151: fetchNseLive interval+focus+visibility+online+scan sabse ek saath
+  // chal padta tha — har call 3177 quotes parse + 3 baar breadth/heatmap
+  // paint. Ab ek hi in-flight, 40s throttle, render sirf badlav par.
+  let nseLivePromise = null;
+  let nseLiveLastFetchAt = 0;
   async function fetchNseLive(options = {}) {
-    try {
-      const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.quotes && Object.keys(data.quotes).length) {
-          const prevTime = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "") || 0;
-          const nextTime = Date.parse(data.marketTime || data.updatedAt || "") || 0;
-          if (nextTime >= prevTime) {
-            const isNew = data.updatedAt !== state.nseLive?.updatedAt;
-            state.nseLive = data;
-            renderFeedDiagnostics();
-            renderMarketBreadth();
-            if (isNew || String(state.heatmapSourceText || "").startsWith("TradingView")) applyNseLiveToRows();
+    if (nseLivePromise) return nseLivePromise;
+    if (!options.force && Date.now() - nseLiveLastFetchAt < 40000) return;
+    nseLiveLastFetchAt = Date.now();
+    nseLivePromise = (async () => {
+      let changed = false;
+      try {
+        const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.quotes && Object.keys(data.quotes).length) {
+            const prevTime = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "") || 0;
+            const nextTime = Date.parse(data.marketTime || data.updatedAt || "") || 0;
+            if (nextTime >= prevTime && data.updatedAt !== state.nseLive?.updatedAt) {
+              state.nseLive = data;
+              changed = true;
+            }
           }
         }
+      } catch {}
+      const directOk = await fetchNseDirectIfStale();
+      if (changed || directOk) {
+        renderFeedDiagnostics();
+        renderMarketBreadth();
+        applyNseLiveToRows();
       }
-    } catch {}
-    // Snapshot purana hai toh browser se seedha NSE official try karo;
-    // block ho toh Breadth/Heatmap fresh TradingView se bante hain.
-    await fetchNseDirectIfStale();
-    renderFeedDiagnostics();
-    renderMarketBreadth();
-    if (!options.skipTvFallback) await refreshTvBreadthHeatmapIfStale();
+      if (!options.skipTvFallback) await refreshTvBreadthHeatmapIfStale();
+    })();
+    try { await nseLivePromise; } finally { nseLivePromise = null; }
   }
 
   // Map of "SYMBOL.NS" -> quote in the same shape fetchTradingViewQuotes
@@ -4794,6 +4844,7 @@
     }
 
     const stageStripStates = computeStageStripStates(dailyBars);
+    let stageStripMappedCache = null; // v151: pan ke har frame par 2500 candle map nahi hoga
     function drawStageStrip(w, plotRight) {
       const strip = document.getElementById("stageStrip");
       const stripSvg = document.getElementById("stageStripSvg");
@@ -4804,16 +4855,19 @@
       const colors = { "2": "#16a34a", "2A": "#86efac", side: "#eab308", imp: "#fca5a5", "4": "#dc2626", grey: "#52525b" };
       // Display candle ko us period ke aakhri daily din ka stage do,
       // taaki Weekly/Monthly par bhi patti candle se aligned rahe.
-      const mapped = [];
-      let dIdx = -1;
-      for (let i = 0; i < displayBars.length; i++) {
-        const nextTime = displayBars[i + 1]?.time;
-        while (dIdx + 1 < dailyBars.length && (!nextTime || dailyBars[dIdx + 1].time < nextTime)) dIdx++;
-        // Yearly purane saal: daily data hi nahi, grey.
-        const inRange = dIdx >= 0 && dailyBars[dIdx].time >= displayBars[i].time.slice(0, 4) + "-01-01" &&
-          (!isYearly || dailyBars[dIdx].time.slice(0, 4) === displayBars[i].time.slice(0, 4));
-        mapped.push(inRange ? stageStripStates[dIdx] : { state: "grey", tight: false });
+      if (!stageStripMappedCache) {
+        const mapped = [];
+        let dIdx = -1;
+        for (let i = 0; i < displayBars.length; i++) {
+          const nextTime = displayBars[i + 1]?.time;
+          while (dIdx + 1 < dailyBars.length && (!nextTime || dailyBars[dIdx + 1].time < nextTime)) dIdx++;
+          const inRange = dIdx >= 0 && dailyBars[dIdx].time >= displayBars[i].time.slice(0, 4) + "-01-01" &&
+            (!isYearly || dailyBars[dIdx].time.slice(0, 4) === displayBars[i].time.slice(0, 4));
+          mapped.push(inRange ? stageStripStates[dIdx] : { state: "grey", tight: false });
+        }
+        stageStripMappedCache = mapped;
       }
+      const mapped = stageStripMappedCache;
       const parts = [`<rect x="0" y="4" width="${plotRight.toFixed(1)}" height="8" rx="3" fill="rgba(255,255,255,0.05)" />`];
       let i = 0;
       while (i < displayBars.length) {
@@ -4834,8 +4888,11 @@
         }
         i = j + 1;
       }
-      // Neeli chhoti dash: uptrend mein tight din.
-      for (let k = 0; k < displayBars.length; k++) {
+      // Neeli chhoti dash: uptrend mein tight din (sirf dikh rahi range).
+      const visRange = chart.timeScale().getVisibleLogicalRange();
+      const kFrom = visRange ? Math.max(0, Math.floor(visRange.from)) : 0;
+      const kTo = visRange ? Math.min(displayBars.length - 1, Math.ceil(visRange.to)) : displayBars.length - 1;
+      for (let k = kFrom; k <= kTo; k++) {
         if (!mapped[k].tight) continue;
         const x = chart.timeScale().logicalToCoordinate(k);
         if (x == null || x < 2 || x > plotRight - 2) continue;
@@ -4847,6 +4904,8 @@
       if (stripSvg._lastHtml !== html) { stripSvg._lastHtml = html; stripSvg.innerHTML = html; }
     }
 
+    // v151: overlay ke bhari hisaab ek baar, pan par sirf coordinate badle.
+    let consolCache; let motherCache; let epCache;
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
@@ -4945,11 +5004,14 @@
         if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
-          // 20 EMA (rising check) from closes
+          if (consolCache === undefined) {
+          // 20 EMA sirf aakhri 120 candle par kaafi hai (rising check ke liye).
+          const emaStart = Math.max(0, n - 120);
           const k = 2 / 21;
-          let ema = bars[0].close;
-          const emaArr = bars.map((b) => (ema = b.close * k + ema * (1 - k)));
-          const emaRising = emaArr[n - 1] >= emaArr[n - 6] * 0.995;
+          let ema = bars[emaStart].close;
+          const emaArr = bars.slice(emaStart).map((b) => (ema = b.close * k + ema * (1 - k)));
+          const emaAt = (idx) => emaArr[idx - emaStart];
+          const emaRising = emaAt(n - 1) >= emaAt(n - 6) * 0.995;
           const sma50 = bars.slice(-50).reduce((sum, b) => sum + b.close, 0) / 50;
           let best = null;
           // Window ends at last bar (still consolidating) or one before
@@ -4965,7 +5027,7 @@
               const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
               const maxRange = len <= 7 ? 11 : 14;
               if (rangePctC > maxRange || avgCandle > 4.2 || drift > 9) continue;
-              if (!emaRising || win[len - 1].close < emaArr[end] * 0.97) continue;
+              if (!emaRising || win[len - 1].close < emaAt(end) * 0.97) continue;
               if (bars[n - 1].close < sma50 * 0.95) continue;
               const breakout = end === n - 2 && bars[n - 1].close > hi * 1.003 && bars[n - 1].close > bars[n - 1].open;
               if (end === n - 2 && !breakout) continue;
@@ -4973,6 +5035,9 @@
               if (!best || score > best.score) best = { start: end - len + 1, end, hi, lo, rangePctC, breakout, score };
             }
           }
+          consolCache = best;
+          }
+          const best = consolCache;
           if (best) {
             const cx1 = chart.timeScale().logicalToCoordinate(best.start);
             const cx2 = chart.timeScale().logicalToCoordinate(best.end);
@@ -5009,7 +5074,7 @@
           motherNote.classList.remove("hidden");
         }
       } else {
-        const found = detectMotherCandle(displayBars);
+        const found = motherCache !== undefined ? motherCache : (motherCache = detectMotherCandle(displayBars));
         if (!found) {
           if (motherNote) {
             motherNote.textContent = "Mother candle nahi dikha";
@@ -5045,7 +5110,7 @@
       // Clean TV mein chhupa. Bada pill nahi, Entry/SL/Price tag se door.
       const showEp = document.getElementById("togEpMarker")?.checked !== false;
       if (showEp && !cleanTvOn && !isWeekly && !isMonthly && !isYearly) {
-        const epFound = detectEpisodicPivot(displayBars);
+        const epFound = epCache !== undefined ? epCache : (epCache = detectEpisodicPivot(displayBars));
         if (epFound) {
           const exRaw = chart.timeScale().logicalToCoordinate(epFound.index);
           const ey = candleSeries.priceToCoordinate(epFound.bar.high);
@@ -5900,7 +5965,9 @@
       return;
     }
 
-    const sorted = [...filtered].sort((x, y) => bullopediaScore(y) - bullopediaScore(x));
+    // v151: score/pillar/setup har render par 300 baar dobara hisaab hota tha.
+    const scoreOf = (r) => r._scoreCache ?? (r._scoreCache = bullopediaScore(r));
+    const sorted = [...filtered].sort((x, y) => scoreOf(y) - scoreOf(x));
 
     wrap.innerHTML = `
       <table class="vcp-table">
@@ -5940,8 +6007,8 @@
               <td>${fmtInr(r.lastBar.close)}<br><span class="${r.changePct >= 0 ? "price-change up" : "price-change down"}" style="font-size:11px;">${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(1)}%</span></td>
               <td style="color:${r.isIpoMode ? "var(--accent)" : r.passedCount === 8 ? "var(--green)" : r.passedCount >= 7 ? "var(--accent)" : "var(--red)"};font-weight:700;">${r.isIpoMode ? "IPO Base" : `${r.passedCount}/8`}<br><span class="muted-note">Base #${r.baseCount?.number || 1}</span></td>
               <td>${r.rs.rsScore ?? "--"}</td>
-              <td><strong style="color:#fb923c;">${fivePillarScore(r._bars, r, state.sectorScoreMap?.get(extractSectorName(r)))?.total ?? "--"}</strong></td>
-              <td><div>${escapeHtml(detectBullopediaSetupLogic(r._bars, r, r.patterns).setupName.replace(/^\d+\)\s*/, ""))}</div><div>${patTags.join("")}</div></td>
+              <td><strong style="color:#fb923c;">${(r._pillarCache ?? (r._pillarCache = fivePillarScore(r._bars, r, state.sectorScoreMap?.get(extractSectorName(r)))?.total ?? "--"))}</strong></td>
+              <td><div>${escapeHtml((r._setupCache ?? (r._setupCache = detectBullopediaSetupLogic(r._bars, r, r.patterns).setupName)).replace(/^\d+\)\s*/, ""))}</div><div>${patTags.join("")}</div></td>
               <td><span class="signal-pill signal-${r.buySell.actionTone}">${escapeHtml(r.buySell.actionSignal)}</span></td>
               <td>${r.buySell.buy.allowed ? fmtInr(r.buySell.buy.triggerPrice) : `<span class="muted-note">${escapeHtml(r.buySell.buy.status)}</span>`}</td>
               <td style="color:var(--red);font-weight:600;">${fmtInr(r.buySell.sell.hardStop)}</td>
@@ -5952,30 +6019,34 @@
       </table>
     `;
 
-    wrap.querySelectorAll(".radar-star").forEach((btn) => {
-      btn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const sym = btn.dataset.star;
-        const list = getActiveWatchlist();
-        if (!list || !sym) return;
-        const idx = list.symbols.indexOf(sym);
-        if (idx >= 0) list.symbols.splice(idx, 1);
-        else list.symbols.push(sym);
-        saveWatchlists();
-        btn.classList.toggle("on", idx < 0);
-        btn.textContent = idx < 0 ? "★" : "☆";
-        renderWatchlistPanel();
-        updateWatchlistAddButton();
+    // v151: ek delegation listener, 300 rows par 600 listener nahi.
+    if (!wrap.dataset.delegated) {
+      wrap.dataset.delegated = "1";
+      wrap.addEventListener("click", (event) => {
+        const btn = event.target.closest(".radar-star");
+        if (btn) {
+          event.stopPropagation();
+          const sym = btn.dataset.star;
+          const list = getActiveWatchlist();
+          if (!list || !sym) return;
+          const idx = list.symbols.indexOf(sym);
+          if (idx >= 0) list.symbols.splice(idx, 1);
+          else list.symbols.push(sym);
+          saveWatchlists();
+          btn.classList.toggle("on", idx < 0);
+          btn.textContent = idx < 0 ? "★" : "☆";
+          renderWatchlistPanel();
+          updateWatchlistAddButton();
+          return;
+        }
+        const row = event.target.closest(".radar-row");
+        if (row) {
+          const sym = row.dataset.sym;
+          const match = (window.NSE_STOCKS || []).find((x) => x.symbol === sym);
+          selectStock(match || { symbol: sym, name: sym.replace(".NS", ""), sector: "NSE Equity" });
+        }
       });
-    });
-
-    wrap.querySelectorAll(".radar-row").forEach((row) => {
-      row.addEventListener("click", () => {
-        const sym = row.dataset.sym;
-        const match = (window.NSE_STOCKS || []).find((s) => s.symbol === sym);
-        selectStock(match || { symbol: sym, name: sym.replace(".NS", ""), sector: "NSE Equity" });
-      });
-    });
+    }
   }
 
   async function runMinerviniRadar(options = {}) {
@@ -6059,9 +6130,13 @@
             batchShards.map(async (sn) => {
               const shard = await fetchShard(sn);
               const items = shardGroups.get(sn) || [];
-              let sinceYield = 0;
+              let sliceStart = performance.now();
               for (const item of items) {
-                if (++sinceYield >= 30) { sinceYield = 0; await new Promise((r) => setTimeout(r, 0)); }
+                // v151: 10ms kaam, phir saans — tap/scroll kabhi atke nahi.
+                if (performance.now() - sliceStart > 10) {
+                  await new Promise((r) => setTimeout(r, 0));
+                  sliceStart = performance.now();
+                }
                 state.radarScannedCount++;
                 const rawArr = shard[item.symbol];
                 if (!Array.isArray(rawArr) || rawArr.length < 25) continue;
@@ -6088,9 +6163,12 @@
               }
             })
           );
-          await persistRadarCheckpoint("running");
+          if (!state._lastCheckpointAt || Date.now() - state._lastCheckpointAt > 15000) {
+            state._lastCheckpointAt = Date.now();
+            await persistRadarCheckpoint("running");
+          }
           await new Promise((r) => setTimeout(r, 0));
-          if (!state._lastScanSync || Date.now() - state._lastScanSync > 4000) {
+          if (!state._lastScanSync || Date.now() - state._lastScanSync > 7000) {
             state._lastScanSync = Date.now();
             renderRadarTable();
             syncBullopediaIntelligence();
@@ -6455,12 +6533,12 @@
   let scrollSaveAt = 0;
   window.addEventListener("scroll", () => {
     state.lastUserScrollAt = Date.now();
-    if (Date.now() - scrollSaveAt > 1500) { scrollSaveAt = Date.now(); scheduleInstantSave({ scrollY: Math.round(window.scrollY || 0), symbol: state.symbol }); }
+    if (Date.now() - scrollSaveAt > 4000) { scrollSaveAt = Date.now(); scheduleInstantSave({ scrollY: Math.round(window.scrollY || 0), symbol: state.symbol }); }
   }, { passive: true });
   window.addEventListener("pagehide", saveInstantNow);
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveInstantNow(); });
   setInterval(maybeAutoScan, 2 * 60 * 1000);
-  fetchNseLive();
+  fetchNseLive({ force: true });
   setInterval(() => { if (getIstClock().regularHours && !document.hidden && !navigator.connection?.saveData) fetchNseLive(); }, 2 * 60 * 1000);
   // Tab/app wapas khulte hi fresh NSE snapshot, 5-min tick ka wait nahi.
   document.addEventListener("visibilitychange", () => {
