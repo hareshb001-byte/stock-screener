@@ -1,30 +1,47 @@
-const CACHE = "bullopedia-v4";
-self.addEventListener("install", (e) => { self.skipWaiting(); });
+// Bullopedia app-shell cache v146 — app jaisa turant khule, atka kabhi nahi.
+const CACHE = "bullopedia-v5";
+const SHELL = ["./", "./index.html", "./styles.css?v=146", "./app.js?v=146",
+  "./nse-stocks.js?v=146", "./minervini.js?v=146", "./bullopedia-intelligence.js?v=146",
+  "./manifest.webmanifest", "./icon.svg"];
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
+});
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  // NSE live snapshot: hamesha network, cache kabhi nahi (late data fix).
+  // NSE live snapshot: hamesha network, cache kabhi nahi (fresh data rule).
   if (url.pathname.endsWith("nse-live.json")) { e.respondWith(fetch(e.request, { cache: "no-store" })); return; }
   const isData = (url.pathname.includes("/data/") && !url.pathname.endsWith("nse-live.json")) || url.pathname.endsWith("sectors.json") || url.pathname.endsWith("nse-universe.json");
   if (isData) {
-    // Data: cache first, background update — click turant khulega
+    // Data: cache se turant, peeche se naya — intezaar kabhi nahi.
     e.respondWith(caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(e.request);
-      // Speed + auto-fresh: cache se turant do, peeche se naya data cache
-      // mein daal do — agli baar khud fresh milega, intezaar kabhi nahi.
       const network = fetch(e.request).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => hit);
       if (hit) { e.waitUntil(network.catch(() => {})); return hit; }
       return network;
     }));
-  } else {
-    // Page/code: network first, cache fallback
-    e.respondWith(fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
-      return res;
-    }).catch(() => caches.match(e.request)));
+    return;
   }
+  if (e.request.mode === "navigate") {
+    // Page: fresh pehle, par slow net par 2.5s mein cache wala khul jaye — atka nahi.
+    e.respondWith(caches.open(CACHE).then(async (cache) => {
+      const hit = await cache.match("./index.html");
+      const network = fetch(e.request).then((res) => { if (res.ok) cache.put("./index.html", res.clone()); return res; });
+      if (!hit) return network.catch(() => cache.match("./"));
+      const timeout = new Promise((r) => setTimeout(() => r(hit), 2500));
+      e.waitUntil(network.catch(() => {}));
+      return Promise.race([network.catch(() => hit), timeout]);
+    }));
+    return;
+  }
+  // Version wala code/image: cache-first (naya version = naya URL), peeche update.
+  e.respondWith(caches.open(CACHE).then(async (cache) => {
+    const hit = await cache.match(e.request);
+    const network = fetch(e.request).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; }).catch(() => hit);
+    if (hit) { e.waitUntil(network.catch(() => {})); return hit; }
+    return network;
+  }));
 });

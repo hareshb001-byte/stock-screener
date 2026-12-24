@@ -3614,3 +3614,22 @@ body.minervini-tech-on .chart-hud.hud-user-hidden { display: none !important; }
   }
   .chart-hud-toggle { right: 68px; width: 27px; height: 27px; }
 }
+
+/* ===== App-smooth v146 — app jaisa, live, atka nahi ===== */
+html { -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+button, a, .chip-btn, .bp-stock-row, .elite-row, input, select { touch-action: manipulation; }
+/* Badi list: screen se bahar ki rows browser skip kare — scroll makhan */
+.bp-stock-row { content-visibility: auto; contain-intrinsic-size: auto 58px; }
+.elite-row { content-visibility: auto; contain-intrinsic-size: auto 54px; }
+/* Live price flash: sirf rang badle, layout/reflow kabhi nahi */
+.bp-conviction, .elite-price, .hero-price { font-variant-numeric: tabular-nums; contain: layout style; }
+/* Kamzor phone lite mode: infinite animation + blur band, kaam waisa hi */
+body.bp-lite *, body.bp-lite *::before, body.bp-lite *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

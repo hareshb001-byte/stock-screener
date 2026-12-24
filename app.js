@@ -1406,11 +1406,29 @@
         </span>
       </button>`;
     };
-    const paint = (list) => {
-      wrap.innerHTML = list.map(rowHtml).join("");
-      wrap.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
-        row.addEventListener("click", () => toggleStage2Detail(row));
+    // App-smooth v146: ek delegation listener (300 rows par 300 listener nahi)
+    // + badi list chunk mein paint, tap/scroll kabhi atke nahi.
+    if (!wrap.dataset.delegated) {
+      wrap.dataset.delegated = "1";
+      wrap.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-stage2-symbol]");
+        if (row) toggleStage2Detail(row);
       });
+    }
+    let paintToken = 0;
+    const paint = (list) => {
+      const token = ++paintToken;
+      const CHUNK = 40;
+      wrap.innerHTML = list.slice(0, CHUNK).map(rowHtml).join("");
+      if (list.length <= CHUNK) return;
+      let i = CHUNK;
+      const step = () => {
+        if (token !== paintToken) return; // naya filter aa gaya, purana paint roko
+        wrap.insertAdjacentHTML("beforeend", list.slice(i, i + CHUNK).map((st, j) => rowHtml(st, i + j)).join(""));
+        i += CHUNK;
+        if (i < list.length) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     };
     const toggleStage2Detail = (row) => {
       // Full Bullopedia stock data opens below the list (chart + analysis),
@@ -6074,6 +6092,20 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
   whenIdle(() => ensureNseUniverse(), 6000);
+  // App-smooth v146: kamzor phone / data-saver / slow net par halka mode —
+  // infinite animation + blur band, tap/scroll makhan. Data/live waisa hi.
+  try {
+    const conn = navigator.connection || {};
+    if (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || "") || (navigator.hardwareConcurrency || 8) <= 4) {
+      document.body.classList.add("bp-lite");
+    }
+  } catch {}
+  // Idle mein Study page prefetch — tap par turant khule, load se takraye nahi.
+  whenIdle(() => {
+    if (navigator.connection?.saveData) return;
+    const l = document.createElement("link");
+    l.rel = "prefetch"; l.href = "learn.html"; document.head.appendChild(l);
+  }, 12000);
   // Light animation: bento tiles fade+slide once on first paint only.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     requestAnimationFrame(() => {
