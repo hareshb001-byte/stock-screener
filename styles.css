@@ -3726,3 +3726,9 @@ body{background:#050505!important;color:var(--bp-text)}
 /* Pull-to-refresh indicator */
 .bp-ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);opacity:0;z-index:9999;background:#161616;color:var(--bp-gold);border:1px solid rgba(245,183,60,.45);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;pointer-events:none;transition:opacity .18s ease;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* v156: Clean TV ON state saaf orange selected */
+#cleanTvBtn.clean-tv-on {
+  background: linear-gradient(180deg,#fb923c,#ea580c) !important;
+  color: #fff !important; border-color: transparent !important; font-weight: 800;
+}
