@@ -267,14 +267,14 @@
     const reg = state.regime || {};
     const subtitleEl = document.getElementById('bpActiveSubtitle');
     const subtitles = {
-      regime: 'Smallcap / Midcap breadth · kitne stocks 10 EMA ke upar hain.',
+      regime: 'Smallcap / Midcap breadth · kitne stocks 10 EMA ke upar hain.' + (reg.sourceText ? ' · ' + reg.sourceText : ''),
       sectors: 'Sector rotation map · dot ya row tap karo, stocks khulenge.',
       'sector-leaders': 'Strong sector ke leader stocks · tap = chart.',
     };
     if (subtitleEl && subtitles[state.activeTab]) subtitleEl.textContent = subtitles[state.activeTab];
     const smallcapStatus = reg.smallcapRegime || 'Awaiting Smallcap 100 vs 10 EMA data';
     if (regimeBanner) {
-      regimeBanner.textContent = `Smallcap 100 Regime: ${smallcapStatus}`;
+      regimeBanner.textContent = `Smallcap 100 Regime: ${smallcapStatus}` + (reg.sourceText ? ` · ${reg.sourceText}` : '');
     }
 
     switch (state.activeTab) {
@@ -330,7 +330,7 @@
                 <span class="bullopedia-stat-sub">of all NSE stocks scanned</span>
               </span>
             </div>
-          </div>`;
+          </div>${reg.sourceText ? `<p class="bp-regime-source">${escapeText(reg.sourceText)}</p>` : ''}`;
         // Count-up % numbers (halka, ek baar; reduced-motion par seedha final)
         const countEls = contentEl.querySelectorAll('[data-bp-count]');
         const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

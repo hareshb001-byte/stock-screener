@@ -1231,6 +1231,7 @@
       set("regimeSectorSub", "Score " + state._topSector.score + (state._topSector.rs ? " · RS " + state._topSector.rs : ""));
     }
     if (state._stage2Count) set("regimeStage2", state._stage2Count.toLocaleString("en-IN") + " stocks");
+    if (typeof dataSourceLabel === "function") set("regimeSource", dataSourceLabel());
   }
 
   function renderMarketGate() {
@@ -1251,6 +1252,7 @@
       <div class="regime-head"><h3>Market Regime</h3><span class="regime-gate-line">${title}</span></div>
       <strong class="regime-risk">${risk}</strong>
       <span class="regime-sub">${sub}</span>
+      <span class="regime-source" id="regimeSource"></span>
       <div class="regime-tiles">
         <div class="regime-tile"><span class="regime-tile-label">Nifty Trend</span><strong>${niftyTrend}</strong><span>${escapeHtml(reg.detail || "")}</span></div>
         <div class="regime-tile"><span class="regime-tile-label">Breadth</span><strong id="regimeBreadth">--</strong><span id="regimeBreadthSub">A/D ratio</span></div>
@@ -1335,7 +1337,7 @@
         : `CAUTIOUS BREADTH (${above10EmaPct}% > 10 EMA)`;
     }
 
-    return { smallcapRegime, midcapTrend, above10EmaPct };
+    return { smallcapRegime, midcapTrend, above10EmaPct, sourceText: (typeof dataSourceLabel === "function" ? dataSourceLabel() : "") };
   }
 
   function buildLimitedMinerviniBuyList(results, sectors = []) {
@@ -1847,8 +1849,7 @@
     const niftyAll = state.nifty10yBars || state.niftyDailyBars;
     const sectors = buildSectorsFromRadar(state.radarResults, niftyAll);
     state.sectorScoreMap = new Map(sectors.map((s) => [s._baseName, s._scoreNum]));
-    if (nseLiveIsFresh() && getIstClock().regularHours) state.heatmapSourceText = "NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt));
-    else if (tvFreshIsUsable()) state.heatmapSourceText = "TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana";
+    state.heatmapSourceText = dataSourceLabel(); // v152: hamesha date/time/source, purana label chipka nahi rahega
     renderStrongSectors(sectors);
     renderSectorHeatmap(sectors);
     renderMarketBreadth();
@@ -2673,6 +2674,20 @@
   function istClockText(date) {
     return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(date) + " IST";
   }
+  // v152: label mein sirf time nahi, date + market haal bhi — band market
+  // mein close wala data live jaisa na lage.
+  function istDateTimeText(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!Number.isFinite(d.getTime())) return "";
+    return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(d) + " IST";
+  }
+  function dataSourceLabel() {
+    const clock = getIstClock();
+    if (clock.regularHours && nseLiveIsFresh()) return "NSE official fresh · " + istDateTimeText(state.nseLive.marketTime || state.nseLive.updatedAt);
+    if (clock.regularHours && tvFreshIsUsable()) return "TradingView fresh · " + istDateTimeText(state.tvFreshAt) + " · NSE purana";
+    if (state.nseLive?.updatedAt) return (clock.regularHours ? "NSE official purana · " : "Market band · aakhri close · ") + istDateTimeText(state.nseLive.marketTime || state.nseLive.updatedAt) + (clock.regularHours ? " · fresh price TradingView se" : " · market khulne par live");
+    return clock.regularHours ? "Scanner data · fresh aa raha hai" : "Market band · scanner close data";
+  }
   function tvFreshIsUsable() {
     if (!state.tvFreshQuotes || state.tvFreshQuotes.size < 1000) return false;
     if (!getIstClock().regularHours) return false;
@@ -2737,21 +2752,21 @@
         if (!Number.isFinite(pct)) continue;
         if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
       }
-      source = "NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt));
+      source = dataSourceLabel();
     } else if (tvFreshIsUsable()) {
       const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
       for (const q of state.tvFreshQuotes.values()) {
         if (q.sessionDate !== todayIst || !Number.isFinite(q.changePct)) continue;
         if (q.changePct > 0) adv++; else if (q.changePct < 0) dec++; else unch++;
       }
-      source = "TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana";
+      source = dataSourceLabel();
     } else if (state.radarResults?.length > 100) {
       for (const r of state.radarResults) {
         const pct = r.changePct;
         if (!Number.isFinite(pct)) continue;
         if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
       }
-      source = getIstClock().regularHours ? "Scanner fresh price · NSE purana" : "Scanner data";
+      source = dataSourceLabel();
     }
     const total = adv + dec + unch;
     if (total < 100) { el.hidden = true; return; }
@@ -2800,7 +2815,7 @@
         state.tvFreshAt = Date.now();
         applyFreshQuotesToRadar(quotes);
         renderMarketBreadth();
-        rebuildHeatmapFresh("TradingView fresh · " + istClockText(new Date(state.tvFreshAt)) + " · NSE purana");
+        rebuildHeatmapFresh(dataSourceLabel());
         return true;
       } catch { return false; }
       finally { tvFreshPromise = null; }
@@ -2831,7 +2846,7 @@
     }
     if (!state.radarScanning && state.radarResults?.length) {
       if (applyFreshQuotesToRadar(fresh)) renderRadarTable();
-      rebuildHeatmapFresh("NSE official fresh · " + istClockText(new Date(state.nseLive.marketTime || state.nseLive.updatedAt)));
+      rebuildHeatmapFresh(dataSourceLabel());
     }
     renderMarketBreadth();
   }
@@ -5340,8 +5355,21 @@
 
     if (overlaySvg) {
       overlaySvg.classList.toggle("is-drawing", state.drawMode !== "none");
-      overlaySvg.onpointerdown = (ev) => {
-        ev.preventDefault();
+      // v152: drawing mode chart ko lock nahi karega. Tap = drawing,
+      // drag = pan, do ungli = pinch zoom (TradingView jaisa). Drawing
+      // complete hote hi mode auto-off, chart turant free.
+      const gesturePointers = new Map();
+      let gestureStart = null;
+      let gestureRange = null;
+      let gestureMoved = false;
+      let pinchStartDist = 0;
+      const endDrawingMode = () => {
+        state.drawMode = "none";
+        state.draftTrendStart = null;
+        overlaySvg.classList.remove("is-drawing");
+        document.querySelectorAll(".draw-btn").forEach((b) => b.classList.toggle("active", (b.dataset.draw || "none") === "none"));
+      };
+      const placeDrawing = (ev) => {
         if (state.drawMode === "none" || !displayBars.length) return;
         const rect = overlaySvg.getBoundingClientRect();
         const px = ev.clientX - rect.left;
@@ -5349,40 +5377,77 @@
         const priceVal = candleSeries.coordinateToPrice(py);
         const logIdx = chart.timeScale().coordinateToLogical(px);
         if (priceVal == null || !isFinite(priceVal)) return;
-
         const barIdx = Math.max(0, Math.min(displayBars.length - 1, Math.round(logIdx ?? displayBars.length - 1)));
         const barTime = displayBars[barIdx].time;
         const list = getStockDrawings(state.symbol);
-
         if (state.drawMode === "hline") {
-          list.push({
-            id: Date.now(), type: "hline", price: Number(priceVal.toFixed(2)),
+          list.push({ id: Date.now(), type: "hline", price: Number(priceVal.toFixed(2)),
             color: document.getElementById("drawColorInput")?.value || "#f97316",
-            width: Number(document.getElementById("drawWidthSelect")?.value || 2)
-          });
+            width: Number(document.getElementById("drawWidthSelect")?.value || 2) });
           setStockDrawings(state.symbol, list);
+          endDrawingMode();
           renderCharts(a, studyBox, patterns);
         } else if (state.drawMode === "trend") {
           if (!state.draftTrendStart) {
             state.draftTrendStart = { time: barTime, price: Number(priceVal.toFixed(2)) };
             drawCleanOverlay();
-            if (drawHintEl) drawHintEl.textContent = "Trendline: Tap end point on chart";
+            if (drawHintEl) drawHintEl.textContent = "Trendline: dusra point tap karo (drag = chart ghumega)";
           } else {
-            list.push({
-              id: Date.now(),
-              type: "trend",
-              p1: state.draftTrendStart,
+            list.push({ id: Date.now(), type: "trend", p1: state.draftTrendStart,
               p2: { time: barTime, price: Number(priceVal.toFixed(2)) },
               color: document.getElementById("drawColorInput")?.value || "#f97316",
-              width: Number(document.getElementById("drawWidthSelect")?.value || 2)
-            });
-            state.draftTrendStart = null;
+              width: Number(document.getElementById("drawWidthSelect")?.value || 2) });
             setStockDrawings(state.symbol, list);
+            endDrawingMode();
             drawCleanOverlay();
-            if (drawHintEl) drawHintEl.textContent = `Saved Drawings: ${list.length}`;
+            if (drawHintEl) drawHintEl.textContent = `Saved Drawings: ${list.length} · chart free hai, drag karo`;
           }
         }
       };
+      overlaySvg.onpointerdown = (ev) => {
+        if (state.drawMode === "none") return;
+        overlaySvg.setPointerCapture?.(ev.pointerId);
+        gesturePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        gestureStart = { x: ev.clientX, y: ev.clientY, t: Date.now() };
+        gestureRange = chart.timeScale().getVisibleLogicalRange();
+        gestureMoved = false;
+        if (gesturePointers.size === 2) {
+          const pts = [...gesturePointers.values()];
+          pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+          gestureMoved = true;
+        }
+      };
+      overlaySvg.onpointermove = (ev) => {
+        if (!gesturePointers.has(ev.pointerId) || !gestureRange) return;
+        gesturePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        const span = gestureRange.to - gestureRange.from;
+        if (gesturePointers.size === 2) {
+          const pts = [...gesturePointers.values()];
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+          const scale = pinchStartDist / dist;
+          const mid = (gestureRange.from + gestureRange.to) / 2;
+          const nextSpan = Math.max(8, Math.min(displayBars.length, span * scale));
+          chart.timeScale().setVisibleLogicalRange({ from: mid - nextSpan / 2, to: mid + nextSpan / 2 });
+          gestureMoved = true;
+          return;
+        }
+        const dx = ev.clientX - gestureStart.x;
+        const dy = ev.clientY - gestureStart.y;
+        if (Math.hypot(dx, dy) > 8) gestureMoved = true;
+        if (!gestureMoved) return;
+        const width = overlaySvg.getBoundingClientRect().width || 360;
+        const shift = -(dx / width) * span;
+        chart.timeScale().setVisibleLogicalRange({ from: gestureRange.from + shift, to: gestureRange.to + shift });
+      };
+      const gestureEnd = (ev) => {
+        const wasTap = gesturePointers.size === 1 && !gestureMoved && gestureStart && Date.now() - gestureStart.t < 500;
+        gesturePointers.delete(ev.pointerId);
+        if (gesturePointers.size === 0) { gestureStart = null; gestureRange = null; }
+        else { const pt = [...gesturePointers.values()][0]; gestureStart = { x: pt.x, y: pt.y, t: Date.now() }; gestureRange = chart.timeScale().getVisibleLogicalRange(); }
+        if (wasTap) placeDrawing(ev);
+      };
+      overlaySvg.onpointerup = gestureEnd;
+      overlaySvg.onpointercancel = (ev) => { gesturePointers.delete(ev.pointerId); gestureStart = null; gestureRange = null; };
     }
 
     const rsChart = LightweightCharts.createChart(rsContainer, {
