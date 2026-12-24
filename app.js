@@ -2234,16 +2234,22 @@
               // Gate/RS purane Nifty par chalte hain — fresh Yahoo try
               // karo, fail ho toh snapshot hi fallback rahega.
               const snapAge = getNseWeekdaysSince(parsed.bars[parsed.bars.length - 1]?.time);
-              if (snapAge != null && snapAge > 2) {
-                try {
-                  const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`;
-                  const fresh = window.MinerviniEngine.parseYahooChart(await fetchYahooViaRelay(yUrl));
+              if (snapAge != null && snapAge > 2 && !state._niftyBgRefresh) {
+                // Chart ko relay ke intezaar mein mat roko: snapshot se
+                // turant kholo, fresh Nifty peeche se aakar khud lag jayega.
+                state._niftyBgRefresh = true;
+                const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/%5ENSEI?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`;
+                fetchYahooViaRelay(yUrl).then((json) => {
+                  const fresh = window.MinerviniEngine.parseYahooChart(json);
                   if (fresh.bars.length > 220) {
                     fresh.dataSource = "Yahoo Finance via public relay";
                     state.chartMemCache.set(key, fresh);
-                    return fresh;
+                    state.nifty10yBars = fresh.bars;
+                    state.niftyDailyBars = fresh.bars.slice(-520);
+                    if (state.analysis && !state.refreshing) runStudySlice();
+                    renderFeedDiagnostics();
                   }
-                } catch {}
+                }).catch(() => {}).finally(() => { state._niftyBgRefresh = false; });
               }
               parsed.dataSource = "GitHub Pages snapshot";
               state.chartMemCache.set(key, parsed);
@@ -5679,14 +5685,16 @@
         }
 
         const shardNames = Array.from(shardGroups.keys());
-        for (let i = 0; i < shardNames.length; i += 10) {
+        for (let i = 0; i < shardNames.length; i += 5) {
           if (state.radarAbort) break;
-          const batchShards = shardNames.slice(i, i + 10);
+          const batchShards = shardNames.slice(i, i + 5);
           await Promise.allSettled(
             batchShards.map(async (sn) => {
               const shard = await fetchShard(sn);
               const items = shardGroups.get(sn) || [];
+              let sinceYield = 0;
               for (const item of items) {
+                if (++sinceYield >= 30) { sinceYield = 0; await new Promise((r) => setTimeout(r, 0)); }
                 state.radarScannedCount++;
                 const rawArr = shard[item.symbol];
                 if (!Array.isArray(rawArr) || rawArr.length < 25) continue;
@@ -5715,7 +5723,7 @@
           );
           await persistRadarCheckpoint("running");
           await new Promise((r) => setTimeout(r, 0));
-          if (!state._lastScanSync || Date.now() - state._lastScanSync > 2500) {
+          if (!state._lastScanSync || Date.now() - state._lastScanSync > 4000) {
             state._lastScanSync = Date.now();
             renderRadarTable();
             syncBullopediaIntelligence();
@@ -5850,7 +5858,14 @@
     });
   }
 
-  window.addEventListener("resize", resizeChartsToContainer);
+  let resizeTimer = null;
+  let lastResizeWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (Math.abs(window.innerWidth - lastResizeWidth) < 2 && !chartCardEl?.classList.contains("is-fullscreen")) return;
+    lastResizeWidth = window.innerWidth;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resizeChartsToContainer, 150);
+  });
 
   window.addEventListener("bullopedia:selectStock", (e) => {
     const sym = e.detail?.symbol;
@@ -6036,7 +6051,7 @@
   restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
   // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
-  setInterval(maybeAutoScan, 5 * 60 * 1000);
+  setInterval(maybeAutoScan, 2 * 60 * 1000);
   fetchNseLive();
   setInterval(() => { if (getIstClock().regularHours && !document.hidden && !navigator.connection?.saveData) fetchNseLive(); }, 2 * 60 * 1000);
   // Tab/app wapas khulte hi fresh NSE snapshot, 5-min tick ka wait nahi.
@@ -6046,6 +6061,15 @@
   window.addEventListener("focus", () => {
     if (getIstClock().regularHours) fetchNseLive();
   });
+  // Net wapas aaye ya page cache se khule toh sab khud fresh ho jaye.
+  const autoRefreshAll = () => {
+    if (document.hidden || !getIstClock().regularHours) return;
+    fetchNseLive();
+    refreshNearLive(state.symbol);
+    maybeAutoScan();
+  };
+  window.addEventListener("online", autoRefreshAll);
+  window.addEventListener("pageshow", (e) => { if (e.persisted) autoRefreshAll(); });
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
