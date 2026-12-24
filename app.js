@@ -446,9 +446,7 @@
       const live = state.liveQuote;
       diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live));
       diagnosticEl.classList.toggle("warning", !live && !state.lastRefreshError && potentiallyStale);
-      const nseSuffix = nseLiveIsFresh()
-        ? ` · NSE official ${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(state.nseLive.updatedAt))} IST`
-        : "";
+      const nseSuffix = state.nseLive?.updatedAt ? ` · ${nseLiveStatusText()}` : "";
       diagnosticEl.textContent = live
         ? `${clock.regularHours ? "Near-live" : "Last session"} · ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto 60s" : ""}${nseSuffix}`
         : state.liveError
@@ -2407,15 +2405,102 @@
     }
   }
 
-  // Official NSE snapshot (data/nse-live.json), refreshed by a GitHub
-  // workflow calling NSE's MCP server. Same-origin file because the MCP
-  // endpoint's CORS only allows NSE domains. TradingView stays as fallback.
+  // Official NSE data, fresh-first:
+  // 1) data/nse-live.json snapshot (GitHub workflow -> NSE MCP). GitHub's
+  //    free schedule often runs late, so a snapshot is only "fresh" in
+  //    market hours when it is from today (IST) and <=20 min old.
+  // 2) If that snapshot is stale, the browser tries NSE MCP directly.
+  //    NSE currently sends duplicate CORS headers, so most browsers block
+  //    this; if NSE fixes CORS this starts working with no code change.
+  // 3) If direct is blocked, stale NSE prices are NOT used: scanner/Stage 2
+  //    prices come fresh from TradingView and are labelled as such.
+  const NSE_FRESH_MAX_AGE_MS = 20 * 60 * 1000;
+  function nseLiveAgeMs() {
+    const t = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
+    return Number.isFinite(t) ? Date.now() - t : Infinity;
+  }
   function nseLiveIsFresh() {
-    const t = Date.parse(state.nseLive?.updatedAt || "");
-    if (!Number.isFinite(t)) return false;
-    const ageMs = Date.now() - t;
-    if (getIstClock().regularHours) return ageMs < 60 * 60 * 1000;
+    const ageMs = nseLiveAgeMs();
+    if (!Number.isFinite(ageMs)) return false;
+    if (getIstClock().regularHours) {
+      const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
+      const dataIst = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+      return dataIst === todayIst && ageMs <= NSE_FRESH_MAX_AGE_MS;
+    }
     return ageMs < 4 * 24 * 60 * 60 * 1000;
+  }
+  function nseLiveWhenText() {
+    const t = new Date(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
+    if (!Number.isFinite(t.getTime())) return "";
+    return new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(t) + " IST";
+  }
+  function nseLiveStatusText() {
+    if (!state.nseLive?.updatedAt) return "";
+    if (nseLiveIsFresh()) return `NSE official fresh · ${nseLiveWhenText()}`;
+    if (getIstClock().regularHours) return `NSE official purana · ${nseLiveWhenText()} · fresh price TradingView se`;
+    return `NSE official · ${nseLiveWhenText()}`;
+  }
+
+  let nseDirectPromise = null;
+  let nseDirectLastTry = 0;
+  async function nseMcpCall(name, args) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch("https://mcp.nseindia.in/cmmkt/mcp", {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })
+      });
+      if (!res.ok) throw new Error(`NSE MCP ${res.status}`);
+      const json = await res.json();
+      const text = json?.result?.content?.[0]?.text;
+      if (!text) throw new Error("NSE MCP empty");
+      return JSON.parse(text);
+    } finally { clearTimeout(timer); }
+  }
+  // Browser-direct NSE official snapshot. One probe call first so a CORS
+  // block fails fast instead of firing 36 doomed requests on the phone.
+  async function fetchNseDirectIfStale() {
+    if (!getIstClock().regularHours || nseLiveIsFresh()) return false;
+    if (nseDirectPromise) return nseDirectPromise;
+    if (Date.now() - nseDirectLastTry < 10 * 60 * 1000) return false;
+    nseDirectLastTry = Date.now();
+    nseDirectPromise = (async () => {
+      try {
+        await nseMcpCall("cm_get_stock_quote", { symbol: "RELIANCE" });
+        const quotes = {};
+        let marketTime = null;
+        const prefixes = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
+        for (let i = 0; i < prefixes.length; i += 6) {
+          const batch = await Promise.all(prefixes.slice(i, i + 6).map((prefix) =>
+            nseMcpCall("cm_get_equity_stocks", { limit: 500, symbolFilter: prefix }).catch(() => null)));
+          for (const data of batch) {
+            if (!data) continue;
+            if (data.updatedAt) marketTime = data.updatedAt;
+            for (const st of data.stocks || []) {
+              if (!st.symbol || !(Number(st.lastTradedPrice) > 0)) continue;
+              const r2 = (n) => (Number.isFinite(Number(n)) ? Math.round(Number(n) * 100) / 100 : null);
+              quotes[st.symbol] = [r2(st.lastTradedPrice), r2(st.openPrice), r2(st.highPrice), r2(st.lowPrice),
+                r2(st.preClosePrice), r2(st.perChange), Math.round(Number(st.volume) || 0)];
+            }
+          }
+        }
+        if (Object.keys(quotes).length < 1000) return false;
+        state.nseLive = {
+          updatedAt: new Date().toISOString(), marketTime,
+          source: "NSE MCP direct (official)", count: Object.keys(quotes).length,
+          quotes, indices: state.nseLive?.indices || {}
+        };
+        renderFeedDiagnostics();
+        renderMarketBreadth();
+        applyNseLiveToRows();
+        return nseLiveIsFresh();
+      } catch { return false; }
+      finally { nseDirectPromise = null; }
+    })();
+    return nseDirectPromise;
   }
 
 
@@ -2426,7 +2511,8 @@
     if (!el) return;
     let adv = 0, dec = 0, unch = 0, source = "";
     const quotes = state.nseLive?.quotes;
-    if (quotes && Object.keys(quotes).length > 100) {
+    // Market hours mein purana NSE breadth mat dikhao — woh kal ka hota hai.
+    if (quotes && Object.keys(quotes).length > 100 && nseLiveIsFresh()) {
       for (const q of Object.values(quotes)) {
         const pct = Array.isArray(q) ? q[5] : q?.changePct;
         if (!Number.isFinite(pct)) continue;
@@ -2440,7 +2526,7 @@
         if (!Number.isFinite(pct)) continue;
         if (pct > 0) adv++; else if (pct < 0) dec++; else unch++;
       }
-      source = "Scanner data";
+      source = getIstClock().regularHours ? "Scanner fresh price · NSE purana" : "Scanner data";
     }
     const total = adv + dec + unch;
     if (total < 100) { el.hidden = true; return; }
@@ -2460,7 +2546,7 @@
   // (15 min wala) ka intezaar nahi. Stage 2 filter/scroll bhi nahi hilega.
   function applyNseLiveToRows() {
     const quotes = state.nseLive?.quotes;
-    if (!quotes || !getIstClock().regularHours) return;
+    if (!quotes || !getIstClock().regularHours || !nseLiveIsFresh()) return;
     document.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
       const q = quotes[row.dataset.stage2Symbol];
       if (!Array.isArray(q) || !(q[0] > 0)) return;
@@ -2482,15 +2568,26 @@
   async function fetchNseLive() {
     try {
       const res = await fetch(`./data/nse-live.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data?.quotes || !Object.keys(data.quotes).length) return;
-      const isNew = data.updatedAt !== state.nseLive?.updatedAt;
-      state.nseLive = data;
-      renderFeedDiagnostics();
-      renderMarketBreadth();
-      if (isNew) applyNseLiveToRows();
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.quotes && Object.keys(data.quotes).length) {
+          const prevTime = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "") || 0;
+          const nextTime = Date.parse(data.marketTime || data.updatedAt || "") || 0;
+          if (nextTime >= prevTime) {
+            const isNew = data.updatedAt !== state.nseLive?.updatedAt;
+            state.nseLive = data;
+            renderFeedDiagnostics();
+            renderMarketBreadth();
+            if (isNew) applyNseLiveToRows();
+          }
+        }
+      }
     } catch {}
+    // Snapshot purana hai toh browser se seedha NSE official try karo;
+    // block ho toh caller TradingView fresh fallback use karega.
+    await fetchNseDirectIfStale();
+    renderFeedDiagnostics();
+    renderMarketBreadth();
   }
 
   // Map of "SYMBOL.NS" -> quote in the same shape fetchTradingViewQuotes
@@ -5562,8 +5659,8 @@
           }
           if (statusTextEl && liveQuotes.size) {
             statusTextEl.textContent = nseCount
-              ? `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila (${nseCount} NSE official)`
-              : `Live market scan · ${liveQuotes.size} stocks ka aaj ka price mila`;
+              ? `Live market scan · ${liveQuotes.size} stocks ka fresh price (${nseCount} NSE official fresh · ${nseLiveWhenText()})`
+              : `Live market scan · ${liveQuotes.size} stocks ka fresh price TradingView se (NSE official purana · ${nseLiveWhenText()})`;
           }
         } catch {}
       }
@@ -5941,7 +6038,7 @@
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
   setInterval(maybeAutoScan, 5 * 60 * 1000);
   fetchNseLive();
-  setInterval(() => { if (getIstClock().regularHours && !document.hidden) fetchNseLive(); }, 5 * 60 * 1000);
+  setInterval(() => { if (getIstClock().regularHours && !document.hidden && !navigator.connection?.saveData) fetchNseLive(); }, 2 * 60 * 1000);
   // Tab/app wapas khulte hi fresh NSE snapshot, 5-min tick ka wait nahi.
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && getIstClock().regularHours) { fetchNseLive(); maybeAutoScan(); }
