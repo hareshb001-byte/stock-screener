@@ -3640,3 +3640,11 @@ body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; tr
 #mainChart, #rsChart { contain: layout paint; }
 .chart-overlay-svg { touch-action: pan-y; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* v151 hang fix: scroll ke upar blur + box-shadow pulse iPhone par sabse
+   bhari padta tha. Rang wahi, bojh kam — makhan scroll. */
+.topbar, .bullopedia-intel-bar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.market-gate.gate-success, .market-gate.gate-warning, .market-gate.gate-danger { animation: none !important; }
+.bp-breakout-row .bp-status-good { animation: none !important; }
+.card, .bullopedia-panel, .market-gate, .hero { contain: layout style; }
+#radarTableWrap { content-visibility: auto; contain-intrinsic-size: auto 600px; }
