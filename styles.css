@@ -3633,3 +3633,10 @@ body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; tr
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* v147 app smoothness: live update par layout jump nahi */
+#heroPrice, #heroChange { font-variant-numeric: tabular-nums; }
+#heroPrice { display: inline-block; min-width: 7.5ch; }
+#mainChart, #rsChart { contain: layout paint; }
+.chart-overlay-svg { touch-action: pan-y; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

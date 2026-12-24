@@ -27,12 +27,12 @@
   const STORAGE_WATCHLISTS_KEY = "bullopedia_personal_watchlists_v1";
   const YAHOO_RELAY_TIMEOUT_MS = 20000;
   // Free near-live feed: poll Yahoo Finance intraday bars for the selected
-  // stock once a minute during NSE hours. This is not a tick-by-tick feed
+  // stock every 15 seconds during NSE hours. This is not a tick-by-tick feed
   // and Yahoo may still delay NSE quotes, so the UI shows the market time
   // Yahoo reports rather than claiming the price is real-time.
-  const NEAR_LIVE_POLL_INTERVAL_MS = 60 * 1000;
-  const NEAR_LIVE_ERROR_RETRY_MS = 2 * 60 * 1000;
-  const NEAR_LIVE_TIMEOUT_MS = 30 * 1000;
+  const NEAR_LIVE_POLL_INTERVAL_MS = 15 * 1000; // selected stock: har 15s asli update check
+  const NEAR_LIVE_ERROR_RETRY_MS = 45 * 1000;
+  const NEAR_LIVE_TIMEOUT_MS = 12 * 1000;
 
   const state = {
     symbol: "TRENT.NS",
@@ -68,6 +68,10 @@
     studyBox: null,
     patterns: null,
     redrawOverlay: null,
+    chartLiveRefs: null,
+    priceAnimRaf: 0,
+    lastLiveCardRefresh: 0,
+    lastUserScrollAt: 0,
     staticMode: null,
     chartMemCache: new Map(),
     shardMap: null,
@@ -2350,7 +2354,7 @@
   // CORS headers and returns the current session OHLCV in one small request.
   // Yahoo intraday bars (via the existing relay / local API) are the
   // fallback and can also fill a few missing daily candles. Neither is a
-  // tick feed: we poll once a minute and show the provider's market time.
+  // tick feed: we poll every 15 seconds and show the provider's market time.
 
   function istDateFromEpochSeconds(seconds) {
     const ist = new Date(Number(seconds) * 1000 + 5.5 * 3600 * 1000);
@@ -2775,6 +2779,116 @@
     return [...byDate.values()].sort((a, b) => a.time.localeCompare(b.time));
   }
 
+
+  // ---- TradingView-jaisi smoothness (v147) ----
+  // Asli update har 15s check hota hai. Do asli price ke beech sirf
+  // dikhne wala safar 650ms mein smooth ghumta hai — nakli price kabhi
+  // nahi banta, aakhri value hamesha provider ki asli value hoti hai.
+  // Live update par pura chart dobara NAHI banta: sirf last candle,
+  // Price line aur hero price jagah par update hote hain, isliye auto
+  // refresh par chart upar-neeche jump nahi karta, viewport waisa rehta hai.
+  function animateLivePrice(fromPx, toPx, onStep, rafKey = "priceAnimRaf") {
+    if (state[rafKey]) cancelAnimationFrame(state[rafKey]);
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || !Number.isFinite(fromPx) || fromPx <= 0 || fromPx === toPx) { onStep(toPx, true); return; }
+    const start = performance.now(), dur = 650;
+    const step = (now) => {
+      const k = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - k, 3);
+      onStep(fromPx + (toPx - fromPx) * eased, k >= 1);
+      if (k < 1) state[rafKey] = requestAnimationFrame(step);
+      else state[rafKey] = 0;
+    };
+    state[rafKey] = requestAnimationFrame(step);
+  }
+
+  function updateChartLiveInPlace(previousLast, newLast) {
+    const refs = state.chartLiveRefs;
+    if (!refs || refs.symbol !== state.symbol || refs.timeframe !== state.timeframe) return false;
+    if (!refs.candle || !refs.displayBars?.length) return false;
+    const last = refs.displayBars[refs.displayBars.length - 1];
+    // Nayi session candle aayi ho toh full render sahi hai; same candle
+    // ka price badla ho toh jagah par update — jump bilkul nahi.
+    if (state.timeframe === "D" && last.time !== newLast.time) return false;
+    const fromPx = Number(previousLast?.close) || last.close;
+    last.high = Math.max(last.high, newLast.high, newLast.close);
+    last.low = Math.min(last.low, newLast.low, newLast.close);
+    if (state.timeframe === "D") { last.open = newLast.open || last.open; last.volume = newLast.volume || last.volume; }
+    const hpEl = document.getElementById("heroPrice");
+    animateLivePrice(fromPx, newLast.close, (px, done) => {
+      last.close = px;
+      try {
+        refs.candle.update({ time: last.time, open: last.open, high: Math.max(last.high, px), low: Math.min(last.low, px), close: px });
+        refs.priceLine?.applyOptions({ price: px });
+      } catch {}
+      if (hpEl && hpEl.dataset.sym === state.symbol) hpEl.textContent = fmtInr(px);
+      if (done) {
+        last.close = newLast.close;
+        try {
+          refs.candle.update({ time: last.time, open: last.open, high: last.high, low: last.low, close: newLast.close });
+          refs.vol?.update({ time: last.time, value: last.volume || 0, color: newLast.close >= last.open ? "rgba(8, 153, 129, 0.45)" : "rgba(242, 54, 69, 0.45)" });
+          refs.priceLine?.applyOptions({ price: newLast.close });
+        } catch {}
+        if (hpEl) { hpEl.textContent = fmtInr(newLast.close); hpEl.dataset.px = newLast.close; }
+        if (state.redrawOverlay) state.redrawOverlay();
+      }
+    });
+    // Hero change % bhi jagah par, bina layout hilaye.
+    const chEl = document.getElementById("heroChange");
+    const q = state.liveQuote;
+    if (chEl && Number.isFinite(q?.changePct)) {
+      chEl.textContent = `${q.changePct >= 0 ? "+" : ""}${q.changePct.toFixed(2)}%`;
+      chEl.className = "price-change " + (q.changePct >= 0 ? "up" : "down");
+    }
+    return true;
+  }
+
+  // Cards/analysis taaza, par chart dobara nahi banta — scroll aur
+  // viewport bilkul wahi rehta hai jahan user dekh raha tha.
+  function refreshLiveCardsInPlace() {
+    const now = Date.now();
+    if (now - state.lastLiveCardRefresh < 30000) return;
+    state.lastLiveCardRefresh = now;
+    const scrollY = window.scrollY;
+    const userScrolledAt = state.lastUserScrollAt;
+    const run = () => {
+      try {
+        const sliced = state.fullDailyBars;
+        state.dailyBars = sliced;
+        state.studyIndex = sliced.length - 1;
+        const cutoff = sliced[sliced.length - 1]?.time || "";
+        const niftyAll = state.nifty10yBars || state.niftyDailyBars;
+        const slicedNifty = niftyAll ? niftyAll.filter((b) => b.time <= cutoff) : null;
+        state.analysis = window.MinerviniEngine.analyzeMinervini(sliced, slicedNifty, state.stockMeta);
+        const a = state.analysis;
+        state.studyBox = window.MinerviniEngine.detectCleanStudyBox(state.dailyBars, a);
+        state.patterns = window.MinerviniEngine.detectChartPatterns(state.dailyBars, state.studyBox);
+        renderHero(a); renderCleanBreakdown(a, state.studyBox, state.patterns);
+        renderMetrics(a); renderVcpTable(a); renderBuySell(a); renderMentor(a);
+        renderTradePlan(a); renderTrendTemplate(a); syncBullopediaIntelligence();
+        const refs = state.chartLiveRefs;
+        if (refs && refs.symbol === state.symbol) {
+          try {
+            if (a.vcp?.pivotPrice) refs.entryLine?.applyOptions({ price: a.vcp.pivotPrice });
+            if (a.buySell?.sell?.hardStop) refs.slLine?.applyOptions({ price: a.buySell.sell.hardStop });
+            for (const m of refs.maUpdaters || []) { const pt = m.compute(refs.displayBars); if (pt) m.series.update(pt); }
+            const bench = getBenchmarkForStock(state.stockMeta);
+            const capRs = computeBenchmarkRsSeries(state.dailyBars, bench.bars, a.rs);
+            const lastRs = capRs.rsLine?.[capRs.rsLine.length - 1];
+            if (refs.rsSeries && lastRs) refs.rsSeries.update(lastRs);
+          } catch {}
+        }
+      } catch {}
+      // User khud scroll nahi kar raha tha toh jagah wapas wahi —
+      // auto refresh se page upar-neeche nahi hoga.
+      if (state.lastUserScrollAt === userScrolledAt && Math.abs(window.scrollY - scrollY) > 2) {
+        window.scrollTo({ top: scrollY, behavior: "instant" });
+      }
+    };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1500 });
+    else requestAnimationFrame(run);
+  }
+
   function applyNearLiveQuote(quote) {
     if (!quote || quote.symbol !== state.symbol || !state.fullDailyBars.length) return;
     const wasAtLatest = state.studyIndex >= state.fullDailyBars.length - 1;
@@ -2803,7 +2917,12 @@
       || previousLast.volume !== newLast.volume;
     const drawing = state.drawMode !== "none" || Boolean(state.draftTrendStart);
     if (wasAtLatest && barChanged && !drawing) {
-      runStudySlice();
+      const sameSession = previousLast && previousLast.time === newLast.time;
+      if (sameSession && updateChartLiveInPlace(previousLast, newLast)) {
+        refreshLiveCardsInPlace();
+      } else {
+        runStudySlice();
+      }
     } else {
       updateStudyControls();
     }
@@ -3064,7 +3183,7 @@
       }
       runStudySlice();
       // Overlay the near-live session candle on the daily history, then
-      // keep polling every minute while the market is open.
+      // keep polling every 15 seconds while the market is open.
       scheduleNearLivePolling();
       refreshNearLive(symbol);
     } catch (err) {
@@ -3451,7 +3570,11 @@
 
     const hpEl = document.getElementById("heroPrice");
     const prevPx = Number(hpEl.dataset.px || 0), newPx = Number(a.lastBar.close);
-    hpEl.textContent = fmtInr(newPx);
+    if (prevPx && newPx !== prevPx && hpEl.dataset.sym === a.symbol && Math.abs(newPx / prevPx - 1) < 0.05) {
+      animateLivePrice(prevPx, newPx, (px, done) => { hpEl.textContent = fmtInr(done ? newPx : px); }, "heroAnimRaf");
+    } else {
+      hpEl.textContent = fmtInr(newPx);
+    }
     if (prevPx && newPx !== prevPx && hpEl.dataset.sym === a.symbol) {
       hpEl.classList.remove("bp-flash-up", "bp-flash-down");
       void hpEl.offsetWidth;
@@ -4046,10 +4169,15 @@
     function isMonthlyTf(){return state.timeframe==="M";}
     function isYearlyTf(){return state.timeframe==="Y";}
 
+    // Auto refresh/full render par bhi viewport wahi rahe — chart jump na kare.
+    let savedVisibleRange = null;
+    try { savedVisibleRange = state.mainChart?.timeScale().getVisibleLogicalRange() || null; } catch {}
+    const savedRangeSymbol = state.chartLiveRefs?.symbol, savedRangeTf = state.chartLiveRefs?.timeframe;
     if (state.mainChart) {
       state.mainChart.remove();
       state.mainChart = null;
     }
+    state.chartLiveRefs = null;
     if (state.rsChart) {
       state.rsChart.remove();
       state.rsChart = null;
@@ -4164,6 +4292,8 @@
         borderColor: "rgba(42, 46, 57, 0.6)",
         scaleMargins: { top: 0.07, bottom: 0.20 }
       },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
       timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(3, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(10, Math.min(barsToShow, displayBars.length)))), minBarSpacing: 2.5 }
     });
     state.mainChart = chart;
@@ -4247,6 +4377,7 @@
       if (showNote) tfNoteEl.textContent = `${isYearly ? "12 Month" : "Monthly"} par Pattern/Consolidation drawing Daily/Weekly par dikhega — yahan MA (asli period label ke saath) + Entry/SL/Price hai.`;
     }
 
+    const maUpdaters = [];
     if (document.getElementById("togVolAvg")?.checked) {
       const volAvgOut = [];
       let vSum = 0;
@@ -4265,28 +4396,34 @@
         autoscaleInfoProvider: () => null
       });
       volLine.setData(volAvgOut);
+      maUpdaters.push({ series: volLine, compute: (bars) => { const v = bars.slice(-vp); return v.length >= vp ? { time: bars[bars.length - 1].time, value: v.reduce((x, b) => x + (b.volume || 0), 0) / vp } : null; } });
     }
 
     // Thick & dark 10 EMA and 20 EMA lines
     if (document.getElementById("togEma10")?.checked && ema10Period > 1) {
       const e10 = chart.addLineSeries({ color: "rgba(245,158,11,0.75)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e10.setData(calcEma(displayBars, ema10Period));
+      maUpdaters.push({ series: e10, compute: (bars) => { const o = calcEma(bars, ema10Period); return o[o.length - 1] || null; } });
     }
     if (document.getElementById("togEma20")?.checked) {
       const e20 = chart.addLineSeries({ color: "rgba(41,98,255,0.75)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       e20.setData(calcEma(displayBars, ema20Period));
+      maUpdaters.push({ series: e20, compute: (bars) => { const o = calcEma(bars, ema20Period); return o[o.length - 1] || null; } });
     }
     if (document.getElementById("togSma50")?.checked) {
       const s50 = chart.addLineSeries({ color: "rgba(171,71,188,0.7)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s50.setData(calcSma(displayBars, sma50Period));
+      maUpdaters.push({ series: s50, compute: (bars) => { const o = calcSma(bars, sma50Period); return o[o.length - 1] || null; } });
     }
     if (document.getElementById("togSma150")?.checked) {
       const s150 = chart.addLineSeries({ color: "rgba(255,112,67,0.7)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s150.setData(calcSma(displayBars, sma150Period));
+      maUpdaters.push({ series: s150, compute: (bars) => { const o = calcSma(bars, sma150Period); return o[o.length - 1] || null; } });
     }
     if (document.getElementById("togSma200")?.checked) {
       const s200 = chart.addLineSeries({ color: "rgba(120,123,134,0.8)", lineWidth: 1, priceLineVisible: false, lastValueVisible: false, autoscaleInfoProvider: () => null });
       s200.setData(calcSma(displayBars, sma200Period));
+      maUpdaters.push({ series: s200, compute: (bars) => { const o = calcSma(bars, sma200Period); return o[o.length - 1] || null; } });
     }
 
     for (const d of savedList) {
@@ -4323,8 +4460,9 @@
 
     {
       // Entry/SL/Price hamesha — VCP toggle sirf VCP drawing ke liye hai.
+      let entryLine = null, slLine = null, priceLineRef = null;
       if (a.vcp.pivotPrice) {
-        candleSeries.createPriceLine({
+        entryLine = candleSeries.createPriceLine({
           price: a.vcp.pivotPrice,
           color: "#00c853",
           lineWidth: 2,
@@ -4334,7 +4472,7 @@
         });
       }
       if (a.buySell?.sell?.hardStop) {
-        candleSeries.createPriceLine({
+        slLine = candleSeries.createPriceLine({
           price: a.buySell.sell.hardStop,
           color: "#ff1744",
           lineWidth: 2,
@@ -4345,7 +4483,7 @@
       }
       const currentPrice = displayBars[displayBars.length - 1]?.close;
       if (currentPrice) {
-        candleSeries.createPriceLine({
+        priceLineRef = candleSeries.createPriceLine({
           price: currentPrice,
           color: "#f97316",
           lineWidth: 2,
@@ -4355,6 +4493,7 @@
         });
       }
 
+      state.chartLiveRefs = { symbol: state.symbol, timeframe: state.timeframe, chart, candle: candleSeries, vol: volSeries, priceLine: priceLineRef, entryLine, slLine, displayBars, maUpdaters, rsSeries: null };
       if (!cleanTvOn && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           allMarkers.push({
@@ -4994,6 +5133,7 @@
         priceLineVisible: false
       });
       rsSeries.setData(capRs.rsLine);
+      if (state.chartLiveRefs) state.chartLiveRefs.rsSeries = rsSeries;
 
       const exText = capRs.excess12M != null
         ? `12M Excess (${capRs.excess12M >= 0 ? "+" : ""}${capRs.excess12M.toFixed(1)}%)`
@@ -5020,8 +5160,11 @@
           syncing = false;
         });
       }
-    } else if (rsNoteEl) {
+      } else if (rsNoteEl) {
       rsNoteEl.textContent = `Benchmark (${bench.label}) unavailable`;
+    }
+    if (savedVisibleRange && savedRangeSymbol === state.symbol && savedRangeTf === state.timeframe) {
+      try { chart.timeScale().setVisibleLogicalRange(savedVisibleRange); } catch {}
     }
   }
 
@@ -6069,6 +6212,7 @@
   restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
   // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
+  window.addEventListener("scroll", () => { state.lastUserScrollAt = Date.now(); }, { passive: true });
   setInterval(maybeAutoScan, 2 * 60 * 1000);
   fetchNseLive();
   setInterval(() => { if (getIstClock().regularHours && !document.hidden && !navigator.connection?.saveData) fetchNseLive(); }, 2 * 60 * 1000);
