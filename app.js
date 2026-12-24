@@ -1581,8 +1581,12 @@
       if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
       chipBar.querySelectorAll("button").forEach((b) => {
         const active = b.dataset.filter === key;
-        b.style.background = active ? "#f97316" : "rgba(255,255,255,.06)";
-        b.style.color = active ? "#fff" : "#d4d4d4";
+        // v154: .chip-btn ka background !important hai, inline style dab jata tha
+        // isliye selected filter orange dikhta hi nahi tha. .active class hi
+        // orange theme laati hai — tap par bhi, saved filter restore par bhi.
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+        if (active) b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
       });
       paint(list.slice(0, 25));
       const moreBtn = document.getElementById("stage2MoreBtn");
