@@ -603,7 +603,17 @@
     saveDrawingsMap(map);
   }
 
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"];
+  // v156: Minervini/Clean TV/Bullopedia button ka ON state rang + aria dono saaf.
+  function syncTechButtonStates() {
+    const minBtn = document.getElementById("minerviniTechBtn");
+    if (minBtn) { minBtn.classList.toggle("min-tech-on", Boolean(state.minerviniTech)); minBtn.setAttribute("aria-pressed", String(Boolean(state.minerviniTech))); }
+    const cleanOn = document.body.classList.contains("clean-tv");
+    const cleanBtn = document.getElementById("cleanTvBtn");
+    if (cleanBtn) { cleanBtn.classList.toggle("clean-tv-on", cleanOn); cleanBtn.setAttribute("aria-pressed", String(cleanOn)); }
+    const bpBtn = document.getElementById("bullopediaTechBtn");
+    if (bpBtn) { bpBtn.classList.toggle("bp-tech-on", state.bullopediaTech !== false); bpBtn.setAttribute("aria-pressed", String(state.bullopediaTech !== false)); }
+  }
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -619,6 +629,9 @@
           toggles,
           bullopediaTech: state.bullopediaTech !== false,
           minerviniTech: Boolean(state.minerviniTech),
+          // v156: Minervini ON se pehle wale toggle save — app dobara khulne
+          // ke baad OFF karne par bhi wahi purani setting wapas aaye.
+          preMinTechToggles: state._preMinTechToggles || null,
           drawColor: document.getElementById("drawColorInput")?.value || "#f97316",
           drawWidth: document.getElementById("drawWidthSelect")?.value || "2",
           toolsOpen: document.body.classList.contains("chart-tools-open"),
@@ -4411,7 +4424,7 @@
 
   function applyMinerviniTechnicalSetup(event) {
     state.minerviniTech = !state.minerviniTech;
-    event?.currentTarget?.classList.toggle("min-tech-on", state.minerviniTech);
+    syncTechButtonStates();
     document.body.classList.toggle("minervini-tech-on", state.minerviniTech);
     const toggleIdsToEnable = [
       "togEma10",
@@ -4734,7 +4747,8 @@
       maUpdaters.push({ series: s200, compute: (bars) => { const o = calcSma(bars, sma200Period); return o[o.length - 1] || null; } });
     }
 
-    for (const d of savedList) {
+    // v156: Clean TV = sirf saaf chart, saved H-Level bhi chhupega.
+    for (const d of cleanTvOn ? [] : savedList) {
       if (d.type === "hline" && typeof d.price === "number" && isFinite(d.price)) {
         candleSeries.createPriceLine({
           price: d.price,
@@ -5014,7 +5028,7 @@
       // Daily/Weekly only — Monthly/12M par 5-6 candle ka "base" jhootha label deta tha.
       if (!cleanTvOn && state.bullopediaTech && !isMonthly && !isYearly && displayBars.length > 40) {
         // Linear / Choppy Base box+label — tools toggle (default ON).
-        // OFF hides only this box; consolidation box Bullopedia Technical se bandha hai.
+        // OFF hides only this box; Consolidation ka apna alag toggle hai (v156).
         const showBaseBox = Boolean(document.getElementById("togBaseBox")?.checked);
         const linearSvgIndex = svgParts.length;
         // Pehle wala sab-dikhne wala view: base box hamesha (toggle ON par),
@@ -5053,7 +5067,8 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        if (!isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
+        const showConsolidation = document.getElementById("togConsolidation")?.checked !== false;
+        if (showConsolidation && !isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
           if (consolCache === undefined) {
@@ -5179,7 +5194,8 @@
         }
       }
 
-      for (const d of currentSaved) {
+      // v156: Clean TV mein saved trendline bhi nahi dikhegi.
+      for (const d of cleanTvOn ? [] : currentSaved) {
         if (d.type === "trend" && d.p1 && d.p2) {
           const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p1.time));
           const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(d.p2.time));
@@ -5196,7 +5212,7 @@
         }
       }
 
-      if (state.draftTrendStart) {
+      if (!cleanTvOn && state.draftTrendStart) {
         const xd = chart.timeScale().logicalToCoordinate(findNearestBarIdx(state.draftTrendStart.time));
         const yd = candleSeries.priceToCoordinate(state.draftTrendStart.price);
         if (xd != null && yd != null) {
@@ -5879,7 +5895,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
@@ -6522,8 +6538,12 @@
   if (savedPrefs?.minerviniTech) {
     state.minerviniTech = true;
     document.body.classList.add("minervini-tech-on");
-    document.getElementById("minerviniTechBtn")?.classList.add("min-tech-on");
+    // v156: pehle wale toggle wapas lao taaki OFF par restore ho sake.
+    if (savedPrefs.preMinTechToggles && typeof savedPrefs.preMinTechToggles === "object") {
+      state._preMinTechToggles = savedPrefs.preMinTechToggles;
+    }
   }
+  syncTechButtonStates();
   if (savedPrefs?.drawColor) {
     const colorEl = document.getElementById("drawColorInput");
     if (colorEl) colorEl.value = savedPrefs.drawColor;
@@ -6550,8 +6570,10 @@
   });
 
   if (savedPrefs?.v133Restore && savedPrefs?.cleanTv) document.body.classList.add("clean-tv");
+  syncTechButtonStates();
   document.getElementById("cleanTvBtn")?.addEventListener("click", () => {
     document.body.classList.toggle("clean-tv");
+    syncTechButtonStates();
     saveCurrentViewPrefs();
     // Drawing turant hate/wapas aaye — sirf resize se overlay nahi badalta.
     if (state.analysis) renderCharts(state.analysis);
