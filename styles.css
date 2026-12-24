@@ -3696,3 +3696,33 @@ body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; tr
 }
 #stage2Filters > button:active { transform: scale(.96); }
 @media (prefers-reduced-motion: reduce) { #stage2Filters > button:active { transform: none; } }
+
+/* ===== v155 Tagda Setup: makhan + easy + ek colour =====
+   Sach colour faisla: kala background, gold heading, orange selected/price,
+   hara-laal sirf market upar-neeche ke liye. Baaki rang confusion hai. */
+:root{--bp-bg:#050505;--bp-surface:#111111;--bp-gold:#f5b73c;--bp-orange:#f97316;--bp-text:#f3f4f6;--bp-muted:#a8b0bc}
+html{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+body{background:#050505!important;color:var(--bp-text)}
+/* Hang fix: blur aur hamesha ghumti animation phone ko thakati hai */
+@media (max-width:900px){
+  .topbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(5,5,5,.97)!important}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+.bp-gate-pulse,.bp-pill-shimmer,.quad-pulse{animation:none!important}
+.bp-anim-in{animation-duration:.28s!important}
+/* Screen se bahar ke section browser skip kare — scroll makhan */
+.app-shell .bullopedia-panel,.app-shell .card,.market-tape,.sector-heatmap,.market-breadth{content-visibility:auto;contain-intrinsic-size:auto 320px}
+/* Easy use: bade tap, saaf heading, kam bheed */
+.bullopedia-panel,.card,.market-tape,.sector-heatmap,.market-breadth{border:1px solid rgba(245,183,60,.16)!important;border-radius:16px!important;background:#101010!important}
+.bullopedia-panel h3,.card h3,.market-breadth h3,.sector-heatmap h3{color:var(--bp-gold)!important;font-size:17px!important;letter-spacing:.01em}
+.chip-btn,.bullopedia-tab-btn,button{min-height:42px}
+.hero{padding:14px 4px 8px!important}
+.hero-headline{font-size:26px!important;line-height:1.15!important}
+.hero-sub{color:var(--bp-muted)!important;font-size:14px!important}
+.market-tape{padding:12px 14px!important}
+.feed-stat strong{font-size:14px!important}
+/* Selected hamesha orange — jo chuna, woh dikha */
+.bullopedia-tab-btn.active{background:var(--bp-orange)!important;color:#fff!important;border-color:var(--bp-orange)!important}
+/* Pull-to-refresh indicator */
+.bp-ptr{position:fixed;top:0;left:50%;transform:translate(-50%,-60px);opacity:0;z-index:9999;background:#161616;color:var(--bp-gold);border:1px solid rgba(245,183,60,.45);border-radius:999px;padding:9px 16px;font-size:13px;font-weight:700;pointer-events:none;transition:opacity .18s ease;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

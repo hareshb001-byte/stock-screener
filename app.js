@@ -6229,9 +6229,9 @@
         }
 
         const shardNames = Array.from(shardGroups.keys());
-        for (let i = 0; i < shardNames.length; i += 5) {
+        for (let i = 0; i < shardNames.length; i += 2) { // v155: 5 shard ek saath = phone memory hang, ab 2
           if (state.radarAbort) break;
-          const batchShards = shardNames.slice(i, i + 5);
+          const batchShards = shardNames.slice(i, i + 2);
           await Promise.allSettled(
             batchShards.map(async (sn) => {
               const shard = await fetchShard(sn);
@@ -6239,8 +6239,13 @@
               let sliceStart = performance.now();
               for (const item of items) {
                 // v151: 10ms kaam, phir saans — tap/scroll kabhi atke nahi.
-                if (performance.now() - sliceStart > 10) {
-                  await new Promise((r) => setTimeout(r, 0));
+                if (performance.now() - sliceStart > 8) {
+                  // v155: user scroll/tap kar raha ho toh scan ruk kar saans le —
+                  // hang ki asli wajah yahi thi, UI ko pehle raasta do.
+                  while (Date.now() - (state.lastUserScrollAt || 0) < 400) {
+                    await new Promise((r) => setTimeout(r, 120));
+                  }
+                  await new Promise((r) => setTimeout(r, 16));
                   sliceStart = performance.now();
                 }
                 state.radarScannedCount++;
@@ -6640,7 +6645,7 @@
     }
     maybeAutoScan();
   }, 9000);
-  restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
+  restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 7000)).catch(() => setTimeout(scheduleAutoScan, 7000)); // v155: pehle saved dikhe, scan baad mein
   // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
   let scrollSaveAt = 0;
@@ -6712,4 +6717,41 @@
   if (instantSnap?.scrollY > 40 && Date.now() - (instantSnap.savedAt || 0) < 12 * 60 * 60 * 1000) {
     requestAnimationFrame(() => setTimeout(() => window.scrollTo(0, instantSnap.scrollY), 60));
   }
+
+  // v155 Pull-to-Refresh: upar se kheecho, data fresh — app jaisa.
+  // Chart gesture/scroll se takraye nahi: sirf page ke sabse upar, neeche kheechne par.
+  try {
+    const ptrEl = document.createElement("div");
+    ptrEl.className = "bp-ptr"; ptrEl.textContent = "↓ Kheecho, fresh data aayega";
+    document.body.appendChild(ptrEl);
+    let ptrY = null, ptrDist = 0, ptrBusy = false;
+    document.addEventListener("touchstart", (e) => {
+      ptrY = (window.scrollY <= 0 && e.touches.length === 1) ? e.touches[0].clientY : null;
+      ptrDist = 0;
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (ptrY === null || ptrBusy) return;
+      ptrDist = e.touches[0].clientY - ptrY;
+      if (ptrDist > 10 && window.scrollY <= 0) {
+        ptrEl.style.transform = `translate(-50%, ${Math.min(ptrDist * 0.55, 64)}px)`;
+        ptrEl.style.opacity = "1";
+        ptrEl.textContent = ptrDist > 80 ? "↻ Chhodo, fresh ho jayega" : "↓ Kheecho, fresh data aayega";
+      }
+    }, { passive: true });
+    document.addEventListener("touchend", async () => {
+      const go = ptrY !== null && ptrDist > 80 && !ptrBusy;
+      ptrY = null; ptrDist = 0;
+      if (!go) { ptrEl.style.transform = "translate(-50%,-60px)"; ptrEl.style.opacity = "0"; return; }
+      ptrBusy = true;
+      ptrEl.textContent = "↻ Fresh data aa raha hai…";
+      try { navigator.vibrate?.(15); } catch {}
+      try {
+        await fetchNseLive({ force: true });
+        refreshNearLive(state.symbol);
+        maybeAutoScan();
+        ptrEl.textContent = "✓ Fresh ho gaya";
+      } catch { ptrEl.textContent = "Net slow hai, phir kheecho"; }
+      setTimeout(() => { ptrEl.style.transform = "translate(-50%,-60px)"; ptrEl.style.opacity = "0"; ptrBusy = false; }, 900);
+    }, { passive: true });
+  } catch {}
 })();
