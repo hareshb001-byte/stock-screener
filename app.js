@@ -72,6 +72,7 @@
     priceAnimRaf: 0,
     lastLiveCardRefresh: 0,
     lastUserScrollAt: 0,
+    stage2Filter: "all",
     staticMode: null,
     chartMemCache: new Map(),
     shardMap: null,
@@ -479,6 +480,67 @@
   function setLoading(isLoading) {
     if (chartLoading) chartLoading.classList.toggle("hidden", !isLoading);
   }
+
+  // v148 Instant-open snapshot: app khulte hi saved Stage2/Gate/Breadth/
+  // Heatmap/selected chart turant dikhe, fresh refresh peeche chale.
+  // Pehle sirf Stage2+Nifty strip save hota tha; Gate/Breadth/Heatmap/
+  // selected stock har open par dobara banta tha — isliye time lagta tha.
+  const INSTANT_KEY = "bullopediaInstantV1";
+  let instantSnap = null;
+  try { instantSnap = JSON.parse(localStorage.getItem(INSTANT_KEY) || "null"); } catch {}
+  if (instantSnap && instantSnap.v !== 1) instantSnap = null;
+  let instantTimer = null;
+  function saveInstant(patch = {}) {
+    instantSnap = { ...(instantSnap || {}), ...patch, v: 1, savedAt: patch.savedAt || Date.now() };
+    const attempts = [
+      instantSnap,
+      { ...instantSnap, stage2: (instantSnap.stage2 || []).slice(0, 200) },
+      { ...instantSnap, stage2: (instantSnap.stage2 || []).slice(0, 100), heatmapHtml: "", gateHtml: "" },
+      { v: 1, savedAt: instantSnap.savedAt, symbol: instantSnap.symbol, stage2Filter: instantSnap.stage2Filter, scrollY: instantSnap.scrollY }
+    ];
+    for (const a of attempts) {
+      try { localStorage.setItem(INSTANT_KEY, JSON.stringify(a)); instantSnap = a; return true; } catch {}
+    }
+    return false;
+  }
+  function scheduleInstantSave(patch = {}) {
+    instantSnap = { ...(instantSnap || {}), ...patch, v: 1 };
+    clearTimeout(instantTimer);
+    instantTimer = setTimeout(() => saveInstant({}), 600);
+  }
+  function captureInstantDom() {
+    const gate = document.getElementById("marketGate");
+    const breadth = document.getElementById("marketBreadth");
+    const heat = document.getElementById("heatmapGrid");
+    const patch = { symbol: state.symbol, stage2Filter: state.stage2Filter || "all", scrollY: Math.round(window.scrollY || 0) };
+    if (gate && !gate.hidden && gate.innerHTML.trim()) { patch.gateHtml = gate.innerHTML; patch.gateClass = gate.className; }
+    if (breadth && !breadth.hidden) {
+      const t = (id) => document.getElementById(id)?.textContent || "";
+      const w = (id) => document.getElementById(id)?.style.width || "";
+      if (t("breadthAdv") && t("breadthAdv") !== "--") patch.breadth = {
+        adv: t("breadthAdv"), dec: t("breadthDec"), unch: t("breadthUnch"), ad: t("breadthAD"),
+        source: t("breadthSource"), advW: w("breadthAdvBar"), unchW: w("breadthUnchBar"), decW: w("breadthDecBar")
+      };
+    }
+    if (heat && heat.innerHTML.trim()) patch.heatmapHtml = heat.innerHTML;
+    return patch;
+  }
+  function saveInstantNow() { saveInstant(captureInstantDom()); }
+  const compactBars = (bars, n) => (bars || []).slice(-n).map((b) => [b.time, b.open, b.high, b.low, b.close, b.volume || 0]);
+  const expandBars = (rows) => (rows || []).map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, adjClose: close, volume }));
+  function saveLastChart() {
+    if (!state.fullDailyBars?.length || !state.symbol) return;
+    saveInstant({
+      ...captureInstantDom(),
+      chart: {
+        symbol: state.symbol, meta: state.stockMeta, savedAt: Date.now(),
+        bars: compactBars(state.fullDailyBars, 420),
+        nifty: compactBars(state.nifty10yBars || state.niftyDailyBars, 520)
+      }
+    });
+  }
+  // Persistent storage maango taaki phone browser data jaldi saaf na kare.
+  try { navigator.storage?.persist?.().catch(() => {}); } catch {}
 
   function escapeHtml(str) {
     return String(str ?? "")
@@ -1178,6 +1240,7 @@
       </div>`;
     document.body.classList.toggle("market-gate-closed", reg.tone === "danger");
     updateMarketRegimeTiles();
+    scheduleInstantSave(captureInstantDom());
   }
 
   function buildRegimeSnapshot() {
@@ -1384,8 +1447,11 @@
     };
     requestAnimationFrame(step);
   }
-  function paintStage2(stocks, label) {
-    try { if (stocks?.length) localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: stocks.slice(0, 400), label })); } catch {}
+  function paintStage2(stocks, label, opts = {}) {
+    if (stocks?.length && !opts.restore) {
+      try { localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: stocks.slice(0, 400), label })); } catch {}
+      scheduleInstantSave({ stage2: stocks.slice(0, 400), stage2Label: label || "" });
+    }
     const wrap = document.getElementById("stage2List");
     if (!wrap || !stocks.length) return;
     const badge = document.getElementById("stage2CountBadge");
@@ -1486,6 +1552,8 @@
       wrap.parentNode.insertBefore(chipBar, wrap);
     }
     const applyFilter = (key) => {
+      state.stage2Filter = key;
+      if (!opts.restore) scheduleInstantSave({ stage2Filter: key });
       const f = filters.find(([k]) => k === key) || filters[0];
       let list = stocks.filter(f[2]);
       if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
@@ -1506,7 +1574,7 @@
     chipBar.innerHTML = filters.map(([k, label, fn]) =>
       `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
     chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
-    applyFilter("all");
+    applyFilter(state.stage2Filter || "all");
   }
 
   document.getElementById("toggleStage2Btn")?.addEventListener("click", (e) => {
@@ -1723,6 +1791,7 @@
     wrap.hidden = false;
     if (list[0]) state._topSector = { name: list[0]._baseName, score: list[0]._scoreNum, rs: list[0].rs3m || "" };
     updateMarketRegimeTiles();
+    scheduleInstantSave(captureInstantDom());
     grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
       tile.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
@@ -2215,6 +2284,7 @@
     showAnalyzerView();
     state.symbol = meta.symbol;
     state.stockMeta = meta;
+    scheduleInstantSave({ symbol: meta.symbol });
     state.draftTrendStart = null;
     if (searchInput) searchInput.value = "";
     if (scrollToChart) searchInput?.blur();
@@ -2568,6 +2638,7 @@
     const bar = (id, n) => { const b = document.getElementById(id); if (b) b.style.width = (n / total * 100).toFixed(1) + "%"; };
     bar("breadthAdvBar", adv); bar("breadthUnchBar", unch); bar("breadthDecBar", dec);
     updateMarketRegimeTiles();
+    scheduleInstantSave(captureInstantDom());
   }
 
   // Naya NSE snapshot aate hi list ke price turant badlo — pura scan
@@ -3122,9 +3193,10 @@
     syncBullopediaIntelligence();
   }
 
-  async function loadAndAnalyze(symbol, { refresh = false } = {}) {
+  async function loadAndAnalyze(symbol, { refresh = false, silent = false } = {}) {
     showAlert("");
-    setLoading(true);
+    // Saved chart pehle se dikh raha ho toh loader se block mat karo.
+    if (!silent) setLoading(true);
     if (state.liveQuote?.symbol !== symbol) {
       state.liveQuote = null;
       state.liveError = "";
@@ -3182,6 +3254,7 @@
         state.studyIndex = preservedIndex === -1 ? stockRes.bars.length - 1 : preservedIndex;
       }
       runStudySlice();
+      saveLastChart();
       // Overlay the near-live session candle on the daily history, then
       // keep polling every 15 seconds while the market is open.
       scheduleNearLivePolling();
@@ -3193,7 +3266,7 @@
     } finally {
       state.refreshing = false;
       renderFeedDiagnostics();
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -6170,7 +6243,9 @@
   if (footerYearEl) footerYearEl.textContent = String(new Date().getFullYear());
 
   const initParams = new URLSearchParams(window.location.search);
-  const urlSym = (initParams.get("symbol") || "TRENT").trim().toUpperCase();
+  const savedSym = String(instantSnap?.symbol || "").replace(/\.NS$/, "");
+  const urlSym = (initParams.get("symbol") || savedSym || "TRENT").trim().toUpperCase();
+  if (instantSnap?.stage2Filter) state.stage2Filter = instantSnap.stage2Filter;
   if (initParams.get("symbol")) document.body.classList.add("stock-mode");
   const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
   state.symbol = bootSym;
@@ -6188,7 +6263,38 @@
       if (r && savedStrip.r) r.textContent = savedStrip.r;
     }
     const savedStage2 = JSON.parse(localStorage.getItem("bullopediaStage2Cache") || "null");
-    if (savedStage2?.stocks?.length) paintStage2(savedStage2.stocks, savedStage2.label || "");
+    const instantStage2 = instantSnap?.stage2?.length ? instantSnap.stage2 : savedStage2?.stocks;
+    if (instantStage2?.length) {
+      const when = instantSnap?.savedAt ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(instantSnap.savedAt)) : "";
+      paintStage2(instantStage2, (instantSnap?.stage2Label || savedStage2?.label || "") + (when ? " · saved " + when + " IST, fresh peeche aa raha hai" : ""), { restore: true });
+    }
+    // Gate / Breadth / Heatmap saved wala turant, fresh peeche se badlega.
+    if (instantSnap?.gateHtml) {
+      const gate = document.getElementById("marketGate");
+      if (gate) { gate.className = instantSnap.gateClass || "market-gate"; gate.innerHTML = instantSnap.gateHtml; gate.hidden = false; }
+    }
+    if (instantSnap?.breadth) {
+      const b = instantSnap.breadth, el = document.getElementById("marketBreadth");
+      const set = (id, v) => { const n = document.getElementById(id); if (n && v) n.textContent = v; };
+      const bar = (id, v) => { const n = document.getElementById(id); if (n && v) n.style.width = v; };
+      set("breadthAdv", b.adv); set("breadthDec", b.dec); set("breadthUnch", b.unch); set("breadthAD", b.ad);
+      set("breadthSource", (b.source || "") + " · saved, fresh aa raha hai");
+      bar("breadthAdvBar", b.advW); bar("breadthUnchBar", b.unchW); bar("breadthDecBar", b.decW);
+      if (el) el.hidden = false;
+    }
+    if (instantSnap?.heatmapHtml) {
+      const grid = document.getElementById("heatmapGrid");
+      const wrap = document.getElementById("sectorHeatmap");
+      if (grid && wrap) {
+        grid.innerHTML = instantSnap.heatmapHtml; wrap.hidden = false;
+        grid.querySelectorAll("[data-heat-sector]").forEach((tile) => {
+          tile.addEventListener("click", () => {
+            window.dispatchEvent(new CustomEvent("bullopedia:openSector", { detail: { sector: tile.dataset.heatSector } }));
+            document.getElementById("bullopediaIntelligencePanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      }
+    }
   } catch {}
   const whenIdle = (fn, timeout) => {
     if ("requestIdleCallback" in window) requestIdleCallback(fn, { timeout });
@@ -6212,7 +6318,13 @@
   restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 4000)).catch(() => setTimeout(scheduleAutoScan, 4000));
   // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
-  window.addEventListener("scroll", () => { state.lastUserScrollAt = Date.now(); }, { passive: true });
+  let scrollSaveAt = 0;
+  window.addEventListener("scroll", () => {
+    state.lastUserScrollAt = Date.now();
+    if (Date.now() - scrollSaveAt > 1500) { scrollSaveAt = Date.now(); scheduleInstantSave({ scrollY: Math.round(window.scrollY || 0), symbol: state.symbol }); }
+  }, { passive: true });
+  window.addEventListener("pagehide", saveInstantNow);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveInstantNow(); });
   setInterval(maybeAutoScan, 2 * 60 * 1000);
   fetchNseLive();
   setInterval(() => { if (getIstClock().regularHours && !document.hidden && !navigator.connection?.saveData) fetchNseLive(); }, 2 * 60 * 1000);
@@ -6257,5 +6369,22 @@
         .forEach((el, i) => { if (i < 12) { el.style.setProperty("--bp-d", (i * 45) + "ms"); el.classList.add("bp-anim-in"); } });
     });
   }
-  loadAndAnalyze(bootSym);
+  // Saved selected chart turant paint, fresh data peeche silently.
+  let instantChartShown = false;
+  try {
+    const ch = instantSnap?.chart;
+    if (ch?.symbol === bootSym && ch.bars?.length > 60) {
+      state.stockMeta = ch.meta || state.stockMeta;
+      state.fullDailyBars = expandBars(ch.bars);
+      if (ch.nifty?.length > 60) state.niftyDailyBars = expandBars(ch.nifty);
+      state.studyIndex = state.fullDailyBars.length - 1;
+      runStudySlice();
+      instantChartShown = Boolean(state.analysis);
+      if (instantChartShown) setLoading(false);
+    }
+  } catch {}
+  loadAndAnalyze(bootSym, { silent: instantChartShown });
+  if (instantSnap?.scrollY > 40 && Date.now() - (instantSnap.savedAt || 0) < 12 * 60 * 60 * 1000) {
+    requestAnimationFrame(() => setTimeout(() => window.scrollTo(0, instantSnap.scrollY), 60));
+  }
 })();
