@@ -2397,6 +2397,26 @@
         } catch {}
       }
 
+      // Naya IPO shard mein nahi hota (GUJVICTORY jaisa) — bahar se
+      // daily history laakar chart banao, khaali mat chhodo.
+      try {
+        const toD = new Date().toISOString().slice(0, 10);
+        const fromD = new Date(Date.now() - 550 * 864e5).toISOString().slice(0, 10);
+        const tRes = await fetch(`https://api.tejhq.dev/v1/ohlcv/nse/${encodeURIComponent(cleanSym)}?from=${fromD}&to=${toD}`);
+        if (tRes.ok) {
+          const tJson = await tRes.json();
+          const tBars = (tJson?.data || []).map((r) => ({
+            time: r.date, open: Number(r.open), high: Number(r.high),
+            low: Number(r.low), close: Number(r.close), volume: Number(r.volume || 0)
+          })).filter((r) => r.time && isFinite(r.close) && r.close > 0);
+          if (tBars.length >= 2) {
+            const parsed = { bars: tBars, meta: { symbol: cleanSym }, dataSource: "NSE history (naya IPO fallback)" };
+            state.chartMemCache.set(key, parsed);
+            return parsed;
+          }
+        }
+      } catch {}
+
       const enc = encodeURIComponent(cleanSym);
       const cacheBuster = refresh ? `&refresh=${Date.now()}` : "";
       const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false&events=div,splits${cacheBuster}`;
@@ -3870,7 +3890,7 @@
       fetchChartBars(symbol, "10y", { refresh }),
       benchmarkBars ? Promise.resolve(benchmarkBars) : ensureNiftyBars("10y", { refresh })
     ]);
-    if (!Array.isArray(parsed?.bars) || parsed.bars.length < 25) throw new Error("Not enough daily price history is available.");
+    if (!Array.isArray(parsed?.bars) || parsed.bars.length < 2) throw new Error("Not enough daily price history is available.");
     const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
       ...meta,
       symbol,

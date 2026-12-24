@@ -409,8 +409,8 @@
   }
 
   function analyzeMinervini(bars, niftyBars, metaInfo = {}) {
-    if (!bars || bars.length < 25) {
-      throw new Error("Insufficient historical bars returned (need at least 25 trading days).");
+    if (!bars || bars.length < 2) {
+      throw new Error("Insufficient historical bars returned (need at least 2 trading days).");
     }
 
     const closes = bars.map((b) => b.close);
