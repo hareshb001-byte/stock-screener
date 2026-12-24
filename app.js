@@ -228,7 +228,9 @@
         qualifiedOnly: Boolean(radarQualifiedOnly?.checked),
         signalFilter: radarSignalFilter?.value || "ALL",
         patternFilter: radarPatternFilter?.value || "ALL",
-        savedAt: new Date().toISOString()
+        savedAt: new Date().toISOString(),
+        dataVersion: 153,
+        nseSnapshotAt: state.nseLive?.updatedAt || ""
       };
 
       await new Promise((resolve, reject) => {
@@ -1716,6 +1718,7 @@
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
+        _barDate: bars[n - 1].time,
         score: Math.round(((r.passedCount || 0) * 10 + (r.rs?.rsScore || 0)
           + (r.vcp?.detected ? 15 : 0)
           + ((r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5) ? 25 : 0)
@@ -1733,9 +1736,10 @@
       }
       for (const s of out) {
         const q = quotes.get(s.s + ".NS");
-        if (q && q.changePct != null) { s.p = Math.round(q.changePct * 100) / 100; s.c = q.price; }
+        if (q && q.changePct != null && (!q.sessionDate || q.sessionDate >= s._barDate)) { s.p = Math.round(q.changePct * 100) / 100; s.c = q.price; }
       }
     } catch {}
+    for (const s of out) delete s._barDate;
     out.sort((x, y) => y.p - x.p);
     if (out.length) {
       const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
@@ -2592,6 +2596,22 @@
     }
     return ageMs < 4 * 24 * 60 * 60 * 1000;
   }
+  // v153 data accuracy: market band/weekend par snapshot "live" nahi hota,
+  // par wohi aakhri official close hai. Shard ki aadhi candle (sirf open)
+  // par scan chalega toh Stage 2/RS/TT/pivot galat banege — isliye close
+  // snapshot scan par hamesha lagega, jab tak woh latest close hai.
+  // Purana snapshot nayi shard candle ko overwrite nahi karega: bar sirf
+  // same-date par replace ya newer-date par append hota hai (neeche).
+  function nseSnapshotUsableForScan() {
+    if (!state.nseLive?.quotes || !Object.keys(state.nseLive.quotes).length) return false;
+    if (getIstClock().regularHours) return nseLiveIsFresh();
+    const ageMs = nseLiveAgeMs();
+    return Number.isFinite(ageMs) && ageMs >= -60 * 60 * 1000 && ageMs < 7 * 24 * 60 * 60 * 1000;
+  }
+  function nseLiveSessionDate() {
+    const t = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
+    return Number.isFinite(t) ? istDateFromEpochSeconds(t / 1000) : "";
+  }
   function nseLiveWhenText() {
     const t = new Date(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
     if (!Number.isFinite(t.getTime())) return "";
@@ -2718,7 +2738,14 @@
       if (Array.isArray(bars) && bars.length && q.sessionDate) {
         const last = bars[bars.length - 1];
         if (last.time === q.sessionDate) {
-          if (last.close !== q.price) { last.close = q.price; last.high = Math.max(last.high || q.price, q.price); last.low = Math.min(last.low || q.price, q.price); changed = true; }
+          const nb = q.bars?.[0];
+          // Aadhi shard candle ko poori official candle se badlo —
+          // open/high/low/close/volume sab, sirf close nahi.
+          if (nb && (last.open !== nb.open || last.high !== nb.high || last.low !== nb.low || last.close !== nb.close || (last.volume || 0) !== (nb.volume || 0))) {
+            last.open = nb.open; last.high = nb.high; last.low = nb.low;
+            last.close = nb.close; last.adjClose = nb.close; last.volume = nb.volume || 0;
+            r.lastBar = last; changed = true;
+          } else if (!nb && last.close !== q.price) { last.close = q.price; last.high = Math.max(last.high || q.price, q.price); last.low = Math.min(last.low || q.price, q.price); changed = true; }
         } else if (q.sessionDate > last.time && q.bars?.[0]) {
           bars.push(q.bars[0]); r.lastBar = q.bars[0]; changed = true;
         }
@@ -2828,7 +2855,13 @@
   // Breadth/Heatmap bhi wapas NSE official fresh par aa jate hain.
   function applyNseLiveToRows() {
     const quotes = state.nseLive?.quotes;
-    if (!quotes || !getIstClock().regularHours || !nseLiveIsFresh()) return;
+    if (!quotes || !nseSnapshotUsableForScan()) return;
+    // Snapshot scan ki aakhri candle se purana ho toh price mat badlo.
+    const radarLastDate = (state.radarResults || []).reduce((m, r) => {
+      const d = r._bars?.[r._bars.length - 1]?.time || r.lastBar?.time || "";
+      return d > m ? d : m;
+    }, "");
+    if (radarLastDate && nseLiveSessionDate() < radarLastDate) return;
     document.querySelectorAll("[data-stage2-symbol]").forEach((row) => {
       const q = quotes[row.dataset.stage2Symbol];
       if (!Array.isArray(q) || !(q[0] > 0)) return;
@@ -2891,7 +2924,7 @@
   // returns, for symbols present in the fresh NSE snapshot.
   function nseLiveQuotes(symbols) {
     const out = new Map();
-    if (!nseLiveIsFresh() || !getIstClock().regularHours) return out;
+    if (!nseSnapshotUsableForScan()) return out;
     const sessionDate = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
     for (const symbol of symbols) {
       const base = String(symbol || "").replace(/\.(NS|BO)$/, "");
@@ -6152,27 +6185,31 @@
       renderRadarTable();
 
       const isStatic = await detectBackendMode();
-      // Market hours: overlay today's live bar on every stock before scanning,
-      // so breakouts are caught intraday, not only after close.
+      // Overlay official candle on every stock before scanning: market
+      // hours mein live bar (breakout intraday pakde), band market/
+      // weekend mein aakhri NSE close candle — shard ki aadhi candle
+      // (sirf open price) par Stage 2/RS/TT/pivot galat banta tha.
       let liveQuotes = new Map();
-      if (getIstClock().regularHours) {
-        try {
-          const symbols = targets.map((t) => t.symbol);
-          await fetchNseLive({ skipTvFallback: true });
-          nseLiveQuotes(symbols).forEach((q, sym) => liveQuotes.set(sym, q));
-          const nseCount = liveQuotes.size;
+      try {
+        const symbols = targets.map((t) => t.symbol);
+        await fetchNseLive({ skipTvFallback: true });
+        nseLiveQuotes(symbols).forEach((q, sym) => liveQuotes.set(sym, q));
+        const nseCount = liveQuotes.size;
+        if (getIstClock().regularHours) {
           const missing = symbols.filter((s) => !liveQuotes.has(s));
           for (let i = 0; i < missing.length; i += 500) {
             const batch = await fetchTradingViewQuotes(missing.slice(i, i + 500));
             batch.forEach((q, sym) => liveQuotes.set(sym, q));
           }
-          if (statusTextEl && liveQuotes.size) {
-            statusTextEl.textContent = nseCount
+        }
+        if (statusTextEl && liveQuotes.size) {
+          statusTextEl.textContent = getIstClock().regularHours
+            ? (nseCount
               ? `Live market scan · ${liveQuotes.size} stocks ka fresh price (${nseCount} NSE official fresh · ${nseLiveWhenText()})`
-              : `Live market scan · ${liveQuotes.size} stocks ka fresh price TradingView se (NSE official purana · ${nseLiveWhenText()})`;
-          }
-        } catch {}
-      }
+              : `Live market scan · ${liveQuotes.size} stocks ka fresh price TradingView se (NSE official purana · ${nseLiveWhenText()})`)
+            : `Close scan · ${nseCount} stocks par NSE official close candle · ${nseLiveWhenText()}`;
+        }
+      } catch {}
       if (isStatic) {
         const sMap = await ensureShardMap();
         const shardGroups = new Map();
@@ -6305,6 +6342,13 @@
     const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
     if (istDay(saved) !== istDay(new Date())) return true;
     if (getIstClock().regularHours && Date.now() - saved.getTime() > 15 * 60 * 1000) return true;
+    // v153: purana saved scan aadhi shard candle par bana tha — ek baar
+    // naya close-candle scan chalao. Close ke baad naya NSE snapshot aaya
+    // ho aur scan usse pehle ka ho toh bhi rescan.
+    if ((meta.dataVersion || 0) < 153) return true;
+    const snapAt = Date.parse(state.nseLive?.updatedAt || "");
+    if (!getIstClock().regularHours && Number.isFinite(snapAt) && snapAt > saved.getTime()
+      && meta.nseSnapshotAt !== state.nseLive.updatedAt) return true;
     return false;
   }
 
