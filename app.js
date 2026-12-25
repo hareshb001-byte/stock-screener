@@ -1497,7 +1497,7 @@
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
-      const status = st.mt ? "MOTHER TIGHT" : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
+      const status = st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
       const tone = st.mt || st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
       return `
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
@@ -1593,7 +1593,17 @@
       const f = filters.find(([k]) => k === key) || filters[0];
       let list = stocks.filter(f[2]);
       if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
-      if (key === "mothertight") list = [...list].sort((a, b) => (b.mtScore || 0) - (a.mtScore || 0));
+      if (key === "mothertight") {
+        // Fresh-first: aaj ka breakout, phir Ready (trigger ke sabse paas),
+        // phir 1-4 din purana breakout, phir Ban raha hai.
+        const rank = (s) => s.mtStatus === "Breakout" && (s.mtAge ?? 9) === 0 ? 0
+          : s.mtStatus === "Ready" ? 1
+          : s.mtStatus === "Breakout" ? 2 : 3;
+        list = [...list].sort((a, b) => rank(a) - rank(b)
+          || (a.mtAge ?? 0) - (b.mtAge ?? 0)
+          || (b.mtDist ?? -99) - (a.mtDist ?? -99)
+          || (b.mtScore || 0) - (a.mtScore || 0));
+      }
       chipBar.querySelectorAll("button").forEach((b) => {
         const active = b.dataset.filter === key;
         // v154: .chip-btn ka background !important hai, inline style dab jata tha
@@ -1734,16 +1744,18 @@
         base: r.baseCount?.number ?? null,
         pocket: r.indicators?.current?.pocketPivots ?? 0,
         buy: !!r.buySell?.buy?.allowed,
-        mt: !!(mtFound && (r.passedCount ?? 0) >= 6),
+        mt: !!(mtFound?.fresh && (r.passedCount ?? 0) >= 6),
         mtScore: mtFound ? mtFound.score : null,
         mtStatus: mtFound ? mtFound.status : null,
+        mtAge: mtFound ? mtFound.breakoutAge : null,
+        mtDist: mtFound ? Math.round(mtFound.distToTriggerPct * 10) / 10 : null,
         tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
         _barDate: bars[n - 1].time,
         score: Math.round(((r.passedCount || 0) * 10 + (r.rs?.rsScore || 0)
-          + (r.vcp?.detected ? 15 : 0) + (mtFound ? 12 : 0)
+          + (r.vcp?.detected ? 15 : 0) + (mtFound?.fresh ? 12 : 0)
           + ((r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5) ? 25 : 0)
           - Math.abs(r.distFromPivotPct ?? 10) * 2
           + ((state.sectorScoreMap?.get(extractSectorName(r)) || 0) / 2)) * 10) / 10
@@ -2769,7 +2781,7 @@
             last.close = nb.close; last.adjClose = nb.close; last.volume = nb.volume || 0;
             r.lastBar = last; changed = true;
           } else if (!nb && last.close !== q.price) { last.close = q.price; last.high = Math.max(last.high || q.price, q.price); last.low = Math.min(last.low || q.price, q.price); changed = true; }
-        } else if (q.sessionDate > last.time && q.bars?.[0]) {
+        } else if (q.sessionDate > last.time && q.bars?.[0] && !sameCandle(last, q.bars[0])) {
           bars.push(q.bars[0]); r.lastBar = q.bars[0]; changed = true;
         }
       }
@@ -3087,6 +3099,9 @@
     const byDate = new Map(existingBars.map((bar) => [bar.time, { ...bar }]));
     for (const live of liveBars) {
       const existing = byDate.get(live.time);
+      if (!existing && sameCandle(existingBars[existingBars.length - 1], live)) {
+        continue; // holiday duplicate — wahi candle nayi date se aayi hai
+      }
       if (!existing) {
         byDate.set(live.time, { ...live });
       } else {
@@ -3677,8 +3692,24 @@
   // phir tight range ke high ke upar breakout. Mother Candle se farak:
   // yahan tight range ka high hi trigger hai, mother ka high baad ki
   // manzil — isliye risk chhota rehta hai.
-  function detectMotherTight(bars) {
-    if (!Array.isArray(bars) || bars.length < 4) return null;
+  // Band-market/holiday snapshot kabhi pichhle session ki candle nayi
+  // date se dobara bhej deta hai (25 Dec wala case). OHLCV bilkul same
+  // ho toh woh naya session nahi, wahi candle hai — dobara mat jodo.
+  function sameCandle(a, b) {
+    return Boolean(a && b && (a.volume || 0) > 0
+      && a.open === b.open && a.high === b.high && a.low === b.low
+      && a.close === b.close && (a.volume || 0) === (b.volume || 0));
+  }
+  function detectMotherTight(rawBars) {
+    if (!Array.isArray(rawBars) || rawBars.length < 4) return null;
+    // Duplicate session candle hatao, par chart index asli rakho.
+    const bars = [];
+    const origIndex = [];
+    rawBars.forEach((b, idx) => {
+      if (bars.length && sameCandle(bars[bars.length - 1], b)) return;
+      bars.push(b); origIndex.push(idx);
+    });
+    if (bars.length < 4) return null;
     const n = bars.length;
     let best = null;
     for (let i = Math.max(0, n - 28); i <= n - 4; i++) {
@@ -3711,15 +3742,36 @@
       if (!breakout && !stillTight) continue; // purana setup, ab kaam ka nahi
       if (!breakout && last.close < lo) continue;
       const distToTriggerPct = hi > 0 ? ((last.close - hi) / hi) * 100 : 0;
-      const status = breakout ? "Breakout" : (distToTriggerPct >= -5 ? "Ready" : "Ban raha hai");
+      // v158 fresh rule: breakout ke baad koi close trigger ke neeche =
+      // setup fail/khatm. Breakout 5 session se purana ya trigger se 8%
+      // se zyada extended = purana, fresh list mein nahi aayega.
+      const breakoutIndex = breakout ? end + 1 : null;
+      const breakoutAge = breakout ? (n - 1 - breakoutIndex) : null;
+      const invalidated = breakout
+        && bars.slice(breakoutIndex + 1).some((x) => x.close < hi);
+      const extended = breakout && distToTriggerPct > 8;
+      const fresh = !breakout || (!invalidated && !extended && breakoutAge <= 4);
+      const status = invalidated ? "Fail"
+        : breakout && !fresh ? "Purana Breakout"
+        : breakout ? "Breakout"
+        : (distToTriggerPct >= -5 ? "Ready" : "Ban raha hai");
       const score = Math.round(Math.max(0, Math.min(100,
-        45 + tightCount * 5 + (volDry ? 12 : 0) + (breakout ? 15 : 0)
-        - tightRangePct * 1.6 + Math.min(12, motherRangePct))));
-      const cand = { mother: m, motherIndex: i, tightStart: i + 1, tightEnd: end,
+        45 + tightCount * 5 + (volDry ? 12 : 0) + (breakout && fresh ? 15 : 0)
+        - tightRangePct * 1.6 + Math.min(12, motherRangePct)
+        - (breakoutAge ? breakoutAge * 3 : 0))));
+      const cand = { mother: m, motherIndex: origIndex[i],
+        tightStart: origIndex[i + 1], tightEnd: origIndex[end],
         tightCount, tightHigh: hi, tightLow: lo, tightRangePct,
-        motherRangePct, volDry, breakout, status, score,
+        motherRangePct, volDry, breakout, breakoutAge, invalidated,
+        extended, fresh, status, score,
         trigger: hi, stop: lo, riskPct: tightRangePct, distToTriggerPct };
-      if (!best || cand.score > best.score) best = cand;
+      // Fresh setup hamesha purane/fail se upar; phir naya tight-end,
+      // phir score — purana high-score fresh ko daba nahi sakta.
+      const better = !best
+        || (cand.fresh && !best.fresh)
+        || (cand.fresh === best.fresh && cand.tightEnd > best.tightEnd)
+        || (cand.fresh === best.fresh && cand.tightEnd === best.tightEnd && cand.score > best.score);
+      if (better) best = cand;
     }
     return best;
   }
@@ -3870,7 +3922,7 @@
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if (motherTight && !below50) pick = { title: "Mother Tight", href: "learn.html?v=157#ch-mother-tight",
+    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=158#ch-mother-tight",
       text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Trigger ₹${motherTight.trigger.toFixed(1)} ke upar volume ke saath, stop tight low ₹${motherTight.stop.toFixed(1)} ke neeche. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
@@ -3895,7 +3947,7 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
-    if (motherTight && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle, range ${motherTight.tightRangePct.toFixed(1)}% — trigger ₹${motherTight.trigger.toFixed(1)}, status ${motherTight.status}.`, "learn.html?v=157#ch-mother-tight");
+    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle, range ${motherTight.tightRangePct.toFixed(1)}% — trigger ₹${motherTight.trigger.toFixed(1)}, status ${motherTight.status}.`, "learn.html?v=158#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
     if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
@@ -3932,7 +3984,7 @@
       { k: "Trend Template", v: a.passedCount + " / 8", c: a.allTrendPass ? "var(--green)" : "var(--amber)" },
       { k: "Stage", v: a.stage?.name || "--", c: "var(--text)" },
       { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" },
-      { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · ${mtVerdict.tightRangePct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict ? "var(--green)" : "var(--text)" }
+      { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · ${mtVerdict.tightRangePct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict?.fresh ? "var(--green)" : "var(--text)" }
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
     renderEarnings(a.symbol);
@@ -5132,8 +5184,9 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        const mtForChart = (!isWeekly && !isMonthly && !isYearly)
+        const mtRawForChart = (!isWeekly && !isMonthly && !isYearly)
           ? (motherTightCache !== undefined ? motherTightCache : (motherTightCache = detectMotherTight(displayBars))) : null;
+        const mtForChart = mtRawForChart?.fresh ? mtRawForChart : null;
         const showMotherTight = document.getElementById("togMotherTight")?.checked !== false;
         // Mother Tight zyada khaas pehchan hai — usi ka box, Consolidation
         // dohra box nahi banayega.
@@ -5204,8 +5257,9 @@
       // box + chhota label. Default ON, Clean TV mein chhupa, Daily only.
       if (!cleanTvOn && !isWeekly && !isMonthly && !isYearly
           && document.getElementById("togMotherTight")?.checked !== false) {
-        const mt = motherTightCache !== undefined ? motherTightCache
+        const mtRaw = motherTightCache !== undefined ? motherTightCache
           : (motherTightCache = detectMotherTight(displayBars));
+        const mt = mtRaw?.fresh ? mtRaw : null;
         if (mt) {
           const tx1 = chart.timeScale().logicalToCoordinate(mt.tightStart);
           const tx2 = chart.timeScale().logicalToCoordinate(mt.tightEnd);
@@ -6373,7 +6427,8 @@
                     const liveBar = live.bars[0];
                     const lastIdx = parsed.bars.length - 1;
                     if (parsed.bars[lastIdx]?.time === liveBar.time) parsed.bars[lastIdx] = liveBar;
-                    else if (!parsed.bars[lastIdx] || liveBar.time > parsed.bars[lastIdx].time) parsed.bars.push(liveBar);
+                    else if ((!parsed.bars[lastIdx] || liveBar.time > parsed.bars[lastIdx].time)
+                      && !sameCandle(parsed.bars[lastIdx], liveBar)) parsed.bars.push(liveBar);
                   }
                   const analysis = window.MinerviniEngine.analyzeMinervini(parsed.bars, niftyBars, {
                     symbol: item.symbol,
