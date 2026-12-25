@@ -1022,7 +1022,7 @@
     <div class="anim-head"><h3>Chart Lesson · Mother Tight Sequence</h3><button class="anim-play" type="button">▶ Chalao</button></div>
     <svg class="anim-svg" viewBox="0 0 360 190" role="img" aria-label="Mother Tight sequence chart lesson"><line x1="16" y1="45" x2="344" y2="45" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="85" x2="344" y2="85" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="125" x2="344" y2="125" stroke="rgba(255,255,255,.06)"/><line x1="16" y1="165" x2="344" y2="165" stroke="rgba(255,255,255,.06)"/>
       <rect class="lbl" style="--d:1.6s" x="150" y="58" width="112" height="46" rx="8" fill="rgba(45,212,191,.06)" stroke="#2dd4bf" stroke-dasharray="5 4"/>
-      <line class="lbl" style="--d:1.7s" x1="150" y1="58" x2="340" y2="58" stroke="rgba(45,212,191,.75)" stroke-dasharray="6 4"/>
+      <line class="lbl" style="--d:1.7s" x1="96" y1="36" x2="340" y2="36" stroke="rgba(251,191,36,.85)" stroke-dasharray="6 4"/>
       <g class="candle" style="--d:.25s"><line x1="52" y1="104" x2="52" y2="140" stroke="#089981" stroke-width="2"/><rect x="42" y="112" width="20" height="20" rx="2" fill="#089981"/></g>
       <g class="candle" style="--d:.6s"><line x1="108" y1="36" x2="108" y2="132" stroke="#fbbf24" stroke-width="2.5"/><rect x="96" y="52" width="24" height="64" rx="2" fill="#089981"/></g>
       <g class="candle" style="--d:1.05s"><line x1="168" y1="62" x2="168" y2="100" stroke="#f23645" stroke-width="2"/><rect x="159" y="70" width="18" height="20" rx="2" fill="#f23645"/></g>
@@ -1031,13 +1031,13 @@
       <g class="candle" style="--d:2.15s"><line x1="300" y1="20" x2="300" y2="88" stroke="#089981" stroke-width="2.5"/><rect x="288" y="30" width="24" height="44" rx="2" fill="#089981"/></g>
       <text class="lbl" style="--d:.9s" x="108" y="152" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="800">1. Mother candle</text>
       <text class="lbl" style="--d:1.8s" x="206" y="126" text-anchor="middle" fill="#2dd4bf" font-size="12.5" font-weight="800">2. Tight range</text>
-      <text class="lbl" style="--d:2.5s" x="302" y="108" text-anchor="middle" fill="#fb923c" font-size="12.5" font-weight="800">3. Trigger ke upar breakout</text>
+      <text class="lbl" style="--d:2.5s" x="302" y="108" text-anchor="middle" fill="#fb923c" font-size="12.5" font-weight="800">3. Mother high ke upar breakout</text>
     </svg>
-    <ul class="anim-cap"><li style="--d:.8s"><b>1.</b> Pehle ek <b>badi mother candle</b> — range bada, taakat ka saboot.</li><li style="--d:1.7s"><b>2.</b> Phir 3 ya zyada chhoti candles uske <b>andar tight range</b> mein — volume sookhta hai, bechne wale thak jate hain.</li><li style="--d:2.5s"><b>3.</b> Tight range ke <b>high (trigger) ke upar</b> volume ke saath breakout = entry ki jagah, stop tight low ke neeche — risk chhota.</li></ul>
+    <ul class="anim-cap"><li style="--d:.8s"><b>1.</b> Pehle ek <b>badi mother candle</b> — range bada, taakat ka saboot.</li><li style="--d:1.7s"><b>2.</b> Phir 3 ya zyada chhoti candles uske <b>andar tight range</b> mein — volume sookhta hai, bechne wale thak jate hain.</li><li style="--d:2.5s"><b>3.</b> <b>Mother candle ke high ke upar</b> volume ke saath breakout = Minervini entry, stop tight range ke low ke neeche, par entry se 8% se zyada neeche kabhi nahi.</li></ul>
   </div>
   <div class="card">
-    <p><strong>Logic:</strong> Mother Candle se farak ye hai — wahan mother ke high ka intezaar hota hai, Mother Tight mein tight range ka high hi trigger hai. Isliye stop paas aur risk chhota rehta hai. PRISMOYO jaisa example: badi candle, phir 3 din tight range, phir breakout.</p>
-    <p class="rule">Mother candle → tight range → trigger ke upar breakout. Stop lagao, haath hatao.</p>
+    <p><strong>Logic:</strong> Entry mother candle ke high par hai — wahi Minervini pivot hai. Tight range stop ko paas rakhti hai: stop tight low ke neeche, aur Minervini cap ke hisaab se entry se 8% se zyada neeche kabhi nahi. PRISMOYO jaisa example: badi candle, phir 3 din tight range, phir mother high ke upar breakout.</p>
+    <p class="rule">Mother candle → tight range → mother high ke upar entry. Stop tight low ke neeche, risk 8% ke andar. Stop lagao, haath hatao.</p>
     <ul><li>Tight range ka low toot jaye toh setup fail — ruk jao</li>
     <li>Ek stop-out matlab system kharab nahi, ye shot lene ki keemat hai</li>
     <li>Market Gate, strong sector aur RS bhi check karo — akela setup kaafi nahi</li>
@@ -1522,11 +1522,11 @@
         miss:['Mother candle ke beech mein entry','Inside low tootne par bhi rukna'],
         q:'Mother Candle setup mein entry kahan hai?',o:['Mother candle ke low par','Mother candle ke high ke upar breakout par','Bina dekhe agle din'],a:1,
         why:'Sahi — high paar hona hi taakat ka saboot hai.'},
-      'ch-mother-tight':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Badi mother candle bani hai?','Uske andar 3+ tight candles hain?','Trigger (tight high) paas hai, risk chhota hai?'],
-        take:['Tight range ka high hi trigger hai','Stop tight low ke neeche, risk chhota','Stop lagao, haath hatao'],
+      'ch-mother-tight':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Badi mother candle bani hai?','Uske andar 3+ tight candles hain?','Mother high paas hai, stop tak risk 8% ke andar hai?'],
+        take:['Entry mother candle ke high ke upar','Stop tight low ke neeche, risk 8% ke andar','Stop lagao, haath hatao'],
         miss:['Tight range ke beech mein entry','Low tootne par bhi rukna','Extended breakout chase karna'],
-        q:'Mother Tight mein entry kahan hai?',o:['Mother candle ke low par','Tight range ke high ke upar breakout par','Bina dekhe agle din'],a:1,
-        why:'Sahi — trigger paar hona hi taakat ka saboot hai.'},
+        q:'Mother Tight mein entry kahan hai?',o:['Mother candle ke low par','Mother candle ke high ke upar breakout par','Bina dekhe agle din'],a:1,
+        why:'Sahi — mother high paar hona hi Minervini entry hai, stop tight low ke neeche aur 8% cap ke andar.'},
       'ch-supply-zone':{m:'Module 1 · Chart Basics',lv:'Beginner',look:['Purana high / supply zone kahan hai?','Zone ke paas tightness bani hai?','Zone ke upar band + retest hua?'],
         take:['Zone ke neeche entry jaldbazi hai','Supply absorb ho tabhi breakout pakka','Retest par zone support bane'],
         miss:['Zone se rejection par bhi khareedna','Breakout fail hone par ummeed mein baithna'],

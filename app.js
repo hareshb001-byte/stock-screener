@@ -1504,7 +1504,7 @@
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1749,6 +1749,9 @@
         mtStatus: mtFound ? mtFound.status : null,
         mtAge: mtFound ? mtFound.breakoutAge : null,
         mtDist: mtFound ? Math.round(mtFound.distToTriggerPct * 10) / 10 : null,
+        mtEntry: mtFound ? Math.round(mtFound.entry * 100) / 100 : null,
+        mtStop: mtFound ? Math.round(mtFound.stop * 100) / 100 : null,
+        mtRisk: mtFound ? Math.round(mtFound.riskPct * 10) / 10 : null,
         tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
@@ -3688,10 +3691,10 @@
 
 
   // Mother Tight (Haresh ka naam, PRISMOYO example): pehle badi mother
-  // candle, phir uske andar 3+ chhoti tight candles (volume sookhta hua),
-  // phir tight range ke high ke upar breakout. Mother Candle se farak:
-  // yahan tight range ka high hi trigger hai, mother ka high baad ki
-  // manzil — isliye risk chhota rehta hai.
+  // candle, phir uske andar 3+ chhoti tight candles (volume sookhta hua).
+  // Minervini entry = mother candle ka high (pivot) ke upar breakout;
+  // stop = tight range ka low, par Minervini cap: entry se 8% se zyada
+  // neeche kabhi nahi (site ke hard-stop rule jaisa hi).
   // Band-market/holiday snapshot kabhi pichhle session ki candle nayi
   // date se dobara bhej deta hai (25 Dec wala case). OHLCV bilkul same
   // ho toh woh naya session nahi, wahi candle hai — dobara mat jodo.
@@ -3735,36 +3738,42 @@
       if (tightRangePct > 12 || (hi - lo) > mRange * 0.7) continue;
       const avgTightVol = volSum / tightCount;
       const volDry = !(m.volume > 0) || avgTightVol <= m.volume * 0.85;
+      const entry = m.high;
+      const technicalStop = lo;
+      const stop = Math.max(technicalStop, entry * 0.92);
+      const riskPct = entry > 0 ? ((entry - stop) / entry) * 100 : 99;
+      const riskOk = riskPct <= 8;
       const next = bars[end + 1] || null;
       const last = bars[n - 1];
-      const breakout = Boolean(next && next.close > hi && next.close > next.open);
+      const breakout = Boolean(next && next.close > entry && next.close > next.open);
       const stillTight = end === n - 1;
       if (!breakout && !stillTight) continue; // purana setup, ab kaam ka nahi
       if (!breakout && last.close < lo) continue;
-      const distToTriggerPct = hi > 0 ? ((last.close - hi) / hi) * 100 : 0;
-      // v158 fresh rule: breakout ke baad koi close trigger ke neeche =
-      // setup fail/khatm. Breakout 5 session se purana ya trigger se 8%
-      // se zyada extended = purana, fresh list mein nahi aayega.
+      const distToTriggerPct = entry > 0 ? ((last.close - entry) / entry) * 100 : 0;
+      // Fresh rule: breakout ke baad koi close mother-high entry ke
+      // neeche = setup fail/khatm. Breakout 5 session se purana ya
+      // Minervini buy zone (+5%) se zyada extended = purana.
       const breakoutIndex = breakout ? end + 1 : null;
       const breakoutAge = breakout ? (n - 1 - breakoutIndex) : null;
       const invalidated = breakout
-        && bars.slice(breakoutIndex + 1).some((x) => x.close < hi);
-      const extended = breakout && distToTriggerPct > 8;
-      const fresh = !breakout || (!invalidated && !extended && breakoutAge <= 4);
+        && bars.slice(breakoutIndex + 1).some((x) => x.close < entry);
+      const extended = breakout && distToTriggerPct > 5;
+      const fresh = riskOk && (!breakout || (!invalidated && !extended && breakoutAge <= 4));
       const status = invalidated ? "Fail"
+        : !riskOk ? "Risk Bada"
         : breakout && !fresh ? "Purana Breakout"
         : breakout ? "Breakout"
         : (distToTriggerPct >= -5 ? "Ready" : "Ban raha hai");
       const score = Math.round(Math.max(0, Math.min(100,
         45 + tightCount * 5 + (volDry ? 12 : 0) + (breakout && fresh ? 15 : 0)
-        - tightRangePct * 1.6 + Math.min(12, motherRangePct)
+        - tightRangePct * 1.6 - Math.max(0, riskPct - 4) * 2 + Math.min(12, motherRangePct)
         - (breakoutAge ? breakoutAge * 3 : 0))));
       const cand = { mother: m, motherIndex: origIndex[i],
         tightStart: origIndex[i + 1], tightEnd: origIndex[end],
         tightCount, tightHigh: hi, tightLow: lo, tightRangePct,
         motherRangePct, volDry, breakout, breakoutAge, invalidated,
-        extended, fresh, status, score,
-        trigger: hi, stop: lo, riskPct: tightRangePct, distToTriggerPct };
+        extended, fresh, status, score, entry, motherHigh: m.high,
+        trigger: entry, stop, technicalStop, riskPct, riskOk, distToTriggerPct };
       // Fresh setup hamesha purane/fail se upar; phir naya tight-end,
       // phir score — purana high-score fresh ko daba nahi sakta.
       const better = !best
@@ -3774,6 +3783,17 @@
       if (better) best = cand;
     }
     return best;
+  }
+
+  // Fresh Mother Tight ho toh poora plan Minervini wala: entry mother
+  // high, stop tight low, buy zone entry se +5%, target R ke hisaab se.
+  function motherTightTradePlan(p, mt) {
+    if (!mt?.fresh || !(mt.entry > mt.stop)) return p;
+    const risk = mt.entry - mt.stop;
+    return { ...p, pivot: mt.entry, buyZoneMax: mt.entry * 1.05,
+      stop: mt.stop, riskPct: mt.riskPct,
+      target2R: mt.entry + risk * 2, target3R: mt.entry + risk * 3,
+      motherTight: true };
   }
 
   // Mother Candle: badi candle (close upar) + uske andar tight candles.
@@ -3922,8 +3942,8 @@
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=158#ch-mother-tight",
-      text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Trigger ₹${motherTight.trigger.toFixed(1)} ke upar volume ke saath, stop tight low ₹${motherTight.stop.toFixed(1)} ke neeche. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
+    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=159#ch-mother-tight",
+      text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Minervini entry mother candle high ₹${motherTight.entry.toFixed(1)} ke upar volume ke saath, stop ₹${motherTight.stop.toFixed(1)} (tight low, Minervini 8% cap), risk ${motherTight.riskPct.toFixed(1)}%. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
     else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=140#ch-mother-candle",
@@ -3947,7 +3967,7 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
-    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle, range ${motherTight.tightRangePct.toFixed(1)}% — trigger ₹${motherTight.trigger.toFixed(1)}, status ${motherTight.status}.`, "learn.html?v=158#ch-mother-tight");
+    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=159#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
     if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
@@ -3972,19 +3992,19 @@
     const mtVerdict = detectMotherTight(state.dailyBars || []);
     const grid = document.getElementById("verdictGrid");
     if (!grid) return;
-    const p = a.mentor?.tradePlan || {};
+    const p = motherTightTradePlan(a.mentor?.tradePlan || {}, mtVerdict);
     const sig = document.getElementById("verdictSignal");
     if (sig) sig.textContent = a.buySell?.actionSignal || a.mentor?.verdict || "--";
     const cells = [
       { k: "Price", v: fmtInr(a.lastBar.close), c: "var(--accent)" },
-      { k: "Entry (Pivot)", v: p.pivot ? fmtInr(p.pivot) : "--", c: "var(--green)" },
+      { k: p.motherTight ? "Entry (Mother High)" : "Entry (Pivot)", v: p.pivot ? fmtInr(p.pivot) : "--", c: "var(--green)" },
       { k: "Stop Loss", v: p.stop ? fmtInr(p.stop) : "--", c: "var(--red)" },
       { k: "Risk", v: p.riskPct != null ? p.riskPct.toFixed(1) + "%" : "--", c: (p.riskPct ?? 99) <= 8 ? "var(--green)" : "var(--amber)" },
       { k: "RS Rank (vs Nifty)", v: rsRank != null ? rsRank + " / 99" : "--", c: rsRank >= 80 ? "var(--green)" : "var(--text)" },
       { k: "Trend Template", v: a.passedCount + " / 8", c: a.allTrendPass ? "var(--green)" : "var(--amber)" },
       { k: "Stage", v: a.stage?.name || "--", c: "var(--text)" },
       { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" },
-      { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · ${mtVerdict.tightRangePct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict?.fresh ? "var(--green)" : "var(--text)" }
+      { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · Risk ${mtVerdict.riskPct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict?.fresh ? "var(--green)" : "var(--text)" }
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
     renderEarnings(a.symbol);
@@ -4899,10 +4919,14 @@
 
     {
       // Entry/SL/Price hamesha — VCP toggle sirf VCP drawing ke liye hai.
+      // Fresh Mother Tight par Entry = mother high, SL = tight low.
+      const mtPlan = (!isWeekly && !isMonthly && !isYearly) ? detectMotherTight(displayBars) : null;
+      const entryPrice = mtPlan?.fresh ? mtPlan.entry : a.vcp.pivotPrice;
+      const stopPrice = mtPlan?.fresh ? mtPlan.stop : a.buySell?.sell?.hardStop;
       let entryLine = null, slLine = null, priceLineRef = null;
-      if (a.vcp.pivotPrice) {
+      if (entryPrice) {
         entryLine = candleSeries.createPriceLine({
-          price: a.vcp.pivotPrice,
+          price: entryPrice,
           color: "#00c853",
           lineWidth: 2,
           lineStyle: LightweightCharts.LineStyle.Solid,
@@ -4910,9 +4934,9 @@
           title: "Entry"
         });
       }
-      if (a.buySell?.sell?.hardStop) {
+      if (stopPrice) {
         slLine = candleSeries.createPriceLine({
-          price: a.buySell.sell.hardStop,
+          price: stopPrice,
           color: "#ff1744",
           lineWidth: 2,
           lineStyle: LightweightCharts.LineStyle.Solid,
@@ -5273,10 +5297,10 @@
           }
           if (tx1 != null && tx2 != null && ty1 != null && ty2 != null && tx2 > tx1) {
             const pad = 6;
-            const label = `Mother Tight · ${mt.tightRangePct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
+            const label = `Mother Tight · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
             svgParts.push(`
               <rect x="${Math.max(0, tx1 - pad).toFixed(1)}" y="${(ty1 - pad).toFixed(1)}" width="${(Math.min(plotRight, tx2 + pad) - Math.max(0, tx1 - pad)).toFixed(1)}" height="${Math.max(6, ty2 - ty1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.05)" stroke="rgba(45,212,191,0.85)" stroke-width="1.1" stroke-dasharray="4 3" />
-              <text x="${Math.max(2, Math.min(tx1 - pad, plotRight - 150)).toFixed(1)}" y="${Math.max(12, ty1 - pad - 4).toFixed(1)}" fill="#2dd4bf" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
+              <text x="${Math.max(2, Math.min(tx1 - pad, plotRight - 210)).toFixed(1)}" y="${Math.max(12, ty1 - pad - 4).toFixed(1)}" fill="#2dd4bf" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
             `);
           }
         }
@@ -5865,7 +5889,7 @@
   }
 
   function renderTradePlan(a) {
-    const p = a.mentor.tradePlan;
+    const p = motherTightTradePlan(a.mentor.tradePlan, detectMotherTight(state.dailyBars || []));
     const eligEl = document.getElementById("planEligibility");
     if (eligEl) {
       eligEl.textContent = p.eligible ? "Setup Active / Stalkable" : "Wait / Reference Only";
@@ -5873,7 +5897,7 @@
     }
 
     const cells = [
-      { k: a.vcp.pivotType || "Pivot Entry", v: fmtInr(p.pivot), c: "var(--green)" },
+      { k: p.motherTight ? "Mother Tight Entry" : (a.vcp.pivotType || "Pivot Entry"), v: fmtInr(p.pivot), c: "var(--green)" },
       { k: "Max Buy Zone (+5%)", v: fmtInr(p.buyZoneMax), c: "var(--accent)" },
       { k: "Hard Stop-Loss", v: fmtInr(p.stop), c: "var(--red)" },
       { k: "Technical Risk %", v: `${p.riskPct.toFixed(2)}%`, c: p.riskPct <= 8 ? "var(--green)" : "var(--amber)" },
@@ -5896,7 +5920,7 @@
 
   function updateSizer() {
     if (!state.analysis || !capitalInput || !riskInput) return;
-    const p = state.analysis.mentor.tradePlan;
+    const p = motherTightTradePlan(state.analysis.mentor.tradePlan, detectMotherTight(state.dailyBars || []));
     const cap = Math.max(0, Number(capitalInput.value) || 0);
     const riskPct = Math.max(0.1, Number(riskInput.value) || 1);
 
