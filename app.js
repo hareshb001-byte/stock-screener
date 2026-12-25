@@ -613,7 +613,7 @@
     const bpBtn = document.getElementById("bullopediaTechBtn");
     if (bpBtn) { bpBtn.classList.toggle("bp-tech-on", state.bullopediaTech !== false); bpBtn.setAttribute("aria-pressed", String(state.bullopediaTech !== false)); }
   }
-  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"];
+  const TECH_TOGGLE_IDS = ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togMotherTight", "togEpMarker", "togStageStrip"];
   function saveCurrentViewPrefs() {
     try {
       const toggles = {};
@@ -1497,8 +1497,8 @@
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
-      const status = st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
-      const tone = st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
+      const status = st.mt ? "MOTHER TIGHT" : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
+      const tone = st.mt || st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
       return `
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
@@ -1572,6 +1572,7 @@
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
       ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
+      ["mothertight", "Mother Tight", (s) => s.mt],
       ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
       ["buy", "Breakout Buy", (s) => s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35)],
       ["rs90", "RS Leader 90+", (s) => s.rs >= 90],
@@ -1592,6 +1593,7 @@
       const f = filters.find(([k]) => k === key) || filters[0];
       let list = stocks.filter(f[2]);
       if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
+      if (key === "mothertight") list = [...list].sort((a, b) => (b.mtScore || 0) - (a.mtScore || 0));
       chipBar.querySelectorAll("button").forEach((b) => {
         const active = b.dataset.filter === key;
         // v154: .chip-btn ka background !important hai, inline style dab jata tha
@@ -1717,6 +1719,7 @@
       if (!(a1 || a2 || b)) continue;
       state.stage2Analysis.set(String(sym).replace(/\.NS$/, ""), r);
       const prev = closes[n - 2] || close;
+      const mtFound = detectMotherTight(bars);
       out.push({
         s: String(sym).replace(/\.NS$/, ""),
         n: r.metaExtra?.name || "",
@@ -1731,13 +1734,16 @@
         base: r.baseCount?.number ?? null,
         pocket: r.indicators?.current?.pocketPivots ?? 0,
         buy: !!r.buySell?.buy?.allowed,
+        mt: !!(mtFound && (r.passedCount ?? 0) >= 6),
+        mtScore: mtFound ? mtFound.score : null,
+        mtStatus: mtFound ? mtFound.status : null,
         tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
         _barDate: bars[n - 1].time,
         score: Math.round(((r.passedCount || 0) * 10 + (r.rs?.rsScore || 0)
-          + (r.vcp?.detected ? 15 : 0)
+          + (r.vcp?.detected ? 15 : 0) + (mtFound ? 12 : 0)
           + ((r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5) ? 25 : 0)
           - Math.abs(r.distFromPivotPct ?? 10) * 2
           + ((state.sectorScoreMap?.get(extractSectorName(r)) || 0) / 2)) * 10) / 10
@@ -3665,6 +3671,59 @@
 
 
 
+
+  // Mother Tight (Haresh ka naam, PRISMOYO example): pehle badi mother
+  // candle, phir uske andar 3+ chhoti tight candles (volume sookhta hua),
+  // phir tight range ke high ke upar breakout. Mother Candle se farak:
+  // yahan tight range ka high hi trigger hai, mother ka high baad ki
+  // manzil — isliye risk chhota rehta hai.
+  function detectMotherTight(bars) {
+    if (!Array.isArray(bars) || bars.length < 4) return null;
+    const n = bars.length;
+    let best = null;
+    for (let i = Math.max(0, n - 28); i <= n - 4; i++) {
+      const m = bars[i];
+      const mRange = m.high - m.low;
+      if (!(mRange > 0) || !(m.close > 0) || m.close <= m.open) continue;
+      const motherRangePct = (mRange / m.close) * 100;
+      if (motherRangePct < 4) continue;
+      // Tight segment: mother ke andar, har candle mother se aadhi chhoti.
+      let end = i;
+      let hi = -Infinity, lo = Infinity, volSum = 0;
+      for (let j = i + 1; j < n && j <= i + 10; j++) {
+        const x = bars[j];
+        if (x.high > m.high * 1.005 || x.low < m.low * 0.995) break;
+        if ((x.high - x.low) > mRange * 0.55) break;
+        end = j;
+        hi = Math.max(hi, x.high); lo = Math.min(lo, x.low);
+        volSum += x.volume || 0;
+      }
+      const tightCount = end - i;
+      if (tightCount < 3) continue;
+      const tightRangePct = hi > 0 ? ((hi - lo) / hi) * 100 : 99;
+      if (tightRangePct > 12 || (hi - lo) > mRange * 0.7) continue;
+      const avgTightVol = volSum / tightCount;
+      const volDry = !(m.volume > 0) || avgTightVol <= m.volume * 0.85;
+      const next = bars[end + 1] || null;
+      const last = bars[n - 1];
+      const breakout = Boolean(next && next.close > hi && next.close > next.open);
+      const stillTight = end === n - 1;
+      if (!breakout && !stillTight) continue; // purana setup, ab kaam ka nahi
+      if (!breakout && last.close < lo) continue;
+      const distToTriggerPct = hi > 0 ? ((last.close - hi) / hi) * 100 : 0;
+      const status = breakout ? "Breakout" : (distToTriggerPct >= -5 ? "Ready" : "Ban raha hai");
+      const score = Math.round(Math.max(0, Math.min(100,
+        45 + tightCount * 5 + (volDry ? 12 : 0) + (breakout ? 15 : 0)
+        - tightRangePct * 1.6 + Math.min(12, motherRangePct))));
+      const cand = { mother: m, motherIndex: i, tightStart: i + 1, tightEnd: end,
+        tightCount, tightHigh: hi, tightLow: lo, tightRangePct,
+        motherRangePct, volDry, breakout, status, score,
+        trigger: hi, stop: lo, riskPct: tightRangePct, distToTriggerPct };
+      if (!best || cand.score > best.score) best = cand;
+    }
+    return best;
+  }
+
   // Mother Candle: badi candle (close upar) + uske andar tight candles.
   // Chart tool aur Learning Card ek hi pehchan use karein.
   function detectMotherCandle(bars) {
@@ -3804,12 +3863,15 @@
       supplyTop = Math.max(...supplyLook.map((b) => b.high));
       if (supplyTop > 0) supplyDist = ((supplyTop - close) / supplyTop) * 100;
     }
+    const motherTight = detectMotherTight(bars);
     const motherFound = detectMotherCandle(bars);
     const mother = motherFound?.bar || null;
     const motherInside = motherFound?.insideCount || 0;
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
+    else if (motherTight && !below50) pick = { title: "Mother Tight", href: "learn.html?v=157#ch-mother-tight",
+      text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Trigger ₹${motherTight.trigger.toFixed(1)} ke upar volume ke saath, stop tight low ₹${motherTight.stop.toFixed(1)} ke neeche. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
     else if (mother && motherInside >= 3 && !below50) pick = { title: "Mother Candle", href: "learn.html?v=140#ch-mother-candle",
@@ -3833,8 +3895,9 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
+    if (motherTight && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle, range ${motherTight.tightRangePct.toFixed(1)}% — trigger ₹${motherTight.trigger.toFixed(1)}, status ${motherTight.status}.`, "learn.html?v=157#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
-    if (mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
+    if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
     const volRatio = avgVol(bars.slice(-20)) > 0 ? avgVol(bars.slice(-5)) / avgVol(bars.slice(-20)) : 0;
     if (volRatio > 0 && volRatio <= 0.8 && !below50) addConcept("Volume Sequence", `Volume dry-up lagta hai (average ka ${Math.round(volRatio * 100)}%) — breakout par expansion chahiye.`, "learn.html?v=140#ch-volume-sequence");
@@ -3854,6 +3917,7 @@
   }
 
   function renderVerdictCard(a, rsRank) {
+    const mtVerdict = detectMotherTight(state.dailyBars || []);
     const grid = document.getElementById("verdictGrid");
     if (!grid) return;
     const p = a.mentor?.tradePlan || {};
@@ -3867,7 +3931,8 @@
       { k: "RS Rank (vs Nifty)", v: rsRank != null ? rsRank + " / 99" : "--", c: rsRank >= 80 ? "var(--green)" : "var(--text)" },
       { k: "Trend Template", v: a.passedCount + " / 8", c: a.allTrendPass ? "var(--green)" : "var(--amber)" },
       { k: "Stage", v: a.stage?.name || "--", c: "var(--text)" },
-      { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" }
+      { k: "Verdict", v: a.mentor?.verdict || "--", c: "var(--accent)" },
+      { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · ${mtVerdict.tightRangePct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict ? "var(--green)" : "var(--text)" }
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
     renderEarnings(a.symbol);
@@ -4971,7 +5036,7 @@
     }
 
     // v151: overlay ke bhari hisaab ek baar, pan par sirf coordinate badle.
-    let consolCache; let motherCache; let epCache;
+    let consolCache; let motherCache; let epCache; let motherTightCache;
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
@@ -5067,7 +5132,12 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        const showConsolidation = document.getElementById("togConsolidation")?.checked !== false;
+        const mtForChart = (!isWeekly && !isMonthly && !isYearly)
+          ? (motherTightCache !== undefined ? motherTightCache : (motherTightCache = detectMotherTight(displayBars))) : null;
+        const showMotherTight = document.getElementById("togMotherTight")?.checked !== false;
+        // Mother Tight zyada khaas pehchan hai — usi ka box, Consolidation
+        // dohra box nahi banayega.
+        const showConsolidation = document.getElementById("togConsolidation")?.checked !== false && !(showMotherTight && mtForChart);
         if (showConsolidation && !isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
           const bars = displayBars;
           const n = bars.length;
@@ -5125,6 +5195,35 @@
                 }
               }
             }
+          }
+        }
+      }
+
+
+      // Mother Tight box: mother candle amber highlight + tight range teal
+      // box + chhota label. Default ON, Clean TV mein chhupa, Daily only.
+      if (!cleanTvOn && !isWeekly && !isMonthly && !isYearly
+          && document.getElementById("togMotherTight")?.checked !== false) {
+        const mt = motherTightCache !== undefined ? motherTightCache
+          : (motherTightCache = detectMotherTight(displayBars));
+        if (mt) {
+          const tx1 = chart.timeScale().logicalToCoordinate(mt.tightStart);
+          const tx2 = chart.timeScale().logicalToCoordinate(mt.tightEnd);
+          const ty1 = candleSeries.priceToCoordinate(mt.tightHigh);
+          const ty2 = candleSeries.priceToCoordinate(mt.tightLow);
+          const mx = chart.timeScale().logicalToCoordinate(mt.motherIndex);
+          const my1 = candleSeries.priceToCoordinate(mt.mother.high);
+          const my2 = candleSeries.priceToCoordinate(mt.mother.low);
+          if (mx != null && my1 != null && my2 != null) {
+            svgParts.push(`<rect x="${Math.max(0, mx - 6).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="12" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.18)" stroke="rgba(251,191,36,0.9)" stroke-width="1.1" />`);
+          }
+          if (tx1 != null && tx2 != null && ty1 != null && ty2 != null && tx2 > tx1) {
+            const pad = 6;
+            const label = `Mother Tight · ${mt.tightRangePct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
+            svgParts.push(`
+              <rect x="${Math.max(0, tx1 - pad).toFixed(1)}" y="${(ty1 - pad).toFixed(1)}" width="${(Math.min(plotRight, tx2 + pad) - Math.max(0, tx1 - pad)).toFixed(1)}" height="${Math.max(6, ty2 - ty1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.05)" stroke="rgba(45,212,191,0.85)" stroke-width="1.1" stroke-dasharray="4 3" />
+              <text x="${Math.max(2, Math.min(tx1 - pad, plotRight - 150)).toFixed(1)}" y="${Math.max(12, ty1 - pad - 4).toFixed(1)}" fill="#2dd4bf" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
+            `);
           }
         }
       }
@@ -5895,7 +5994,7 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
-  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togEpMarker", "togStageStrip"].forEach((id) => {
+  ["togEma10", "togEma20", "togSma50", "togSma150", "togSma200", "togVolAvg", "togVcpLines", "togBaseBox", "togConsolidation", "togPatterns", "togStageMarkers", "togMotherCandle", "togMotherTight", "togEpMarker", "togStageStrip"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener("change", () => {
