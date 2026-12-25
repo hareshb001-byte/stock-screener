@@ -1,8 +1,8 @@
-// Bullopedia app-shell cache v159 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v13";
+// Bullopedia app-shell cache v160 — app jaisa turant khule, atka kabhi nahi.
+const CACHE = "bullopedia-v14";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=159", "./app.js?v=159",
-  "./nse-stocks.js?v=159", "./minervini.js?v=159", "./bullopedia-intelligence.js?v=159",
+const SHELL = ["./", "./index.html", "./styles.css?v=160", "./app.js?v=160",
+  "./nse-stocks.js?v=160", "./minervini.js?v=160", "./bullopedia-intelligence.js?v=160",
   "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
