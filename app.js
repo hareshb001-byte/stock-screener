@@ -3796,6 +3796,26 @@
       motherTight: true };
   }
 
+  // v160: Mother Tight toggle dabate hi haal dikhe — fresh setup na ho
+  // toh bhi note bolega, warna toggle "nahi chal raha" lagta tha.
+  function syncMotherTightNote() {
+    const note = document.getElementById("motherTightNote");
+    const tog = document.getElementById("togMotherTight");
+    if (!note || !tog) return;
+    let text = "";
+    if (!tog.checked) text = "";
+    else if (document.body.classList.contains("clean-tv")) text = "Mother Tight Clean TV mein chhupa hai";
+    else if (state.timeframe && state.timeframe !== "D") text = "Mother Tight Daily chart par dikhega";
+    else {
+      const mt = detectMotherTight(state.dailyBars || []);
+      if (!mt) text = "Mother Tight nahi dikha is stock par";
+      else if (!mt.fresh) text = `Mother Tight ${mt.status} — fresh setup nahi`;
+      else text = `Mother Tight ${mt.status} · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%`;
+    }
+    if (note.textContent !== text) note.textContent = text;
+    note.classList.toggle("hidden", !text);
+  }
+
   // Mother Candle: badi candle (close upar) + uske andar tight candles.
   // Chart tool aur Learning Card ek hi pehchan use karein.
   function detectMotherCandle(bars) {
@@ -3942,7 +3962,7 @@
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=159#ch-mother-tight",
+    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=160#ch-mother-tight",
       text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Minervini entry mother candle high ₹${motherTight.entry.toFixed(1)} ke upar volume ke saath, stop ₹${motherTight.stop.toFixed(1)} (tight low, Minervini 8% cap), risk ${motherTight.riskPct.toFixed(1)}%. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
@@ -3967,7 +3987,7 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
-    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=159#ch-mother-tight");
+    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=160#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
     if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
@@ -5124,6 +5144,7 @@
       const h = mainContainer.clientHeight;
       if (!w || !h) return;
 
+      syncMotherTightNote();
       let svgParts = [];
       const plotRight = chart.timeScale().width() || w - 60;
 
@@ -5293,13 +5314,13 @@
           const my1 = candleSeries.priceToCoordinate(mt.mother.high);
           const my2 = candleSeries.priceToCoordinate(mt.mother.low);
           if (mx != null && my1 != null && my2 != null) {
-            svgParts.push(`<rect x="${Math.max(0, mx - 6).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="12" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.18)" stroke="rgba(251,191,36,0.9)" stroke-width="1.1" />`);
+            svgParts.push(`<rect x="${Math.max(0, mx - 6).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="12" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.28)" stroke="rgba(251,191,36,1)" stroke-width="1.4" />`);
           }
           if (tx1 != null && tx2 != null && ty1 != null && ty2 != null && tx2 > tx1) {
             const pad = 6;
             const label = `Mother Tight · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
             svgParts.push(`
-              <rect x="${Math.max(0, tx1 - pad).toFixed(1)}" y="${(ty1 - pad).toFixed(1)}" width="${(Math.min(plotRight, tx2 + pad) - Math.max(0, tx1 - pad)).toFixed(1)}" height="${Math.max(6, ty2 - ty1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.05)" stroke="rgba(45,212,191,0.85)" stroke-width="1.1" stroke-dasharray="4 3" />
+              <rect x="${Math.max(0, tx1 - pad).toFixed(1)}" y="${(ty1 - pad).toFixed(1)}" width="${(Math.min(plotRight, tx2 + pad) - Math.max(0, tx1 - pad)).toFixed(1)}" height="${Math.max(6, ty2 - ty1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.10)" stroke="rgba(45,212,191,1)" stroke-width="1.4" stroke-dasharray="4 3" />
               <text x="${Math.max(2, Math.min(tx1 - pad, plotRight - 210)).toFixed(1)}" y="${Math.max(12, ty1 - pad - 4).toFixed(1)}" fill="#2dd4bf" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
             `);
           }
@@ -6077,7 +6098,9 @@
     if (el) {
       el.addEventListener("change", () => {
         saveCurrentViewPrefs();
+        if (id === "togMotherTight") syncMotherTightNote();
         if (state.analysis) renderCharts(state.analysis);
+        else if (state.redrawOverlay) requestAnimationFrame(state.redrawOverlay);
       });
     }
   });
