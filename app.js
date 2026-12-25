@@ -3703,7 +3703,8 @@
       && a.open === b.open && a.high === b.high && a.low === b.low
       && a.close === b.close && (a.volume || 0) === (b.volume || 0));
   }
-  function detectMotherTight(rawBars) {
+  function detectMotherTight(rawBars, timeframe) {
+    const isW = timeframe === "W";
     if (!Array.isArray(rawBars) || rawBars.length < 4) return null;
     // Duplicate session candle hatao, par chart index asli rakho.
     const bars = [];
@@ -3715,27 +3716,27 @@
     if (bars.length < 4) return null;
     const n = bars.length;
     let best = null;
-    for (let i = Math.max(0, n - 28); i <= n - 4; i++) {
+    for (let i = Math.max(0, n - (isW ? 18 : 28)); i <= n - (isW ? 3 : 4); i++) {
       const m = bars[i];
       const mRange = m.high - m.low;
       if (!(mRange > 0) || !(m.close > 0) || m.close <= m.open) continue;
       const motherRangePct = (mRange / m.close) * 100;
-      if (motherRangePct < 4) continue;
+      if (motherRangePct < (isW ? 5 : 4)) continue;
       // Tight segment: mother ke andar, har candle mother se aadhi chhoti.
       let end = i;
       let hi = -Infinity, lo = Infinity, volSum = 0;
-      for (let j = i + 1; j < n && j <= i + 10; j++) {
+      for (let j = i + 1; j < n && j <= i + (isW ? 6 : 10); j++) {
         const x = bars[j];
         if (x.high > m.high * 1.005 || x.low < m.low * 0.995) break;
-        if ((x.high - x.low) > mRange * 0.55) break;
+        if ((x.high - x.low) > mRange * (isW ? 0.65 : 0.55)) break;
         end = j;
         hi = Math.max(hi, x.high); lo = Math.min(lo, x.low);
         volSum += x.volume || 0;
       }
       const tightCount = end - i;
-      if (tightCount < 3) continue;
+      if (tightCount < (isW ? 2 : 3)) continue;
       const tightRangePct = hi > 0 ? ((hi - lo) / hi) * 100 : 99;
-      if (tightRangePct > 12 || (hi - lo) > mRange * 0.7) continue;
+      if (tightRangePct > (isW ? 15 : 12) || (hi - lo) > mRange * (isW ? 0.8 : 0.7)) continue;
       const avgTightVol = volSum / tightCount;
       const volDry = !(m.volume > 0) || avgTightVol <= m.volume * 0.85;
       const entry = m.high;
@@ -3758,7 +3759,7 @@
       const invalidated = breakout
         && bars.slice(breakoutIndex + 1).some((x) => x.close < entry);
       const extended = breakout && distToTriggerPct > 5;
-      const fresh = riskOk && (!breakout || (!invalidated && !extended && breakoutAge <= 4));
+      const fresh = riskOk && (!breakout || (!invalidated && !extended && breakoutAge <= (isW ? 2 : 4)));
       const status = invalidated ? "Fail"
         : !riskOk ? "Risk Bada"
         : breakout && !fresh ? "Purana Breakout"
@@ -3772,7 +3773,7 @@
         tightStart: origIndex[i + 1], tightEnd: origIndex[end],
         tightCount, tightHigh: hi, tightLow: lo, tightRangePct,
         motherRangePct, volDry, breakout, breakoutAge, invalidated,
-        extended, fresh, status, score, entry, motherHigh: m.high,
+        extended, fresh, status, score, timeframe: isW ? "W" : "D", entry, motherHigh: m.high,
         trigger: entry, stop, technicalStop, riskPct, riskOk, distToTriggerPct };
       // Fresh setup hamesha purane/fail se upar; phir naya tight-end,
       // phir score — purana high-score fresh ko daba nahi sakta.
@@ -3805,12 +3806,16 @@
     let text = "";
     if (!tog.checked) text = "";
     else if (document.body.classList.contains("clean-tv")) text = "Mother Tight Clean TV mein chhupa hai";
-    else if (state.timeframe && state.timeframe !== "D") text = "Mother Tight Daily chart par dikhega";
+    else if (state.timeframe && !["D", "W"].includes(state.timeframe)) text = "Mother Tight Daily/Weekly chart par dikhega";
     else {
-      const mt = detectMotherTight(state.dailyBars || []);
-      if (!mt) text = "Mother Tight nahi dikha is stock par";
-      else if (!mt.fresh) text = `Mother Tight ${mt.status} — fresh setup nahi`;
-      else text = `Mother Tight ${mt.status} · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%`;
+      const isW = state.timeframe === "W";
+      const bars = isW && window.MinerviniEngine?.toWeeklyBars
+        ? window.MinerviniEngine.toWeeklyBars(state.dailyBars || []) : (state.dailyBars || []);
+      const mt = detectMotherTight(bars, state.timeframe);
+      const tag = isW ? "Weekly Mother Tight" : "Mother Tight";
+      if (!mt) text = `${tag} nahi dikha is stock par`;
+      else if (!mt.fresh) text = `${tag} ${mt.status} — fresh setup nahi`;
+      else text = `${tag} ${mt.status} · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%`;
     }
     if (note.textContent !== text) note.textContent = text;
     note.classList.toggle("hidden", !text);
@@ -3962,7 +3967,7 @@
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=160#ch-mother-tight",
+    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=161#ch-mother-tight",
       text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Minervini entry mother candle high ₹${motherTight.entry.toFixed(1)} ke upar volume ke saath, stop ₹${motherTight.stop.toFixed(1)} (tight low, Minervini 8% cap), risk ${motherTight.riskPct.toFixed(1)}%. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
@@ -3987,7 +3992,7 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
-    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=160#ch-mother-tight");
+    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=161#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
     if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
@@ -4940,7 +4945,7 @@
     {
       // Entry/SL/Price hamesha — VCP toggle sirf VCP drawing ke liye hai.
       // Fresh Mother Tight par Entry = mother high, SL = tight low.
-      const mtPlan = (!isWeekly && !isMonthly && !isYearly) ? detectMotherTight(displayBars) : null;
+      const mtPlan = (!isMonthly && !isYearly) ? detectMotherTight(displayBars, tf) : null;
       const entryPrice = mtPlan?.fresh ? mtPlan.entry : a.vcp.pivotPrice;
       const stopPrice = mtPlan?.fresh ? mtPlan.stop : a.buySell?.sell?.hardStop;
       let entryLine = null, slLine = null, priceLineRef = null;
@@ -5229,8 +5234,8 @@
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
         // bases included) — loose/choppy/downtrend = no box.
-        const mtRawForChart = (!isWeekly && !isMonthly && !isYearly)
-          ? (motherTightCache !== undefined ? motherTightCache : (motherTightCache = detectMotherTight(displayBars))) : null;
+        const mtRawForChart = (!isMonthly && !isYearly)
+          ? (motherTightCache !== undefined ? motherTightCache : (motherTightCache = detectMotherTight(displayBars, state.timeframe))) : null;
         const mtForChart = mtRawForChart?.fresh ? mtRawForChart : null;
         const showMotherTight = document.getElementById("togMotherTight")?.checked !== false;
         // Mother Tight zyada khaas pehchan hai — usi ka box, Consolidation
@@ -5299,11 +5304,11 @@
 
 
       // Mother Tight box: mother candle amber highlight + tight range teal
-      // box + chhota label. Default ON, Clean TV mein chhupa, Daily only.
-      if (!cleanTvOn && !isWeekly && !isMonthly && !isYearly
+      // box + chhota label. Default ON, Clean TV mein chhupa, Daily+Weekly.
+      if (!cleanTvOn && !isMonthly && !isYearly
           && document.getElementById("togMotherTight")?.checked !== false) {
         const mtRaw = motherTightCache !== undefined ? motherTightCache
-          : (motherTightCache = detectMotherTight(displayBars));
+          : (motherTightCache = detectMotherTight(displayBars, state.timeframe));
         const mt = mtRaw?.fresh ? mtRaw : null;
         if (mt) {
           const tx1 = chart.timeScale().logicalToCoordinate(mt.tightStart);
@@ -5318,7 +5323,7 @@
           }
           if (tx1 != null && tx2 != null && ty1 != null && ty2 != null && tx2 > tx1) {
             const pad = 6;
-            const label = `Mother Tight · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
+            const label = `${isWeekly ? "Weekly Mother Tight" : "Mother Tight"} · Entry ₹${mt.entry.toFixed(1)} · Risk ${mt.riskPct.toFixed(1)}%${mt.breakout ? " · Breakout ↑" : ""}`;
             svgParts.push(`
               <rect x="${Math.max(0, tx1 - pad).toFixed(1)}" y="${(ty1 - pad).toFixed(1)}" width="${(Math.min(plotRight, tx2 + pad) - Math.max(0, tx1 - pad)).toFixed(1)}" height="${Math.max(6, ty2 - ty1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.10)" stroke="rgba(45,212,191,1)" stroke-width="1.4" stroke-dasharray="4 3" />
               <text x="${Math.max(2, Math.min(tx1 - pad, plotRight - 210)).toFixed(1)}" y="${Math.max(12, ty1 - pad - 4).toFixed(1)}" fill="#2dd4bf" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${label}</text>
