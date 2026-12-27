@@ -1469,6 +1469,14 @@
 
   let stage2Loaded = false;
   let lastStage2Count = 0;
+  // v164: IPO Base alag section nahi — Bullopedia Stage 2 ke andar hi
+  // ek filter chip hai. IPO candidates yahan rehte hain aur paintStage2
+  // unhe Stage 2 list mein merge karta hai (jo Stage 2 mein pehle se hai
+  // woh duplicate nahi hota; jo sirf IPO hai woh sirf IPO Base filter
+  // mein dikhta hai, Stage 2 count/Sab list kharab nahi hoti).
+  let stage2BaseStocks = [];
+  let stage2BaseLabel = "";
+  let ipoBaseStocks = [];
   function countUpBadge(badge, target) {
     const from = lastStage2Count; lastStage2Count = target;
     if (!badge) return;
@@ -1484,27 +1492,46 @@
     requestAnimationFrame(step);
   }
   function paintStage2(stocks, label, opts = {}) {
-    if (stocks?.length && !opts.restore) {
-      try { localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: stocks.slice(0, 400), label })); } catch {}
-      scheduleInstantSave({ stage2: stocks.slice(0, 400), stage2Label: label || "" });
+    const baseStocks = (stocks || []).filter((s) => s && !s.ipoOnly);
+    if (baseStocks.length) {
+      stage2BaseStocks = baseStocks;
+      if (label) stage2BaseLabel = label;
+    }
+    if (baseStocks.length && !opts.restore) {
+      try { localStorage.setItem("bullopediaStage2Cache", JSON.stringify({ stocks: baseStocks.slice(0, 400), label })); } catch {}
+      scheduleInstantSave({ stage2: baseStocks.slice(0, 400), stage2Label: label || "" });
     }
     const wrap = document.getElementById("stage2List");
-    if (!wrap || !stocks.length) return;
+    if (!wrap || !baseStocks.length) return;
+    // IPO Base merge: Stage 2 wale stock par IPO jaankari chipka do,
+    // baaki IPO candidates sirf IPO Base filter ke liye jodo.
+    const ipoBySymbol = new Map((ipoBaseStocks || []).map((s) => [s.s, s]));
+    const merged = baseStocks.map((s) => {
+      const ipo = ipoBySymbol.get(s.s);
+      return ipo ? { ...s, ipo: true, ipoOnly: false, ipoStatus: ipo.status, ipoDays: ipo.days, ipoEntry: ipo.entry, ipoRisk: ipo.risk, ipoRange10: ipo.range10 } : s;
+    });
+    for (const ipo of ipoBaseStocks || []) {
+      if (merged.some((s) => s.s === ipo.s)) continue;
+      merged.push({ ...ipo, ipo: true, ipoOnly: true, ipoStatus: ipo.status, ipoDays: ipo.days, ipoEntry: ipo.entry, ipoRisk: ipo.risk, ipoRange10: ipo.range10, tt: null, stage: null, base: null, buy: ipo.status === "Breakout", score: 0 });
+    }
+    stocks = merged;
     const badge = document.getElementById("stage2CountBadge");
-    countUpBadge(badge, stocks.length);
-    state._stage2Count = stocks.length;
+    countUpBadge(badge, baseStocks.length);
+    state._stage2Count = baseStocks.length;
     updateMarketRegimeTiles();
     const note = document.getElementById("stage2Note");
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
-      const status = st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p).toFixed(2) + "%";
-      const tone = st.mt || st.tight || st.buy ? "bp-status-good" : st.vcp ? "bp-status-mid" : "";
+      const inIpoFilter = state.stage2Filter === "ipobase";
+      const status = inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
+        : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
+      const tone = st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1566,16 +1593,17 @@
     };
     const hasMinervini = stocks.some((s) => s.tt != null);
     const filters = [
-      ["all", "Sab", () => true],
+      ["all", "Sab", (s) => !s.ipoOnly],
       ["top20", "🏆 Daily Top 20", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["sepa", "SEPA Qualified", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
       ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
-      ["mothertight", "Mother Tight", (s) => s.mt],
+      ["mothertight", "Mother Tight", (s) => s.mt && !s.ipoOnly],
+      ["ipobase", "IPO Base", (s) => s.ipo],
       ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
-      ["buy", "Breakout Buy", (s) => s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35)],
-      ["rs90", "RS Leader 90+", (s) => s.rs >= 90],
+      ["buy", "Breakout Buy", (s) => !s.ipoOnly && (s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35))],
+      ["rs90", "RS Leader 90+", (s) => s.rs >= 90 && !s.ipoOnly],
       ["fresh", "Fresh Base #1", (s) => s.stage === 2 && s.base === 1 && s.tt >= 7],
       ["pocket", "Pocket Pivot", (s) => s.pocket > 0 && s.tt >= 7],
       ["dryup", "Volume Dry-Up", (s) => s.tt >= 7 && s.vol != null && s.vol <= 0.7 && s.dist != null && s.dist >= -8 && s.dist <= 2]
@@ -1593,6 +1621,13 @@
       const f = filters.find(([k]) => k === key) || filters[0];
       let list = stocks.filter(f[2]);
       if (key === "top20") list = [...list].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 20);
+      if (key === "ipobase") {
+        const rank = (s) => s.ipoStatus === "Breakout" ? 0 : s.ipoStatus === "Ready" ? 1 : 2;
+        list = [...list].sort((a, b) => rank(a) - rank(b) || (b.rs ?? 0) - (a.rs ?? 0) || (a.ipoRange10 ?? 99) - (b.ipoRange10 ?? 99));
+      }
+      if (note) note.textContent = key === "ipobase"
+        ? "Recent IPO · primary base · Stage 2 structure · tap = chart khulega"
+        : (label || stage2BaseLabel || note.textContent);
       if (key === "mothertight") {
         // Fresh-first: aaj ka breakout, phir Ready (trigger ke sabse paas),
         // phir 1-4 din purana breakout, phir Ban raha hai.
@@ -1620,10 +1655,10 @@
         moreBtn.textContent = "Saare " + list.length + " stocks dekho";
         moreBtn.onclick = () => { paint(list); moreBtn.hidden = true; };
       }
-      if (!list.length) wrap.innerHTML = `<p class="muted-note">Is filter mein abhi koi stock nahi hai.</p>`;
+      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
     };
     chipBar.innerHTML = filters.map(([k, label, fn]) =>
-      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
+      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
     chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
     applyFilter(state.stage2Filter || "all");
   }
@@ -1786,7 +1821,7 @@
   }
 
 
-  // ---- IPO Base section (v163) ----
+  // ---- IPO Base filter (v164, Stage 2 ke andar) ----
   // Recent IPO (listing ~18 mahine ke andar) jo primary base bana rahe
   // hain: Stage 2 IPO structure, high ke paas, tight base, liquid.
   // Stage 2 list 200-bar maangti hai isliye naye IPO wahan chhoot jaate
@@ -1873,72 +1908,17 @@
     return out;
   }
 
+  // v164: IPO Base ab alag section nahi hai — candidates Stage 2 list
+  // mein merge hote hain aur "IPO Base" filter chip se dikhte hain.
+  // Tap par wahi Stage 2 wala pura chart/analysis neeche khulta hai.
   function paintIpoBase(stocks, label, opts = {}) {
-    const wrap = document.getElementById("ipoBaseList");
-    if (!wrap) return;
+    ipoBaseStocks = Array.isArray(stocks) ? stocks : [];
     if (!opts.restore) {
-      try { localStorage.setItem("bullopediaIpoBaseCacheV2", JSON.stringify({ stocks: stocks.slice(0, 120), label })); } catch {}
+      try { localStorage.setItem("bullopediaIpoBaseCacheV2", JSON.stringify({ stocks: ipoBaseStocks.slice(0, 120), label })); } catch {}
     }
-    const badge = document.getElementById("ipoBaseCountBadge");
-    if (badge) badge.textContent = stocks.length + " stocks";
-    const note = document.getElementById("ipoBaseNote");
-    if (note && label) note.textContent = label;
-    const rowHtml = (st, i) => `
-      <button type="button" class="bp-stock-row${st.status === "Breakout" ? " bp-breakout-row" : ""}" data-ipo-symbol="${escapeHtml(st.s)}">
-        <span class="elite-rank">${i + 1}</span>
-        <span class="elite-main">
-          <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")} · IPO ${st.days} din pehle list${st.rs != null ? ` · RS ${st.rs}` : ""} · Entry ₹${Number(st.entry).toLocaleString("en-IN")} · Risk ${st.risk}% · Base ${st.range10}% tight</span>
-        </span>
-        <span class="bp-row-right">
-          <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
-          <span class="bp-status ${st.status === "Ban raha hai" ? "bp-status-mid" : "bp-status-good"}">IPO BASE · ${st.status.toUpperCase()}</span>
-        </span>
-      </button>`;
-    if (!wrap.dataset.delegated) {
-      wrap.dataset.delegated = "1";
-      wrap.addEventListener("click", (e) => {
-        const row = e.target.closest("[data-ipo-symbol]");
-        if (!row) return;
-        // Stage 2 jaisa hi: pura stock data section ke neeche khule.
-        let host = document.getElementById("ipoInlineHost");
-        if (!host) {
-          host = document.createElement("div");
-          host.id = "ipoInlineHost";
-          document.getElementById("ipoBaseSection")?.after(host);
-        }
-        if (!state._analyzerHome) {
-          state._analyzerHome = ["heroStrip", "fivePillarCard", "bullopediaAnalysisCard"].map((id) => {
-            const node = document.getElementById(id);
-            const marker = document.createComment("home:" + id);
-            node?.parentNode?.insertBefore(marker, node);
-            return { node, marker };
-          });
-          const main = document.querySelector("main.workspace");
-          const marker = document.createComment("home:workspace");
-          main?.parentNode?.insertBefore(marker, main);
-          state._analyzerHome.push({ node: main, marker });
-        }
-        state._analyzerHome.forEach(({ node }) => { if (node) host.appendChild(node); });
-        selectStock(getWatchlistMeta(row.dataset.ipoSymbol + ".NS"));
-        document.body.classList.remove("stock-mode");
-        setTimeout(() => {
-          window.dispatchEvent(new Event("resize"));
-          host.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 350);
-      });
-    }
-    if (!stocks.length) {
-      wrap.innerHTML = `<p class="muted-note">Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge.</p>`;
-    } else {
-      wrap.innerHTML = stocks.slice(0, 25).map(rowHtml).join("");
-    }
-    const moreBtn = document.getElementById("ipoBaseMoreBtn");
-    if (moreBtn) {
-      moreBtn.hidden = stocks.length <= 25;
-      moreBtn.textContent = "Saare " + stocks.length + " IPO stocks dekho";
-      moreBtn.onclick = () => { wrap.innerHTML = stocks.map(rowHtml).join(""); moreBtn.hidden = true; };
-    }
+    // Stage 2 list pehle se paint hai toh IPO chip/count turant refresh
+    // karo; nahi hai toh agla paintStage2 khud merge kar lega.
+    if (stage2BaseStocks.length) paintStage2(stage2BaseStocks, stage2BaseLabel, { restore: true });
   }
 
   function computeIpoBaseFromRadar() {
@@ -1952,22 +1932,11 @@
     paintIpoBase(stocks, "Recent IPO · primary base · Stage 2 structure · refresh " + when + " IST · tap = chart khulega");
   }
 
-  document.getElementById("toggleIpoBaseBtn")?.addEventListener("click", (e) => {
-    const list = document.getElementById("ipoBaseList");
-    const more = document.getElementById("ipoBaseMoreBtn");
-    const hide = list.style.display !== "none";
-    list.style.display = hide ? "none" : "";
-    if (more) more.style.display = hide ? "none" : "";
-    e.currentTarget.textContent = hide ? "Show" : "Hide";
-    try { localStorage.setItem("bullopediaIpoBaseHidden", hide ? "1" : "0"); } catch {}
-  });
-  if (localStorage.getItem("bullopediaIpoBaseHidden") === "1") {
-    document.getElementById("toggleIpoBaseBtn")?.click();
-  }
   try {
     localStorage.removeItem("bullopediaIpoBaseCache"); // v162 ki galat list saaf
+    localStorage.removeItem("bullopediaIpoBaseHidden"); // v164: alag section gaya
     const ipoCache = JSON.parse(localStorage.getItem("bullopediaIpoBaseCacheV2") || "null");
-    if (ipoCache?.stocks?.length) paintIpoBase(ipoCache.stocks, ipoCache.label || "", { restore: true });
+    if (ipoCache?.stocks?.length) ipoBaseStocks = ipoCache.stocks;
   } catch {}
 
   function renderStrongSectors(sectors) {
@@ -6695,7 +6664,7 @@
         }
         // Extra IPO stocks (v162): naye IPO shard mein nahi hote aur
         // pehle scan se chhoot jaate the. Unka daily history bahar se
-        // laakar analysis mein jodo taaki IPO Base section mein aayein.
+        // laakar analysis mein jodo taaki IPO Base filter mein aayein.
         const extraIpos = unsharded
           .filter((item) => item.isIpo)
           .sort((a, b) => String(b.listingDate || "").localeCompare(String(a.listingDate || "")))
