@@ -1785,6 +1785,186 @@
     }
   }
 
+
+  // ---- IPO Base section (v162) ----
+  // Recent IPO (listing ~18 mahine ke andar) jo primary base bana rahe
+  // hain: Stage 2 IPO structure, high ke paas, tight base, liquid.
+  // Stage 2 list 200-bar maangti hai isliye naye IPO wahan chhoot jaate
+  // the — ye section unhi ke liye hai. Extra: shard mein na hone wale
+  // naye IPO bhi scan mein bahar se laaye jaate hain (neeche scan wala
+  // hissa), aur young-bar stocks bhi yahan ginne jaate hain chahe
+  // universe flag purana ho.
+  let ipoBasePaintedSig = "";
+  function ipoBaseCandidates(results) {
+    const out = [];
+    for (const r of results || []) {
+      const bars = r._bars || [];
+      const n = bars.length;
+      if (n < 25 || !r.lastBar || !(r.lastBar.close > 0)) continue;
+      const meta = r.metaExtra || {};
+      const listingAgeDays = meta.listingDate
+        ? (Date.parse(bars[n - 1].time) - Date.parse(meta.listingDate)) / 864e5 : null;
+      const isIpo = Boolean(meta.isIpo) || r.isIpoMode || n <= 380
+        || (listingAgeDays != null && listingAgeDays >= 0 && listingAgeDays <= 550);
+      if (!isIpo) continue;
+      const close = r.lastBar.close;
+      const cur = r.indicators?.current || {};
+      const rs = r.rs?.rsScore ?? null;
+      if (rs != null && rs < 65) continue;
+      if ((cur.pctBelowHigh52 ?? 99) > 25) continue;
+      if (cur.ema20 != null && close < cur.ema20) continue;
+      if (cur.sma50 != null && close < cur.sma50) continue;
+      if ((cur.ext50Pct ?? 0) > 22) continue;
+      // Liquidity: 20 din ka average turnover kam se kam ₹2 crore.
+      const vols = bars.slice(-20).map((b) => b.volume || 0);
+      const turnoverCr = close * (vols.reduce((a, b) => a + b, 0) / Math.max(1, vols.length)) / 1e7;
+      if (turnoverCr < 2) continue;
+      // Tight base: VCP ya aakhri 5/10 din ki range chhoti.
+      const rangePct = (k) => {
+        const s = bars.slice(-k);
+        const hi = Math.max(...s.map((b) => b.high));
+        const lo = Math.min(...s.map((b) => b.low));
+        return lo > 0 ? ((hi - lo) / lo) * 100 : 99;
+      };
+      const range5 = r.vcp?.last5RangePct ?? rangePct(5);
+      const range10 = rangePct(10);
+      const tight = Boolean(r.vcp?.detected) || range5 <= 8 || range10 <= 12;
+      if (!tight) continue;
+      const stage2 = r.stage?.code === 2;
+      const building = !stage2 && r.stage?.code === 1
+        && (cur.pctBelowHigh52 ?? 99) <= 20 && range10 <= 12;
+      if (!stage2 && !building) continue;
+      // Entry pivot: VCP pivot, warna 20-din high. Stop: VCP stop,
+      // warna 10-din low, Minervini 8% cap ke andar.
+      const pivot = r.vcp?.pivotPrice > 0 ? r.vcp.pivotPrice
+        : Math.max(...bars.slice(-20).map((b) => b.high));
+      const rawStop = r.vcp?.stopLoss > 0 && r.vcp.stopLoss < pivot ? r.vcp.stopLoss
+        : Math.min(...bars.slice(-10).map((b) => b.low));
+      const stop = Math.max(rawStop, pivot * 0.92);
+      const dist = ((close - pivot) / pivot) * 100;
+      if (dist > 5 || dist < -12) continue; // extended ya base se bahut neeche
+      const volRatio = cur.volRatio ?? null;
+      const status = dist >= 0 && (volRatio ?? 0) >= 1.35 ? "Breakout"
+        : dist >= -5 ? "Ready" : "Ban raha hai";
+      out.push({
+        s: String(r.symbol || "").replace(/\.NS$/, ""),
+        n: meta.name || r.name || "",
+        c: Math.round(close * 100) / 100,
+        p: Math.round((r.changePct || 0) * 100) / 100,
+        rs, days: n,
+        listing: meta.listingDate || "",
+        status,
+        entry: Math.round(pivot * 100) / 100,
+        stop: Math.round(stop * 100) / 100,
+        risk: Math.round(((pivot - stop) / pivot) * 1000) / 10,
+        dist: Math.round(dist * 10) / 10,
+        range10: Math.round(range10 * 10) / 10,
+        turnoverCr: Math.round(turnoverCr * 10) / 10,
+        vcp: Boolean(r.vcp?.detected)
+      });
+    }
+    const rank = (x) => x.status === "Breakout" ? 0 : x.status === "Ready" ? 1 : 2;
+    out.sort((a, b) => rank(a) - rank(b) || (b.rs ?? 0) - (a.rs ?? 0)
+      || a.range10 - b.range10 || b.turnoverCr - a.turnoverCr);
+    return out;
+  }
+
+  function paintIpoBase(stocks, label, opts = {}) {
+    const wrap = document.getElementById("ipoBaseList");
+    if (!wrap) return;
+    if (!opts.restore && stocks.length) {
+      try { localStorage.setItem("bullopediaIpoBaseCache", JSON.stringify({ stocks: stocks.slice(0, 120), label })); } catch {}
+    }
+    const badge = document.getElementById("ipoBaseCountBadge");
+    if (badge) badge.textContent = stocks.length + " stocks";
+    const note = document.getElementById("ipoBaseNote");
+    if (note && label) note.textContent = label;
+    const rowHtml = (st, i) => `
+      <button type="button" class="bp-stock-row${st.status === "Breakout" ? " bp-breakout-row" : ""}" data-ipo-symbol="${escapeHtml(st.s)}">
+        <span class="elite-rank">${i + 1}</span>
+        <span class="elite-main">
+          <span class="elite-sym">${escapeHtml(st.s)}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")} · IPO ${st.days} din${st.rs != null ? ` · RS ${st.rs}` : ""} · Entry ₹${Number(st.entry).toLocaleString("en-IN")} · Risk ${st.risk}% · Base ${st.range10}% tight</span>
+        </span>
+        <span class="bp-row-right">
+          <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
+          <span class="bp-status ${st.status === "Ban raha hai" ? "bp-status-mid" : "bp-status-good"}">IPO BASE · ${st.status.toUpperCase()}</span>
+        </span>
+      </button>`;
+    if (!wrap.dataset.delegated) {
+      wrap.dataset.delegated = "1";
+      wrap.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-ipo-symbol]");
+        if (!row) return;
+        // Stage 2 jaisa hi: pura stock data section ke neeche khule.
+        let host = document.getElementById("ipoInlineHost");
+        if (!host) {
+          host = document.createElement("div");
+          host.id = "ipoInlineHost";
+          document.getElementById("ipoBaseSection")?.after(host);
+        }
+        if (!state._analyzerHome) {
+          state._analyzerHome = ["heroStrip", "fivePillarCard", "bullopediaAnalysisCard"].map((id) => {
+            const node = document.getElementById(id);
+            const marker = document.createComment("home:" + id);
+            node?.parentNode?.insertBefore(marker, node);
+            return { node, marker };
+          });
+          const main = document.querySelector("main.workspace");
+          const marker = document.createComment("home:workspace");
+          main?.parentNode?.insertBefore(marker, main);
+          state._analyzerHome.push({ node: main, marker });
+        }
+        state._analyzerHome.forEach(({ node }) => { if (node) host.appendChild(node); });
+        selectStock(getWatchlistMeta(row.dataset.ipoSymbol + ".NS"));
+        document.body.classList.remove("stock-mode");
+        setTimeout(() => {
+          window.dispatchEvent(new Event("resize"));
+          host.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 350);
+      });
+    }
+    if (!stocks.length) {
+      wrap.innerHTML = `<p class="muted-note">Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge.</p>`;
+    } else {
+      wrap.innerHTML = stocks.slice(0, 25).map(rowHtml).join("");
+    }
+    const moreBtn = document.getElementById("ipoBaseMoreBtn");
+    if (moreBtn) {
+      moreBtn.hidden = stocks.length <= 25;
+      moreBtn.textContent = "Saare " + stocks.length + " IPO stocks dekho";
+      moreBtn.onclick = () => { wrap.innerHTML = stocks.map(rowHtml).join(""); moreBtn.hidden = true; };
+    }
+  }
+
+  function computeIpoBaseFromRadar() {
+    const results = state.radarResults || [];
+    if (results.length < 100) return;
+    const sig = results.length + "|" + state.radarScanStatus + "|" + (state.nseLive?.updatedAt || "");
+    if (sig === ipoBasePaintedSig) return;
+    ipoBasePaintedSig = sig;
+    const stocks = ipoBaseCandidates(results);
+    const when = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
+    paintIpoBase(stocks, "Recent IPO · primary base · Stage 2 structure · refresh " + when + " IST · tap = chart khulega");
+  }
+
+  document.getElementById("toggleIpoBaseBtn")?.addEventListener("click", (e) => {
+    const list = document.getElementById("ipoBaseList");
+    const more = document.getElementById("ipoBaseMoreBtn");
+    const hide = list.style.display !== "none";
+    list.style.display = hide ? "none" : "";
+    if (more) more.style.display = hide ? "none" : "";
+    e.currentTarget.textContent = hide ? "Show" : "Hide";
+    try { localStorage.setItem("bullopediaIpoBaseHidden", hide ? "1" : "0"); } catch {}
+  });
+  if (localStorage.getItem("bullopediaIpoBaseHidden") === "1") {
+    document.getElementById("toggleIpoBaseBtn")?.click();
+  }
+  try {
+    const ipoCache = JSON.parse(localStorage.getItem("bullopediaIpoBaseCache") || "null");
+    if (ipoCache?.stocks?.length) paintIpoBase(ipoCache.stocks, ipoCache.label || "", { restore: true });
+  } catch {}
+
   function renderStrongSectors(sectors) {
     const wrap = document.getElementById("strongSectorsList");
     if (!wrap) return;
@@ -1896,6 +2076,7 @@
     renderSectorHeatmap(sectors);
     renderMarketBreadth();
     renderStage2();
+    computeIpoBaseFromRadar();
     const sectorRankMap = new Map(sectors.map((s) => [s._baseName, s.rank]));
 
     const rows = [];
@@ -3967,7 +4148,7 @@
     let pick;
     if (ep && !below50) pick = { title: "EP — Episodic Pivot", href: "learn.html?v=140#ch-ep",
       text: `${a.symbol} mein ${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai. EP ke baad pullback ya flag ka intezaar karo, extended candle chase mat karo.` };
-    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=161#ch-mother-tight",
+    else if (motherTight?.fresh && !below50) pick = { title: "Mother Tight", href: "learn.html?v=162#ch-mother-tight",
       text: `${a.symbol} mein Mother Tight lagta hai — badi candle ke baad ${motherTight.tightCount} candle tight range (${motherTight.tightRangePct.toFixed(1)}%) mein rahi. Minervini entry mother candle high ₹${motherTight.entry.toFixed(1)} ke upar volume ke saath, stop ₹${motherTight.stop.toFixed(1)} (tight low, Minervini 8% cap), risk ${motherTight.riskPct.toFixed(1)}%. Status: ${motherTight.status}. Ye seekhne ka example hai, buy signal nahi.` };
     else if ((tight?.tightnessScore ?? 0) >= 70 && dist != null && dist >= -6 && dist <= 2) pick = { title: "7 Setups — VCP / Tight Base", href: "learn.html?v=140#ch-setups",
       text: `${a.symbol} ka base tight lagta hai (tightness ${tight.tightnessScore}/100) aur pivot paas hai. Tight base matlab tight stop — pivot cross volume ke saath dekho.` };
@@ -3992,7 +4173,7 @@
     const stageCode = Number(a.stage?.code || 0);
     const stageText = { 1: "Stage 1 lagta hai — dead phase, Stage 2 banne ka intezaar karo.", 2: "Stage 2 lagta hai — uptrend zinda hai, leader aur tight base dhundho.", 3: "Stage 3 lagta hai — trend thak raha hai, naye buy mein savdhaani rakho.", 4: "Stage 4 lagta hai — decline hai, isse door rehna hi guru rule hai." }[stageCode];
     if (ep && !below50) addConcept("EP", `${ep.bar.time} ko ${ep.gap.toFixed(1)}% gap-up lagta hai — pullback/flag dekho, chase mat karo.`, "learn.html?v=140#ch-ep");
-    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=161#ch-mother-tight");
+    if (motherTight?.fresh && !below50) addConcept("Mother Tight", `Badi candle ke baad ${motherTight.tightCount} tight candle — entry mother high ₹${motherTight.entry.toFixed(1)}, stop ₹${motherTight.stop.toFixed(1)}, risk ${motherTight.riskPct.toFixed(1)}%, status ${motherTight.status}.`, "learn.html?v=162#ch-mother-tight");
     if ((tight?.tightnessScore ?? 0) >= 60 && !below50) addConcept("Base / VCP", `Base tight lagta hai (tightness ${tight.tightnessScore}/100) — pivot cross volume ke saath dekho.`, "learn.html?v=140#ch-setups");
     if (!motherTight && mother && motherInside >= 3 && !below50) addConcept("Mother Candle", `Badi candle ke andar ${motherInside} candle tight rahi — high ₹${mother.high.toFixed(1)} ke upar taakat confirm hogi.`, "learn.html?v=140#ch-mother-candle");
     const avgVol = (arr) => arr.reduce((sum, b) => sum + (b.volume || 0), 0) / Math.max(1, arr.length);
@@ -6506,6 +6687,50 @@
             renderRadarTable();
             syncBullopediaIntelligence();
           }
+        }
+        // Extra IPO stocks (v162): naye IPO shard mein nahi hote aur
+        // pehle scan se chhoot jaate the. Unka daily history bahar se
+        // laakar analysis mein jodo taaki IPO Base section mein aayein.
+        const extraIpos = unsharded
+          .filter((item) => item.isIpo)
+          .sort((a, b) => String(b.listingDate || "").localeCompare(String(a.listingDate || "")))
+          .slice(0, 120);
+        for (let i = 0; i < extraIpos.length; i += 4) {
+          if (state.radarAbort) break;
+          await Promise.allSettled(extraIpos.slice(i, i + 4).map(async (item) => {
+            const cleanSym = String(item.symbol || "").replace(/\.NS$/, "");
+            if (!cleanSym) return;
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 7000);
+            try {
+              const toD = new Date().toISOString().slice(0, 10);
+              const fromD = new Date(Date.now() - 550 * 864e5).toISOString().slice(0, 10);
+              const tRes = await fetch(`https://api.tejhq.dev/v1/ohlcv/nse/${encodeURIComponent(cleanSym)}?from=${fromD}&to=${toD}`, { signal: ctrl.signal });
+              if (!tRes.ok) return;
+              const tJson = await tRes.json();
+              const bars = (tJson?.data || []).map((r) => ({
+                time: r.date, open: Number(r.open), high: Number(r.high),
+                low: Number(r.low), close: Number(r.close), volume: Number(r.volume || 0)
+              })).filter((r) => r.time && isFinite(r.close) && r.close > 0);
+              if (bars.length < 15) return;
+              const live = liveQuotes.get(item.symbol);
+              if (live?.bars?.[0]) {
+                const liveBar = live.bars[0];
+                const lastIdx = bars.length - 1;
+                if (bars[lastIdx]?.time === liveBar.time) bars[lastIdx] = liveBar;
+                else if (liveBar.time > bars[lastIdx].time && !sameCandle(bars[lastIdx], liveBar)) bars.push(liveBar);
+              }
+              const analysis = window.MinerviniEngine.analyzeMinervini(bars, niftyBars, {
+                symbol: item.symbol, shortName: item.symbol, longName: item.name, sector: item.sector
+              });
+              analysis.patterns = window.MinerviniEngine.detectChartPatterns(bars, null);
+              analysis.metaExtra = item;
+              analysis._bars = bars;
+              if (!state.radarResults.some((r) => r.symbol === item.symbol)) {
+                state.radarResults.push(analysis);
+              }
+            } catch {} finally { clearTimeout(timer); }
+          }));
         }
         state.radarScannedCount += unsharded.length;
       } else {
