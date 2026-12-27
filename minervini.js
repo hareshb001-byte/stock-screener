@@ -357,8 +357,14 @@
       pivotType = "Recent High Pivot";
     }
     const rawStop = tightSupport * 0.995;
-    const riskPct = ((pivotPrice - rawStop) / pivotPrice) * 100;
-    const stopLoss = rawStop;
+    const technicalRiskPct = ((pivotPrice - rawStop) / pivotPrice) * 100;
+    // v165: Hard stop har jagah ek — chart, Trade Plan, Verdict, list.
+    // Minervini 8% cap: loose base ka technical low entry se 8% se
+    // zyada neeche ho toh stop entry ke 8% neeche rukega.
+    // Technical risk alag rakha hai taaki VCP Tight filter loose
+    // base ko galti se tight na maan le.
+    const stopLoss = Math.max(rawStop, pivotPrice * 0.92);
+    const riskPct = ((pivotPrice - stopLoss) / pivotPrice) * 100;
 
     // High Tight Flag check: >= 85% surge inside 45 trading days prior to baseHigh, followed by < 25% pullback
     const preWindowStart = Math.max(0, baseHighIdx - 45);
@@ -402,7 +408,9 @@
       pivotPrice,
       pivotType,
       stopLoss,
+      technicalStop: rawStop,
       riskPct,
+      technicalRiskPct,
       buyZoneMax: pivotPrice * 1.05,
       breakoutMode
     };
@@ -729,7 +737,7 @@
         ? `Breakout trigger active! Price is clearing the ₹${vcp.pivotPrice.toFixed(2)} pivot on ${volRatio.toFixed(2)}x average volume inside a ${vcp.quality}.`
         : `Price is hovering right at the ₹${vcp.pivotPrice.toFixed(2)} pivot, but volume is only ${volRatio.toFixed(2)}x 50-day avg—confirm strong volume expansion before committing full size.`;
       bullets.push(`**VCP Footprint (${vcp.quality}):** Base depth **${vcp.baseDepthPct.toFixed(1)}%** over **${vcp.baseWeeks} weeks** with contractions narrowing to **${(vcp.contractions[vcp.contractions.length - 1]?.depthPct ?? vcp.last5RangePct).toFixed(1)}%**.`);
-      bullets.push(`**Risk Control:** Hard stop-loss at **₹${vcp.stopLoss.toFixed(2)}** keeps risk at **${vcp.riskPct.toFixed(2)}%**${vcp.riskPct > 8 ? " (slightly wide—use smaller position size so account risk stays <= 1%)" : "—tight, asymmetric Minervini risk!"}`);
+      bullets.push(`**Risk Control:** Hard stop-loss at **₹${vcp.stopLoss.toFixed(2)}** keeps risk at **${vcp.riskPct.toFixed(2)}%**${(vcp.technicalRiskPct ?? vcp.riskPct) > 8 ? " (technical low wide tha — Minervini 8% cap lagaya, chart wala hi stop hai)" : "—tight, asymmetric Minervini risk!"}`);
       bullets.push(`**Accumulation:** **${accumDays}** accumulation days vs **${distDays}** distribution days in the last 25 sessions${rs.rsNewHigh ? "; RS Line is hitting 52W highs!" : "."}`);
       checklistNext.push(`Only buy within the 5% buy zone (₹${vcp.pivotPrice.toFixed(2)} – ₹${vcp.buyZoneMax.toFixed(2)}).`);
       checklistNext.push(`Place hard stop at ₹${vcp.stopLoss.toFixed(2)} immediately upon entry—no mental excuses.`);
@@ -740,9 +748,9 @@
       headline = `Textbook stalking setup! Price is ${Math.abs(distFromPivotPct).toFixed(1)}% below the ₹${vcp.pivotPrice.toFixed(2)} pivot—wait for price to come to you, never anticipate early.`;
       bullets.push(`**Supply Absorption:** ${vcp.contractions.length} contractions detected (${vcp.contractions.map(c => `-${c.depthPct.toFixed(1)}%`).join(" → ")}). Recent volume dry-up is **${vcp.dryUpPct.toFixed(0)}%** of 50-day average.`);
       bullets.push(`**Trend & Leadership:** Passes **${passedCount}/8** Trend Template criteria${rs.rsScore ? ` with RS **${rs.rsScore}/99**` : ""}.`);
-      bullets.push(`**Stop Efficiency:** Entering at the ₹${vcp.pivotPrice.toFixed(2)} breakout with stop at ₹${vcp.stopLoss.toFixed(2)} gives a **${vcp.riskPct.toFixed(2)}%** technical stop.`);
+      bullets.push(`**Stop Efficiency:** Entering at the ₹${vcp.pivotPrice.toFixed(2)} breakout with stop at ₹${vcp.stopLoss.toFixed(2)} gives a **${vcp.riskPct.toFixed(2)}%** hard stop (Minervini 8% cap).`);
       checklistNext.push(`Set a price alert at ₹${(vcp.pivotPrice * 0.995).toFixed(2)} and buy ONLY when price breaks above ₹${vcp.pivotPrice.toFixed(2)} on ≥ 1.4x 50D avg volume.`);
-      checklistNext.push("If it breaks below the right-side low (₹" + vcp.stopLoss.toFixed(2) + ") first, wait for a new contraction to reset.");
+      checklistNext.push("If it breaks below the hard stop (₹" + vcp.stopLoss.toFixed(2) + ", Minervini 8% cap) first, wait for a new contraction to reset.");
     } else {
       verdict = "STAGE 2 — WAIT FOR TIGHTNESS";
       verdictTone = "warning";

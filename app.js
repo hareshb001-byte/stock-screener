@@ -1787,7 +1787,7 @@
         mtEntry: mtFound ? Math.round(mtFound.entry * 100) / 100 : null,
         mtStop: mtFound ? Math.round(mtFound.stop * 100) / 100 : null,
         mtRisk: mtFound ? Math.round(mtFound.riskPct * 10) / 10 : null,
-        tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.riskPct ?? 99) <= 8),
+        tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.technicalRiskPct ?? r.vcp?.riskPct ?? 99) <= 8),
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
