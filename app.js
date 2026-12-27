@@ -1786,7 +1786,7 @@
   }
 
 
-  // ---- IPO Base section (v162) ----
+  // ---- IPO Base section (v163) ----
   // Recent IPO (listing ~18 mahine ke andar) jo primary base bana rahe
   // hain: Stage 2 IPO structure, high ke paas, tight base, liquid.
   // Stage 2 list 200-bar maangti hai isliye naye IPO wahan chhoot jaate
@@ -1804,13 +1804,17 @@
       const meta = r.metaExtra || {};
       const listingAgeDays = meta.listingDate
         ? (Date.parse(bars[n - 1].time) - Date.parse(meta.listingDate)) / 864e5 : null;
-      const isIpo = Boolean(meta.isIpo) || r.isIpoMode || n <= 380
-        || (listingAgeDays != null && listingAgeDays >= 0 && listingAgeDays <= 550);
+      // v163 fix: shard mein HAR stock ke max ~340 bars hote hain, isliye
+      // bars ki ginti / isIpoMode (200 SMA na hona) IPO ka saboot nahi hai —
+      // usse purane stocks bhi IPO Base mein aa rahe the (galat data).
+      // Sirf asli listing date se recent IPO (550 din ke andar) hi chalega.
+      const isIpo = listingAgeDays != null && isFinite(listingAgeDays)
+        && listingAgeDays >= 0 && listingAgeDays <= 550;
       if (!isIpo) continue;
       const close = r.lastBar.close;
       const cur = r.indicators?.current || {};
       const rs = r.rs?.rsScore ?? null;
-      if (rs != null && rs < 65) continue;
+      if (rs == null || rs < 65) continue; // RS na ho toh IPO base pakka nahi
       if ((cur.pctBelowHigh52 ?? 99) > 25) continue;
       if (cur.ema20 != null && close < cur.ema20) continue;
       if (cur.sma50 != null && close < cur.sma50) continue;
@@ -1851,7 +1855,7 @@
         n: meta.name || r.name || "",
         c: Math.round(close * 100) / 100,
         p: Math.round((r.changePct || 0) * 100) / 100,
-        rs, days: n,
+        rs, days: Math.round(listingAgeDays),
         listing: meta.listingDate || "",
         status,
         entry: Math.round(pivot * 100) / 100,
@@ -1872,8 +1876,8 @@
   function paintIpoBase(stocks, label, opts = {}) {
     const wrap = document.getElementById("ipoBaseList");
     if (!wrap) return;
-    if (!opts.restore && stocks.length) {
-      try { localStorage.setItem("bullopediaIpoBaseCache", JSON.stringify({ stocks: stocks.slice(0, 120), label })); } catch {}
+    if (!opts.restore) {
+      try { localStorage.setItem("bullopediaIpoBaseCacheV2", JSON.stringify({ stocks: stocks.slice(0, 120), label })); } catch {}
     }
     const badge = document.getElementById("ipoBaseCountBadge");
     if (badge) badge.textContent = stocks.length + " stocks";
@@ -1884,7 +1888,7 @@
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")} · IPO ${st.days} din${st.rs != null ? ` · RS ${st.rs}` : ""} · Entry ₹${Number(st.entry).toLocaleString("en-IN")} · Risk ${st.risk}% · Base ${st.range10}% tight</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")} · IPO ${st.days} din pehle list${st.rs != null ? ` · RS ${st.rs}` : ""} · Entry ₹${Number(st.entry).toLocaleString("en-IN")} · Risk ${st.risk}% · Base ${st.range10}% tight</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1961,7 +1965,8 @@
     document.getElementById("toggleIpoBaseBtn")?.click();
   }
   try {
-    const ipoCache = JSON.parse(localStorage.getItem("bullopediaIpoBaseCache") || "null");
+    localStorage.removeItem("bullopediaIpoBaseCache"); // v162 ki galat list saaf
+    const ipoCache = JSON.parse(localStorage.getItem("bullopediaIpoBaseCacheV2") || "null");
     if (ipoCache?.stocks?.length) paintIpoBase(ipoCache.stocks, ipoCache.label || "", { restore: true });
   } catch {}
 
