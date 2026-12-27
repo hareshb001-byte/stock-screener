@@ -338,9 +338,99 @@
     let weekdays = 0;
     for (let day = latest.getTime() + 86400000; day <= today.getTime(); day += 86400000) {
       const weekday = new Date(day).getUTCDay();
-      if (weekday !== 0 && weekday !== 6) weekdays++;
+      if (weekday !== 0 && weekday !== 6 && !NSE_HOLIDAYS[new Date(day).toISOString().slice(0, 10)]) weekdays++;
     }
     return weekdays;
+  }
+
+  // v166 NSE trading holidays (equity) 2026-2027 — official circular list.
+  // Holiday par workflow snapshot pichhle session ki candle nayi date se
+  // bhej deta tha (25 Dec Christmas case: 83% stocks me fake candle).
+  // Isliye session date hamesha aakhri trading day par map hoti hai, aur
+  // upar advance banner me aane wali chhutti pehle se dikhti hai.
+  const NSE_HOLIDAYS = {
+    "2026-01-15": "Municipal Corporation Election, Maharashtra",
+    "2026-01-26": "Republic Day",
+    "2026-03-03": "Holi",
+    "2026-03-26": "Shri Ram Navami",
+    "2026-03-31": "Shri Mahavir Jayanti",
+    "2026-04-03": "Good Friday",
+    "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2026-05-01": "Maharashtra Day",
+    "2026-05-28": "Bakri Id",
+    "2026-06-26": "Muharram",
+    "2026-09-14": "Ganesh Chaturthi",
+    "2026-10-02": "Mahatma Gandhi Jayanti",
+    "2026-10-20": "Dussehra",
+    "2026-11-10": "Diwali-Balipratipada",
+    "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
+    "2026-12-25": "Christmas",
+    "2027-01-26": "Republic Day",
+    "2027-03-10": "Id-Ul-Fitr (Ramadan Eid)",
+    "2027-03-22": "Holi",
+    "2027-03-26": "Good Friday",
+    "2027-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2027-04-15": "Shri Ram Navami",
+    "2027-04-19": "Shri Mahavir Jayanti",
+    "2027-05-17": "Bakri Id",
+    "2027-06-16": "Muharram",
+    "2027-10-29": "Diwali Laxmi Pujan (Muhurat trading)"
+  };
+  function istTodayStr(date = new Date()) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+    }).formatToParts(date).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  }
+  function shiftDateStr(dateStr, days) {
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function isTradingDay(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || "")) return false;
+    const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
+    return dow !== 0 && dow !== 6 && !NSE_HOLIDAYS[dateStr];
+  }
+  // Snapshot ki date holiday/weekend ho toh woh candle aakhri trading
+  // session ki hai — usi date par rakho, nayi fake candle kabhi mat banao.
+  function tradingSessionDateFor(dateStr) {
+    let d = dateStr;
+    for (let i = 0; i < 10 && d && !isTradingDay(d); i++) d = shiftDateStr(d, -1);
+    return d || dateStr;
+  }
+  function nextTradingDay(dateStr) {
+    let d = shiftDateStr(dateStr, 1);
+    for (let i = 0; i < 10 && !isTradingDay(d); i++) d = shiftDateStr(d, 1);
+    return d;
+  }
+  function fmtDateStr(dateStr) {
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    return Number.isFinite(d.getTime())
+      ? new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d)
+      : dateStr;
+  }
+  // Upar advance holiday banner: aaj chhutti hai ya 7 din ke andar
+  // festival/holiday aa raha hai toh pehle se likha aayega.
+  function renderHolidayBanner() {
+    const el = document.getElementById("holidayBanner");
+    if (!el) return;
+    const today = istTodayStr();
+    let text = "";
+    if (NSE_HOLIDAYS[today]) {
+      text = `🎉 Aaj market band hai — ${NSE_HOLIDAYS[today]} · Agla session ${fmtDateStr(nextTradingDay(today))}`;
+    } else {
+      for (let i = 1; i <= 7; i++) {
+        const d = shiftDateStr(today, i);
+        if (NSE_HOLIDAYS[d]) {
+          const when = i === 1 ? "Kal" : `${i} din baad`;
+          text = `📅 Advance: ${when} (${fmtDateStr(d)}) market band rahega — ${NSE_HOLIDAYS[d]}`;
+          break;
+        }
+      }
+    }
+    el.hidden = !text;
+    if (text && el.textContent !== text) el.textContent = text;
   }
 
   function getIstClock(date = new Date()) {
@@ -354,12 +444,16 @@
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     const minutes = Number(values.hour) * 60 + Number(values.minute);
     const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(values.weekday);
+    const holiday = NSE_HOLIDAYS[istTodayStr(date)] || "";
     return {
       weekday,
       minutes,
-      // 09:15-15:30 IST. A few minutes of slack after the close lets the
-      // final candle settle before polling stops for the day.
-      regularHours: weekday && minutes >= 555 && minutes <= 940
+      holiday,
+      tradingDay: weekday && !holiday,
+      // 09:15-15:30 IST, sirf trading day par — holiday par market band.
+      // A few minutes of slack after the close lets the final candle
+      // settle before polling stops for the day.
+      regularHours: weekday && !holiday && minutes >= 555 && minutes <= 940
     };
   }
 
@@ -420,10 +514,13 @@
     const staticMode = state.staticMode;
 
     const clock = getIstClock();
+    renderHolidayBanner();
     if (sessionEl) {
       sessionEl.textContent = clock.regularHours
         ? "● Near-live · regular hours"
-        : "Market closed · last session";
+        : clock.holiday
+          ? `Market band · ${clock.holiday} holiday`
+          : "Market closed · last session";
     }
 
     if (sourceEl) {
@@ -2734,9 +2831,9 @@
         const symbol = tickerToSymbol.get(row.s);
         const [close, open, high, low, volume, changePct, updateTime, barTime] = row.d || [];
         if (!symbol || !Number.isFinite(Number(close)) || Number(close) <= 0) continue;
-        const sessionDate = Number.isFinite(Number(barTime)) && Number(barTime) > 0
+        const sessionDate = tradingSessionDateFor(Number.isFinite(Number(barTime)) && Number(barTime) > 0
           ? istDateFromEpochSeconds(barTime)
-          : istDateFromEpochSeconds(updateTime || Date.now() / 1000);
+          : istDateFromEpochSeconds(updateTime || Date.now() / 1000));
         const bar = {
           time: sessionDate,
           open: Number.isFinite(Number(open)) ? Number(open) : Number(close),
@@ -2782,6 +2879,9 @@
   function nseLiveIsFresh() {
     const ageMs = nseLiveAgeMs();
     if (!Number.isFinite(ageMs)) return false;
+    // Holiday/weekend wala snapshot aakhri close hai, fresh kabhi nahi.
+    const snapIst = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+    if (!isTradingDay(snapIst)) return false;
     if (getIstClock().regularHours) {
       const todayIst = istDateFromEpochSeconds(Date.now() / 1000);
       const dataIst = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
@@ -2803,7 +2903,9 @@
   }
   function nseLiveSessionDate() {
     const t = Date.parse(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
-    return Number.isFinite(t) ? istDateFromEpochSeconds(t / 1000) : "";
+    // v166: 25 Dec holiday snapshot ki candle asal me 24 Dec session ki
+    // thi — date ko aakhri trading day par map karo, fake candle nahi.
+    return Number.isFinite(t) ? tradingSessionDateFor(istDateFromEpochSeconds(t / 1000)) : "";
   }
   function nseLiveWhenText() {
     const t = new Date(state.nseLive?.marketTime || state.nseLive?.updatedAt || "");
@@ -2814,6 +2916,8 @@
     if (!state.nseLive?.updatedAt) return "";
     if (nseLiveIsFresh()) return `NSE official fresh · ${nseLiveWhenText()}`;
     if (getIstClock().regularHours) return `NSE official purana · ${nseLiveWhenText()} · fresh price TradingView se`;
+    const snapIst = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+    if (!isTradingDay(snapIst)) return `NSE official aakhri close · ${fmtDateStr(nseLiveSessionDate())}`;
     return `NSE official · ${nseLiveWhenText()}`;
   }
 
@@ -2898,7 +3002,8 @@
     const clock = getIstClock();
     if (clock.regularHours && nseLiveIsFresh()) return "NSE official fresh · " + istDateTimeText(state.nseLive.marketTime || state.nseLive.updatedAt);
     if (clock.regularHours && tvFreshIsUsable()) return "TradingView fresh · " + istDateTimeText(state.tvFreshAt) + " · NSE purana";
-    if (state.nseLive?.updatedAt) return (clock.regularHours ? "NSE official purana · " : "Market band · aakhri close · ") + istDateTimeText(state.nseLive.marketTime || state.nseLive.updatedAt) + (clock.regularHours ? " · fresh price TradingView se" : " · market khulne par live");
+    if (state.nseLive?.updatedAt && !clock.regularHours) return `Market band${clock.holiday ? ` · ${clock.holiday}` : ""} · aakhri close ${fmtDateStr(nseLiveSessionDate())} · NSE official`;
+    if (state.nseLive?.updatedAt) return "NSE official purana · " + istDateTimeText(state.nseLive.marketTime || state.nseLive.updatedAt) + " · fresh price TradingView se";
     return clock.regularHours ? "Scanner data · fresh aa raha hai" : "Market band · scanner close data";
   }
   function tvFreshIsUsable() {
@@ -3118,7 +3223,7 @@
   function nseLiveQuotes(symbols) {
     const out = new Map();
     if (!nseSnapshotUsableForScan()) return out;
-    const sessionDate = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
+    const sessionDate = nseLiveSessionDate();
     for (const symbol of symbols) {
       const base = String(symbol || "").replace(/\.(NS|BO)$/, "");
       const q = state.nseLive.quotes[base];
@@ -3851,12 +3956,14 @@
   // stop = tight range ka low, par Minervini cap: entry se 8% se zyada
   // neeche kabhi nahi (site ke hard-stop rule jaisa hi).
   // Band-market/holiday snapshot kabhi pichhle session ki candle nayi
-  // date se dobara bhej deta hai (25 Dec wala case). OHLCV bilkul same
-  // ho toh woh naya session nahi, wahi candle hai — dobara mat jodo.
+  // date se dobara bhej deta hai (25 Dec wala case). Wahan open/high/
+  // low/volume bilkul same hote hain, sirf close LTP se thoda alag —
+  // isliye close match zaroori nahi: OHLV same = wahi candle, dobara
+  // mat jodo. Asli naye session me volume tak exact same hona namumkin.
   function sameCandle(a, b) {
     return Boolean(a && b && (a.volume || 0) > 0
       && a.open === b.open && a.high === b.high && a.low === b.low
-      && a.close === b.close && (a.volume || 0) === (b.volume || 0));
+      && (a.volume || 0) === (b.volume || 0));
   }
   function detectMotherTight(rawBars, timeframe) {
     const isW = timeframe === "W";
