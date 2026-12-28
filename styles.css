@@ -3778,3 +3778,4 @@ body{background:#050505!important;color:var(--bp-text)}
 .addinfo-type { color: #d4af37; font-size: 11px; font-weight: 600; margin-left: 6px; }
 .addinfo-title { margin-top: 4px; font-weight: 600; }
 #addInfoDetailCard .addinfo-toggle { font-size: 13px; padding: 2px 0; }
+.addinfo-tag-neu { background: rgba(212,175,55,.16); color: #d4af37; }

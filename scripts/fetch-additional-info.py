@@ -2,20 +2,25 @@
 """Bullopedia Additional Important Information data fetcher.
 
 Har stock ke liye:
-  1. FII / DII Position — Screener.in company page ki shareholding table
-     (exchange filings se compiled), latest quarter vs previous quarter.
-  2. Main Catalyst — Google News RSS (last 90 din), sirf order / order book /
-     results / deal / expansion / regulatory wali khabar, Positive/Negative tag
-     ke saath. Pakki khabar na mile toh catalyst null (site par N/A) —
-     kuch invent nahi hota.
+  1. FII / DII Position — NSE official shareholding XBRL filing (primary),
+     Screener.in shareholding table (fallback). Latest quarter vs previous.
+  2. Main Catalyst — NSE Corporate Announcements (last 90 din), category
+     (desc) se classify: Order / Results / Deal / Expansion / Regulatory,
+     Positive/Negative tag, filing date + PDF link. Pakki filing na mile
+     toh catalyst null (site par N/A) — kuch invent nahi hota, amount
+     filing category me na ho toh amount dikhaya hi nahi jata.
 
 Symbols stage2.json se aate hain (Stage 2 / Daily Top 20 universe).
-Output: data/additional-info.json (purani entries fetch fail par safe rehti hain).
+Output: data/additional-info.json (purani entries fetch fail par safe).
 
-Rate limit: har request ke beech delay, ek run me limited symbols.
-Env: ADDINFO_LIMIT (default 400), ADDINFO_DELAY (default 1.2 sec),
-     ADDINFO_SYMBOLS (comma list, test ke liye).
+Rate limit: 1 request/sec ke aas-paas delay, retry ek baar.
+NSE GitHub Actions IP par 403 de sakta hai — tab holding Screener fallback
+se aayega, catalyst us din purana rahega (force nahi karna).
+
+Env: ADDINFO_LIMIT (400), ADDINFO_DELAY (1.0), ADDINFO_SYMBOLS (test list),
+     ADDINFO_SKIP_HOLDING=1, ADDINFO_SKIP_CATALYST=1.
 """
+import http.cookiejar
 import json
 import os
 import re
@@ -25,27 +30,121 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "additional-info.json")
 STAGE2 = os.path.join(ROOT, "stage2.json")
 IST = timezone(timedelta(hours=5, minutes=30))
-UA = {"User-Agent": "Mozilla/5.0 (compatible; BullopediaData/1.0; +https://hareshb001-byte.github.io/stock-screener/)"}
-DELAY = float(os.environ.get("ADDINFO_DELAY", "1.2"))
+DELAY = float(os.environ.get("ADDINFO_DELAY", "1.0"))
 LIMIT = int(os.environ.get("ADDINFO_LIMIT", "400"))
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
+
+# NSE cookie session (Akamai cookie ke bina API 403 deta hai)
+_cookies = http.cookiejar.CookieJar()
+_opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(_cookies))
 
 
-def fetch(url, timeout=25):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+def fetch(url, headers=None, timeout=25, opener=None):
+    h = {"User-Agent": BROWSER_UA, "Accept-Language": "en-US,en;q=0.9"}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, headers=h)
+    open_fn = opener.open if opener else urllib.request.urlopen
+    with open_fn(req, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
 
 
-# ---------- Screener shareholding parsing ----------
+def nse_fetch(url):
+    return fetch(url, headers={
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://www.nseindia.com/companies-listing/corporate-filings-announcements",
+    }, opener=_opener)
+
+
+# ---------- 1a. FII/DII: NSE shareholding XBRL (primary) ----------
+def _quarter_label(date_str):
+    """'30-SEP-2026' / '2026-09-30' -> 'Sep 2026'"""
+    for fmt in ("%d-%b-%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(date_str.strip(), fmt).strftime("%b %Y")
+        except Exception:
+            continue
+    return date_str
+
+
+def parse_xbrl_holding(xml_text):
+    """XBRL se InstitutionsForeign/Domestic member ka % nikalo."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return None
+    contexts = {}
+    for ctx in root.iter():
+        if ctx.tag.endswith("}context") or ctx.tag == "context":
+            cid = ctx.get("id")
+            member = ""
+            for el in ctx.iter():
+                if el.text and "Member" in el.text:
+                    member = el.text.strip()
+            if cid:
+                contexts[cid] = member
+    out = {}
+    for el in root.iter():
+        if "ShareholdingAsAPercentageOfTotalNumberOfShares" not in el.tag:
+            continue
+        member = contexts.get(el.get("contextRef"), "")
+        try:
+            val = float(el.text) * 100
+        except (TypeError, ValueError):
+            continue
+        if member.endswith("InstitutionsForeignMember"):
+            out["fii"] = round(val, 2)
+        elif member.endswith("InstitutionsDomesticMember"):
+            out["dii"] = round(val, 2)
+    return out or None
+
+
+def fetch_holding_nse(symbol):
+    master = json.loads(nse_fetch(
+        "https://www.nseindia.com/api/corporate-share-holdings-master"
+        f"?index=equities&symbol={urllib.parse.quote(symbol)}"))
+    rows = master if isinstance(master, list) else master.get("data", [])
+    rows = [r for r in rows if r.get("xbrl")]
+    if len(rows) < 1:
+        return None
+    # Latest do quarter (list aam taur par latest pehle hoti hai; date se sort karo)
+    def row_date(r):
+        for key in ("date", "submissionDate", "broadcastDate"):
+            if r.get(key):
+                try:
+                    return datetime.strptime(str(r[key])[:11].strip(), "%d-%b-%Y")
+                except Exception:
+                    pass
+        return datetime.min
+    rows.sort(key=row_date, reverse=True)
+    got = []
+    for r in rows[:2]:
+        time.sleep(DELAY)
+        vals = parse_xbrl_holding(fetch(r["xbrl"]))
+        if vals:
+            got.append((_quarter_label(str(r.get("date") or "")), vals))
+    if not got:
+        return None
+    out = {}
+    for key in ("fii", "dii"):
+        if key in got[0][1]:
+            out[key] = {
+                "latest": got[0][1][key], "latestQ": got[0][0],
+                "prev": got[1][1].get(key) if len(got) > 1 else None,
+                "prevQ": got[1][0] if len(got) > 1 else None,
+            }
+    return out or None
+
+
+# ---------- 1b. FII/DII: Screener.in table (fallback) ----------
 class TableParser(HTMLParser):
-    """Page ki saari tables ko rows/cells me todta hai."""
     def __init__(self):
         super().__init__()
         self.tables, self._table, self._row, self._cell = [], None, None, None
@@ -79,8 +178,6 @@ QUARTER_RE = re.compile(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\
 
 
 def parse_shareholding(html):
-    """Screener shareholding table se FII/DII latest vs previous quarter.
-    Return None agar table na mile / numbers parse na hon."""
     p = TableParser()
     p.feed(html)
     for table in p.tables:
@@ -99,9 +196,8 @@ def parse_shareholding(html):
                 rows["fii"] = row
             elif label in ("diis", "dii", "domestic institutions"):
                 rows["dii"] = row
-        if "fii" not in rows and "dii" not in rows:
+        if not rows:
             continue
-        # Header me pehla cell khali/label hota hai; quarter cells uske baad.
         offset = len(header) - len(quarters)
         out = {}
         for key, row in rows.items():
@@ -109,7 +205,6 @@ def parse_shareholding(html):
             for cell in row[offset:offset + len(quarters)]:
                 m = re.search(r"([\d.]+)\s*%", cell)
                 vals.append(float(m.group(1)) if m else None)
-            # Latest do non-null quarter lo (kuch companies ka latest quarter khali hota hai)
             pairs = [(q, v) for q, v in zip(quarters, vals) if v is not None]
             if len(pairs) >= 2:
                 out[key] = {"latest": pairs[-1][1], "latestQ": pairs[-1][0],
@@ -122,7 +217,7 @@ def parse_shareholding(html):
     return None
 
 
-def fetch_holding(symbol):
+def fetch_holding_screener(symbol):
     for suffix in ("/consolidated/", "/"):
         try:
             html = fetch(f"https://www.screener.in/company/{urllib.parse.quote(symbol)}{suffix}")
@@ -134,84 +229,105 @@ def fetch_holding(symbol):
     return None
 
 
-# ---------- Catalyst (Google News RSS) ----------
-CATALYST_TYPES = [
-    ("Order", r"\b(order|contract|wins?|bags?|secures?|awarded|loa|letter of award)\b"),
-    ("Order Book", r"\border book\b"),
-    ("Results", r"\b(results?|profit|revenue|earnings|q[1-4] fy|quarterly)\b"),
-    ("Deal", r"\b(acquisition|acquires?|stake|merger|joint venture|jv|deal|buyout)\b"),
-    ("Expansion", r"\b(expansion|capacity|new plant|capex|commission\w*|inaugurat\w*)\b"),
-    ("Regulatory", r"\b(approval|approved|licen[cs]e|sebi|rbi|regulat\w*|tariff|policy)\b"),
+def fetch_holding(symbol):
+    """(holding_dict, source_label) — NSE pehle, Screener fallback."""
+    try:
+        got = fetch_holding_nse(symbol)
+        if got:
+            return got, "NSE shareholding filing (XBRL)"
+    except Exception:
+        pass
+    time.sleep(DELAY)
+    try:
+        got = fetch_holding_screener(symbol)
+        if got:
+            return got, "Screener.in (exchange shareholding filing)"
+    except Exception:
+        pass
+    return None, None
+
+
+# ---------- 2. Main Catalyst: NSE Corporate Announcements ----------
+# desc category -> (type, tag, apne shabdon me title). Amount category me
+# nahi hota, isliye amount invent nahi karte; PDF link saath jata hai.
+CATALYST_RULES = [
+    (r"bagging|receiving of orders|order.*contract", "Order", "Positive",
+     "Naya order / contract mila — exchange filing"),
+    (r"acquisition|joint venture|memorandum of understanding|scheme of arrangement",
+     "Deal", "Positive", "Deal / acquisition / JV ki filing aayi"),
+    (r"capacity expansion|expansion", "Expansion", "Positive",
+     "Capacity expansion ki filing aayi"),
+    (r"financial results|outcome of board meeting", "Results", "Neutral",
+     "Quarterly results ki filing aayi (board meeting outcome)"),
+    (r"strikes|lockouts|litigation|action.*taken|orders passed|penalt|fine|"
+     r"resignation|default|fraud|search|seizure|raid",
+     "Regulatory", "Negative", "Regulatory / negative khabar ki filing aayi"),
+    (r"press release|general updates", None, None, None),  # sirf keyword mile tab
 ]
-NEGATIVE_RE = re.compile(
-    r"\b(loss|decline[sd]?|falls?|drops?|penalt\w*|fine[sd]?|fraud|probe|investigat\w*|"
-    r"downgrade[sd]?|resign\w*|stake sale|sell[s]? stake|default|ban|halt|delay[sd]?|"
-    r"cancel\w*|weak|miss(es)?|below estimates|notice|raid|seiz\w*)\b", re.I)
-POSITIVE_RE = re.compile(
-    r"\b(order|contract|wins?|bags?|secures?|awarded|profit (up|jumps?|rises?|surges?)|"
-    r"revenue (up|jumps?|rises?|grows?)|growth|expansion|approval|approved|acquisition|"
-    r"record|highest|surge[sd]?|jump[sd]?|rally|rallies)\b", re.I)
+PRESS_KEYWORDS = [
+    (r"\border\b|\bcontract\b|\baward", "Order", "Positive",
+     "Order / contract ki press release aayi"),
+    (r"acquisition|partnership|joint venture", "Deal", "Positive",
+     "Partnership / deal ki press release aayi"),
+    (r"expansion|new plant|capacity", "Expansion", "Positive",
+     "Expansion ki press release aayi"),
+    (r"approval|licen[cs]e", "Regulatory", "Positive",
+     "Approval / licence ki press release aayi"),
+]
+IGNORE_RE = re.compile(
+    r"trading window|newspaper|certificate|shareholders meeting|analyst|"
+    r"investor meet|record date|book closure|loss of share|duplicate share|"
+    r"change in registrar|change in address|compliance", re.I)
 
 
-def classify_catalyst(title):
-    """(type, tag) ya None — ambiguous khabar catalyst nahi banti."""
-    low = title.lower()
-    ctype = None
-    for name, pat in CATALYST_TYPES:
-        if re.search(pat, low):
-            ctype = name
-            break
-    if not ctype:
+def classify_announcement(desc, text=""):
+    low = (desc or "").lower()
+    if IGNORE_RE.search(low):
         return None
-    if NEGATIVE_RE.search(title):
-        return ctype, "Negative"
-    if POSITIVE_RE.search(title):
-        return ctype, "Positive"
+    for pat, ctype, tag, title in CATALYST_RULES:
+        if re.search(pat, low):
+            if ctype:
+                return ctype, tag, title
+            for kpat, ktype, ktag, ktitle in PRESS_KEYWORDS:
+                if re.search(kpat, (text or "").lower()):
+                    return ktype, ktag, ktitle
+            return None
     return None
 
 
-def fetch_catalyst(symbol, name, today):
-    """Last 90 din ki sabse taaza pakki catalyst khabar, warna None.
-    Return (catalyst_or_None, checked_bool)."""
-    query_name = re.sub(r"\b(Ltd|Limited|India|Company|Corporation|Corp)\b\.?", "", name or symbol).strip()
-    q = f'"{query_name}" (order OR contract OR results OR profit OR acquisition OR expansion OR approval) when:90d'
-    url = ("https://news.google.com/rss/search?q=" + urllib.parse.quote(q) +
-           "&hl=en-IN&gl=IN&ceid=IN:en")
+def fetch_catalyst(symbol, today):
+    """(catalyst_or_None, checked_bool) — NSE announcements, last 90 din."""
+    frm = (today - timedelta(days=90)).strftime("%d-%m-%Y")
+    to = today.strftime("%d-%m-%Y")
+    url = ("https://www.nseindia.com/api/corporate-announcements"
+           f"?index=equities&symbol={urllib.parse.quote(symbol)}"
+           f"&from_date={frm}&to_date={to}")
     try:
-        xml = fetch(url)
+        rows = json.loads(nse_fetch(url))
     except Exception:
         return None, False
-    try:
-        root = ET.fromstring(xml)
-    except ET.ParseError:
-        return None, False
-    cutoff = today - timedelta(days=90)
-    name_tokens = [t.lower() for t in re.findall(r"[A-Za-z]{3,}", query_name)][:3]
+    if isinstance(rows, dict):
+        rows = rows.get("data", [])
     best = None
-    for item in root.iter("item"):
-        title = (item.findtext("title") or "").strip()
-        link = (item.findtext("link") or "").strip()
-        pub = item.findtext("pubDate") or ""
-        source_el = item.find("source")
-        source = (source_el.text or "").strip() if source_el is not None else ""
-        # Google News title ke end me " - Source" hota hai, use alag karo
-        if source and title.endswith(" - " + source):
-            title = title[: -len(source) - 3].strip()
-        try:
-            when = parsedate_to_datetime(pub).astimezone(IST).date()
-        except Exception:
-            continue
-        if when < cutoff or when > today:
-            continue
-        low = title.lower()
-        if symbol.lower() not in low and not any(t in low for t in name_tokens):
-            continue
-        cls = classify_catalyst(title)
+    for r in rows or []:
+        desc = r.get("desc") or ""
+        text = r.get("attchmntText") or r.get("voiceSummary") or ""
+        cls = classify_announcement(desc, text)
         if not cls:
             continue
-        cand = {"title": title[:180], "date": when.isoformat(),
-                "source": source or "Google News", "tag": cls[1],
-                "type": cls[0], "url": link}
+        raw_date = str(r.get("an_dt") or r.get("sort_date") or "")[:11].strip()
+        try:
+            when = datetime.strptime(raw_date, "%d-%b-%Y").date()
+        except Exception:
+            continue
+        if when < today - timedelta(days=90) or when > today:
+            continue
+        # Order/Deal/Expansion ko Results se upar rakho agar date paas ho:
+        # sabse taaza pakki filing hi main catalyst hai.
+        cand = {"title": cls[2], "date": when.isoformat(),
+                "source": "NSE corporate announcement",
+                "tag": cls[1], "type": cls[0],
+                "url": r.get("attchmntFile") or ""}
         if best is None or cand["date"] > best["date"]:
             best = cand
     return best, True
@@ -239,25 +355,28 @@ def main():
     holding_ok = catalyst_ok = checked = 0
     for i, (sym, name) in enumerate(symbols):
         entry = dict(stocks.get(sym, {}))
-        holding = None
         if os.environ.get("ADDINFO_SKIP_HOLDING") != "1":
-            holding = fetch_holding(sym)
+            holding, source = fetch_holding(sym)
             time.sleep(DELAY)
-        if holding:
-            entry.update(holding)
-            entry["holdingSource"] = "Screener.in (exchange shareholding filing)"
-            entry["holdingAsOf"] = today.isoformat()
-            holding_ok += 1
-        catalyst, was_checked = None, False
+            if holding:
+                entry.update(holding)
+                entry["holdingSource"] = source
+                entry["holdingAsOf"] = today.isoformat()
+                holding_ok += 1
         if os.environ.get("ADDINFO_SKIP_CATALYST") != "1":
-            catalyst, was_checked = fetch_catalyst(sym, name, today)
+            catalyst, was_checked = fetch_catalyst(sym, today)
             time.sleep(DELAY)
-        if was_checked:
-            checked += 1
-            entry["catalyst"] = catalyst
-            entry["catalystChecked"] = today.isoformat()
-            if catalyst:
-                catalyst_ok += 1
+            if was_checked:
+                checked += 1
+                # Haath se verify kiya hua amount-wala catalyst, script ke
+                # bina-amount wale se purana ho tabhi badlo.
+                old = entry.get("catalyst")
+                if catalyst and (not old or catalyst["date"] >= old.get("date", "")):
+                    entry["catalyst"] = catalyst
+                    catalyst_ok += 1
+                elif not old:
+                    entry["catalyst"] = None
+                entry["catalystChecked"] = today.isoformat()
         if entry:
             stocks[sym] = entry
         if (i + 1) % 25 == 0:
@@ -265,8 +384,8 @@ def main():
 
     out = {
         "updated": today.isoformat(),
-        "sourceNote": "FII/DII: Screener.in shareholding (exchange filings, quarterly). "
-                      "Catalyst: Google News RSS last 90 din, sirf pakki order/results/deal/expansion/regulatory khabar; na mile toh N/A.",
+        "sourceNote": "FII/DII: NSE shareholding filing XBRL (quarterly), fallback Screener.in. "
+                      "Catalyst: NSE corporate announcements last 90 din; na mile toh N/A.",
         "coverage": {
             "symbolsTried": len(symbols),
             "holdingFound": holding_ok,

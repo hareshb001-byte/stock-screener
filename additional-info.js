@@ -72,7 +72,7 @@
       '<span class="addinfo-src">last 90 din</span></div>';
     var c = entry && entry.catalyst ? entry.catalyst : null;
     if (c && c.title) {
-      var tagCls = /negative/i.test(c.tag || "") ? "addinfo-tag-neg" : "addinfo-tag-pos";
+      var tagCls = /negative/i.test(c.tag || "") ? "addinfo-tag-neg" : /neutral/i.test(c.tag || "") ? "addinfo-tag-neu" : "addinfo-tag-pos";
       html += '<div class="addinfo-catalyst"><span class="addinfo-tag ' + tagCls + '">' +
         esc(c.tag || "Positive") + "</span>" +
         (c.type ? '<span class="addinfo-type">' + esc(c.type) + "</span>" : "") +
