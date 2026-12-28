@@ -1488,7 +1488,10 @@
     }
 
     const mapped = sourceList
-      .filter((r) => r && r.lastBar && Number.isFinite(Number(r.lastBar.close)) && Number(r.lastBar.close) > 0)
+      // v174 Elite SEPA gate: Stage 4/extended Elite me nahi —
+      // sirf Stage 2 + TT 7+ + RS 70+ (RS map ke andar phir check hota hai)
+      .filter((r) => r && r.lastBar && Number.isFinite(Number(r.lastBar.close)) && Number(r.lastBar.close) > 0
+        && r.stage?.code === 2 && (r.passedCount ?? 0) >= 7 && (r.rs?.rsScore ?? 0) >= 70)
       .map((r) => {
         const close = Number(r.lastBar.close);
         const p = r.mentor?.tradePlan || {};
@@ -1583,6 +1586,8 @@
       distResistancePct: metrics.distResistancePct,
       convictionScore: metrics.convictionScore,
       entryStatus: metrics.entryStatus,
+      stageCode: analysis.stage?.code ?? null,
+      tt: typeof analysis.passedCount === "number" ? analysis.passedCount : null,
       setupRiskScore: metrics.setupRiskScore
     };
   }
@@ -4172,7 +4177,16 @@
       const tightRangePct = hi > 0 ? ((hi - lo) / hi) * 100 : 99;
       if (tightRangePct > (isW ? 15 : 12) || (hi - lo) > mRange * (isW ? 0.8 : 0.7)) continue;
       const avgTightVol = volSum / tightCount;
-      const volDry = !(m.volume > 0) || avgTightVol <= m.volume * 0.85;
+      // v174: volume dry-up zaroori hai, sirf score nahi. Mother
+      // candle ka volume hi na ho toh dry-up pakka nahi maan sakte.
+      const volDry = m.volume > 0 && avgTightVol <= m.volume * 0.85;
+      // v174 trend gate: price 50 DMA (weekly par 10-week SMA) ke
+      // upar ho tabhi fresh setup — Stage 4/50 DMA neeche wala nahi.
+      const smaPeriod = isW ? 10 : 50;
+      const smaWindow = bars.slice(Math.max(0, n - smaPeriod), n);
+      const sma50 = smaWindow.length >= smaPeriod
+        ? smaWindow.reduce((sum, x) => sum + x.close, 0) / smaPeriod : null;
+      const trendOk = sma50 != null && bars[n - 1].close > sma50;
       const entry = m.high;
       const technicalStop = lo;
       const stop = Math.max(technicalStop, entry * 0.92);
@@ -4193,8 +4207,10 @@
       const invalidated = breakout
         && bars.slice(breakoutIndex + 1).some((x) => x.close < entry);
       const extended = breakout && distToTriggerPct > 5;
-      const fresh = riskOk && (!breakout || (!invalidated && !extended && breakoutAge <= (isW ? 2 : 4)));
+      const fresh = riskOk && trendOk && volDry && (!breakout || (!invalidated && !extended && breakoutAge <= (isW ? 2 : 4)));
       const status = invalidated ? "Fail"
+        : !trendOk ? "50 DMA Neeche"
+        : !volDry ? "Volume Dry Nahi"
         : !riskOk ? "Risk Bada"
         : breakout && !fresh ? "Purana Breakout"
         : breakout ? "Breakout"
@@ -4207,7 +4223,7 @@
         tightStart: origIndex[i + 1], tightEnd: origIndex[end],
         tightCount, tightHigh: hi, tightLow: lo, tightRangePct,
         motherRangePct, volDry, breakout, breakoutAge, invalidated,
-        extended, fresh, status, score, timeframe: isW ? "W" : "D", entry, motherHigh: m.high,
+        extended, fresh, status, score, trendOk, sma50, timeframe: isW ? "W" : "D", entry, motherHigh: m.high,
         trigger: entry, stop, technicalStop, riskPct, riskOk, distToTriggerPct };
       // Fresh setup hamesha purane/fail se upar; phir naya tight-end,
       // phir score — purana high-score fresh ko daba nahi sakta.
@@ -6386,9 +6402,14 @@
     const riskPct = Math.max(0.1, Number(riskInput.value) || 1);
 
     const maxRupeeRisk = cap * (riskPct / 100);
-    const riskPerShare = Math.max(0.05, p.pivot - p.stop);
+    // v174: size asal khareed price se — price pivot ke upar (buy zone
+    // ke andar) ho toh wahi entry hai, pivot se size jhootha bada banta tha.
+    const curPrice = Number(state.analysis.lastBar?.close) || 0;
+    const entryPrice = curPrice > p.pivot && curPrice <= (p.buyZoneMax || p.pivot * 1.05)
+      ? curPrice : p.pivot;
+    const riskPerShare = Math.max(0.05, entryPrice - p.stop);
     const shares = Math.floor(maxRupeeRisk / riskPerShare);
-    const posValue = shares * p.pivot;
+    const posValue = shares * entryPrice;
     const allocPct = cap > 0 ? (posValue / cap) * 100 : 0;
 
     document.getElementById("sizerOutput").innerHTML = `
@@ -6399,6 +6420,10 @@
       <div class="sizer-stat">
         <span>Position Size</span>
         <strong>${fmtInr(posValue)} (${allocPct.toFixed(1)}%)</strong>
+      </div>
+      <div class="sizer-stat">
+        <span>Entry Price (size isi se)</span>
+        <strong>${fmtInr(entryPrice)}</strong>
       </div>
       <div class="sizer-stat">
         <span>Max Loss @ Stop</span>

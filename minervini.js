@@ -379,12 +379,17 @@
     if (isDryUp) score += 20;
     if (isHighTightFlag) score = Math.max(score, 85);
 
+    // v174: contraction narrowing zaroori hai — bina sikudti legs ke
+    // healthy base + tight right + dry-up milke bhi "Valid VCP" nahi
+    // banega. High Tight Flag apna alag setup hai, woh chalta rahega.
+    if (!isNarrowing && !isHighTightFlag) score = Math.min(score, 59);
+
     let quality = "No Clear VCP";
     if (score >= 80) quality = "Textbook VCP";
     else if (score >= 60) quality = "Developing / Valid VCP";
     else if (score >= 40) quality = "Loose / Early Base";
 
-    const vcpDetected = score >= 60 && baseLen >= 12;
+    const vcpDetected = score >= 60 && baseLen >= 12 && (isNarrowing || isHighTightFlag);
 
     return {
       detected: vcpDetected,
@@ -442,7 +447,20 @@
     const cEma20 = ema20[n - 1];
     const cEma10 = ema10[n - 1];
     const cVol50 = volSma50[n - 1] || 1;
-    const volRatio = last.volume / cVol50;
+    // v174: din ke beech ka partial volume full-day average se seedha
+    // compare nahi — market khula ho aur last bar aaj ka ho toh
+    // volume ko pure din ke hisaab se pro-rata badha ke dekho.
+    let volRatio = last.volume / cVol50;
+    try {
+      const nowIst = new Date(Date.now() + 5.5 * 3600 * 1000);
+      const todayIst = nowIst.toISOString().slice(0, 10);
+      const mins = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+      const openMins = 9 * 60 + 15, closeMins = 15 * 60 + 30;
+      if (last.time === todayIst && mins > openMins && mins < closeMins) {
+        const elapsed = Math.max(0.08, (mins - openMins) / (closeMins - openMins));
+        volRatio = (last.volume / elapsed) / cVol50;
+      }
+    } catch {}
 
     // 200-SMA slope checks (1 month = 21 trading days, 4 months = 84 trading days)
     const idx20 = Math.max(0, n - 1 - 21);
@@ -729,7 +747,7 @@
       bullets.push(`**Stage 2 Leader:** Passes **${passedCount}/8** Trend Template checks${rs.rsScore ? ` with RS **${rs.rsScore}/99**` : ""}. If you already own it, trail your stop using the 10-EMA (₹${cEma10?.toFixed(2)}) or 20-EMA (₹${cEma20?.toFixed(2)}).`);
       checklistNext.push("If flat, DO NOT market-buy here. Wait for a 2–4 week tight consolidation or pullback to the 20-EMA / 50-SMA.");
       checklistNext.push("Wait for volume to dry up on the pullback before stalking the next pivot.");
-    } else if (distFromPivotPct != null && distFromPivotPct >= -0.3 && distFromPivotPct <= 5 && vcp.detected) {
+    } else if (distFromPivotPct != null && distFromPivotPct >= 0 && distFromPivotPct <= 5 && vcp.detected) {
       const volConfirmed = volRatio >= 1.35;
       verdict = volConfirmed ? "ACTIONABLE VCP BREAKOUT" : "BREAKOUT ZONE — WATCH VOLUME";
       verdictTone = "success";
@@ -742,7 +760,7 @@
       checklistNext.push(`Only buy within the 5% buy zone (₹${vcp.pivotPrice.toFixed(2)} – ₹${vcp.buyZoneMax.toFixed(2)}).`);
       checklistNext.push(`Place hard stop at ₹${vcp.stopLoss.toFixed(2)} immediately upon entry—no mental excuses.`);
       checklistNext.push("Move stop to breakeven once the trade moves +1.5R or +10% in your favor.");
-    } else if (vcp.detected && distFromPivotPct != null && distFromPivotPct < -0.3 && distFromPivotPct >= -8) {
+    } else if (vcp.detected && distFromPivotPct != null && distFromPivotPct < 0 && distFromPivotPct >= -8) {
       verdict = "STALKING PIVOT — PRIME WATCHLIST";
       verdictTone = "info";
       headline = `Textbook stalking setup! Price is ${Math.abs(distFromPivotPct).toFixed(1)}% below the ₹${vcp.pivotPrice.toFixed(2)} pivot—wait for price to come to you, never anticipate early.`;
@@ -799,7 +817,7 @@
         actionSignal = "NO BUY (WAIT)";
         sellStatus = "DO NOT HOLD LAGGARDS";
       }
-    } else if (distFromPivotPct != null && distFromPivotPct >= -0.3 && distFromPivotPct <= 5 && vcp.detected) {
+    } else if (distFromPivotPct != null && distFromPivotPct >= 0 && distFromPivotPct <= 5 && vcp.detected) {
       if (volRatio >= 1.35) {
         actionSignal = "BUY NOW";
         actionTone = "success";
@@ -813,7 +831,7 @@
         buyReason = `Price is inside the ₹${entryRef.toFixed(2)}–₹${(entryRef * 1.05).toFixed(2)} buy zone, but current volume is ${volRatio.toFixed(2)}x. Enter pilot or wait for volume surge.`;
         sellStatus = `HARD STOP ₹${capStop.toFixed(2)}`;
       }
-    } else if (vcp.detected && distFromPivotPct != null && distFromPivotPct < -0.3 && distFromPivotPct >= -8) {
+    } else if (vcp.detected && distFromPivotPct != null && distFromPivotPct < 0 && distFromPivotPct >= -8) {
       actionSignal = "STALK PIVOT";
       actionTone = "info";
       buyStatus = `BUY ONLY ABOVE ₹${entryRef.toFixed(2)}`;
@@ -833,8 +851,21 @@
       sellStatus = `PROTECT BELOW 50-SMA (₹${c50?.toFixed(2) ?? "--"})`;
     }
 
+    // v174: Market Gate BAND (Nifty correction, 200-SMA neeche) ho toh
+    // BUY NOW / BUY ON VOLUME nahi chalega — Minervini rule #1, pehle
+    // market. Gate wahi Stage 2 wala hisaab hai, Breadth se nahi.
+    const marketGate = computeNiftyRegime(niftyBars);
+    if (marketGate.tone === "danger" && (actionSignal === "BUY NOW" || actionSignal === "BUY ON VOLUME")) {
+      actionSignal = "NO BUY (GATE BAND)";
+      actionTone = "danger";
+      buyStatus = "MARKET GATE BAND — NAYE BUY BAND";
+      buyReason = "Setup theek hai par Market Gate band hai (Nifty correction me hai). Minervini: pehle market, phir stock — cash rakho, watchlist banao.";
+      sellStatus = `HARD STOP ₹${capStop.toFixed(2)} · GATE KHULNE KA WAIT`;
+    }
+
     const buySell = {
       minerviniQualified,
+      marketGateTone: marketGate.tone,
       actionSignal,
       actionTone,
       buy: {
