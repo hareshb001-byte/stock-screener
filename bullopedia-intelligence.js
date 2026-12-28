@@ -374,26 +374,74 @@
         }
         titleEl.textContent = 'Sectors';
         const sortedSectors = [...state.sectors].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
-        const quadDot = (sec) => {
-          const x = Math.max(4, Math.min(96, 50 + (sec._rs3mNum || 0) * 2.2));
-          const y = Math.max(6, Math.min(94, 50 - (sec._accel || 0) * 3));
-          const color = sec.quadrant === 'LEADING' ? '#34d399' : sec.quadrant === 'IMPROVING' ? '#38bdf8' : sec.quadrant === 'WEAKENING' ? '#fb923c' : '#f87171';
-          const quadShort = (name) => {
-        const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Metals & Mining": "Metals", "Power": "Power", "Chemicals": "Chemicals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty" };
-        return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 10);
-      };
-      const initials = quadShort(sec._baseName || sec.name || '');
-          return `<button type="button" class="quad-dot" data-sector="${escapeText(sec._baseName || sec.name)}" title="${escapeText(sec._baseName || sec.name)} · ${escapeText(sec.quadrant || '')}" style="left:${x}%;top:${y}%;background:${color};">${initials}</button>`;
+        // v173: wahi layout jo Strong Sectors map me hai — scale asli
+        // range se, chhote bubble, overlap hata hua, naam pura.
+        const quadShort = (name) => {
+          const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Construction": "Constr", "Telecommunication": "Telecom", "Metals & Mining": "Metals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty", "Defence": "Defence", "Pharma": "Pharma", "Hospitals": "Hospitals", "Railways": "Railways", "PSU Banks": "PSU Banks", "Power": "Power", "Chemicals": "Chemicals", "Services": "Services", "Utilities": "Utilities" };
+          return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 11);
         };
+        const quadAll = sortedSectors.filter((sec) => (sec._count ?? 99) >= 8 && sec._rs3mNum != null);
+        const quadList = quadAll.slice(0, 12);
+        for (const sec of quadAll) if (sec.quadrant === 'LEADING' && !quadList.includes(sec)) quadList.push(sec);
+        const maxNeg = Math.max(4, ...quadList.map((sec) => Math.max(0, -sec._rs3mNum)));
+        const maxPos = Math.max(2, ...quadList.map((sec) => Math.max(0, sec._rs3mNum)));
+        const maxUp = Math.max(3, ...quadList.map((sec) => Math.max(0, sec._accel || 0)));
+        const maxDown = Math.max(2, ...quadList.map((sec) => Math.max(0, -(sec._accel || 0))));
+        const pts = quadList.map((sec) => ({
+          sec,
+          label: quadShort(sec._baseName || sec.name || ''),
+          x0: sec._rs3mNum >= 0 ? 50 + (sec._rs3mNum / maxPos) * 40 : 50 - (-sec._rs3mNum / maxNeg) * 40,
+          y0: (sec._accel || 0) >= 0 ? 50 - ((sec._accel || 0) / maxUp) * 38 : 50 + (-(sec._accel || 0) / maxDown) * 38,
+        }));
+        pts.forEach((pt) => { pt.x = pt.x0; pt.y = pt.y0; });
+        for (let iter = 0; iter < 300; iter++) {
+          for (let i = 0; i < pts.length; i++) {
+            for (let j = i + 1; j < pts.length; j++) {
+              const a = pts[i], b = pts[j];
+              const needX = (a.label.length + b.label.length) * 0.85 + 3;
+              const dx = b.x - a.x, dy = b.y - a.y;
+              if (Math.abs(dx) < needX && Math.abs(dy) < 8.5) {
+                const overlapY = 8.5 - Math.abs(dy);
+                const overlapX = needX - Math.abs(dx);
+                if (overlapX < overlapY * 1.6) {
+                  const dirX = dx >= 0 ? 1 : -1;
+                  a.x -= (overlapX / 2) * dirX; b.x += (overlapX / 2) * dirX;
+                } else {
+                  const dir = dy >= 0 ? 1 : -1;
+                  a.y -= (overlapY / 2) * dir; b.y += (overlapY / 2) * dir;
+                }
+              }
+            }
+          }
+          for (const pt of pts) {
+            const half = pt.label.length * 0.85 + 1.5;
+            pt.x = Math.max(half, Math.min(100 - half, pt.x));
+            pt.y = Math.max(6, Math.min(94, pt.y));
+            if (pt.sec._rs3mNum < 0) pt.x = Math.min(pt.x, 49);
+            if (pt.sec._rs3mNum > 0) pt.x = Math.max(pt.x, 51);
+            if ((pt.sec._accel || 0) > 0) pt.y = Math.min(pt.y, 48);
+            if ((pt.sec._accel || 0) < 0) pt.y = Math.max(pt.y, 52);
+            pt.x += (pt.x0 - pt.x) * 0.02;
+            pt.y += (pt.y0 - pt.y) * 0.02;
+          }
+        }
+        const quadDot = (pt) => {
+          const sec = pt.sec;
+          const color = sec.quadrant === 'LEADING' ? '#34d399' : sec.quadrant === 'IMPROVING' ? '#38bdf8' : sec.quadrant === 'WEAKENING' ? '#fb923c' : '#f87171';
+          return `<button type="button" class="quad-dot" data-sector="${escapeText(sec._baseName || sec.name)}" title="${escapeText(sec._baseName || sec.name)} · ${escapeText(sec.quadrant || '')}" style="left:${pt.x.toFixed(1)}%;top:${pt.y.toFixed(1)}%;background:${color};">${pt.label}</button>`;
+        };
+        const asOfText = quadList[0]?._asOf
+          ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(quadList[0]._asOf + 'T00:00:00Z'))
+          : '';
         const quadHtml = sortedSectors.length ? `
           <div class="sector-quad">
             <span class="quad-label quad-tl">IMPROVING</span>
             <span class="quad-label quad-tr">LEADING</span>
             <span class="quad-label quad-bl">LAGGING</span>
             <span class="quad-label quad-br">WEAKENING</span>
-            ${sortedSectors.filter((s) => (s._count ?? 99) >= 8 && s._rs3mNum != null).slice(0, 22).map(quadDot).join('')}
+            ${pts.map(quadDot).join('')}
           </div>
-          <p class="muted-note" style="margin:6px 0 4px;">Dot par tap karo — sector ke stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.</p>` : '';
+          <p class="muted-note" style="margin:6px 0 4px;">Map par top sector hain, baki neeche list me. Dot tap karo — stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.${asOfText ? ` Sector data · ${asOfText} tak.` : ''}</p>` : '';
         contentEl.innerHTML = sortedSectors.length
           ? quadHtml + `<div class="bp-stock-list">${sortedSectors.map((sec) => `
               <button type="button" class="bp-stock-row" data-sector="${escapeText(sec._baseName || sec.name)}">

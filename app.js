@@ -1106,9 +1106,25 @@
       : (state.analysis && state.dailyBars.length ? [{ ...state.analysis, _bars: state.dailyBars }] : []);
     if (!list.length) return [];
 
+    // v173: Nifty aur stocks ki date ek rakho. NSEI.json 16 Dec par atka
+    // tha aur stocks 28 Dec ke the — isi mismatch se saare sector left
+    // (IMPROVING/LAGGING) gir gaye aur LEADING khali dikha. Ab hisaab
+    // Nifty ki aakhri date tak ke bars par hota hai, date label me dikhti hai.
+    const asOf = Array.isArray(niftyBars) && niftyBars.length
+      ? niftyBars[niftyBars.length - 1].time : null;
+    const aligned = (bars) => {
+      if (!Array.isArray(bars)) return [];
+      if (!asOf) return bars;
+      let end = bars.length;
+      while (end > 0 && bars[end - 1].time > asOf) end--;
+      return end === bars.length ? bars : bars.slice(0, end);
+    };
     const n1m = calcReturnPct(niftyBars, 21) ?? 0;
     const n3m = calcReturnPct(niftyBars, 63) ?? 0;
     const n6m = calcReturnPct(niftyBars, 126) ?? 0;
+    // Ek stock ka 5995% wala data-jump (MELSTAR) poore sector ko kheench
+    // raha tha — return ko ±60% par cap karo, sector ka sach bachega.
+    const capRet = (v) => (v == null ? null : Math.max(-60, Math.min(60, v)));
 
     const groups = new Map();
     for (const r of list) {
@@ -1119,9 +1135,9 @@
 
     const sectorList = [];
     for (const [name, items] of groups.entries()) {
-      const r1mArr = items.map((x) => calcReturnPct(x._bars, 21)).filter((v) => v != null);
-      const r3mArr = items.map((x) => calcReturnPct(x._bars, 63)).filter((v) => v != null);
-      const r6mArr = items.map((x) => calcReturnPct(x._bars, 126)).filter((v) => v != null);
+      const r1mArr = items.map((x) => capRet(calcReturnPct(aligned(x._bars), 21))).filter((v) => v != null);
+      const r3mArr = items.map((x) => capRet(calcReturnPct(aligned(x._bars), 63))).filter((v) => v != null);
+      const r6mArr = items.map((x) => capRet(calcReturnPct(aligned(x._bars), 126))).filter((v) => v != null);
 
       const avg1m = r1mArr.length ? r1mArr.reduce((a, b) => a + b, 0) / r1mArr.length : null;
       const avg3m = r3mArr.length ? r3mArr.reduce((a, b) => a + b, 0) / r3mArr.length : null;
@@ -1140,7 +1156,7 @@
       let qualified = 0;
       let tightBases = 0;
       for (const it of items) {
-        const bars = it._bars || [];
+        const bars = aligned(it._bars);
         const closes = bars.map((b) => b.close);
         if (closes.length >= 20) {
           validBreadth++;
@@ -1215,7 +1231,8 @@
         _count: items.length,
         _scoreNum: score,
         _rs3mNum: rs3m,
-        _accel: accel
+        _accel: accel,
+        _asOf: asOf
       });
     }
 
@@ -2093,27 +2110,78 @@
       wrap.innerHTML = `<p class="muted-note">Scan chal raha hai — strong sectors yahan khud aa jayenge.</p>`;
       return;
     }
-    const quadSectors = (sectors || []).filter((s) => s._count >= 8 && s._rs3mNum != null).slice(0, 22);
-    const dot = (s) => {
-      const x = Math.max(4, Math.min(96, 50 + s._rs3mNum * 2.2));
-      const y = Math.max(6, Math.min(94, 50 - (s._accel || 0) * 3));
-      const color = s.quadrant === "LEADING" ? "#34d399" : s.quadrant === "IMPROVING" ? "#38bdf8" : s.quadrant === "WEAKENING" ? "#fb923c" : "#f87171";
-      const quadShort = (name) => {
-        const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Metals & Mining": "Metals", "Power": "Power", "Chemicals": "Chemicals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty" };
-        return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 10);
-      };
-      const initials = quadShort(s._baseName);
-      return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}" style="left:${x}%;top:${y}%;background:${color};">${initials}</button>`;
+    const quadAll = (sectors || []).filter((s) => s._count >= 8 && s._rs3mNum != null);
+    // 22 bubble ek quadrant me ghus jaate the — map par top 12 sector
+    // (score se) + LEADING hamesha, baki neeche list me hain hi.
+    const quadSectors = quadAll.slice(0, 12);
+    for (const s of quadAll) if (s.quadrant === "LEADING" && !quadSectors.includes(s)) quadSectors.push(s);
+    // v173: fixed scale par saare bubble left chipak rahe the. Ab scale
+    // asli range se banta hai (zero hamesha beech me), bubble chhote hain
+    // aur overlap hatane ke liye halka dhakka lagta hai — quadrant ki
+    // side kabhi nahi badalti, naam pura padha jata hai.
+    const quadShort = (name) => {
+      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Construction": "Constr", "Telecommunication": "Telecom", "Metals & Mining": "Metals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty", "Defence": "Defence", "Pharma": "Pharma", "Hospitals": "Hospitals", "Railways": "Railways", "PSU Banks": "PSU Banks", "Power": "Power", "Chemicals": "Chemicals", "Services": "Services", "Utilities": "Utilities" };
+      return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 11);
     };
+    const maxNeg = Math.max(4, ...quadSectors.map((s) => Math.max(0, -s._rs3mNum)));
+    const maxPos = Math.max(2, ...quadSectors.map((s) => Math.max(0, s._rs3mNum)));
+    const maxUp = Math.max(3, ...quadSectors.map((s) => Math.max(0, s._accel || 0)));
+    const maxDown = Math.max(2, ...quadSectors.map((s) => Math.max(0, -(s._accel || 0))));
+    const pts = quadSectors.map((s) => ({
+      s,
+      label: quadShort(s._baseName),
+      x0: s._rs3mNum >= 0 ? 50 + (s._rs3mNum / maxPos) * 40 : 50 - (-s._rs3mNum / maxNeg) * 40,
+      y0: (s._accel || 0) >= 0 ? 50 - ((s._accel || 0) / maxUp) * 38 : 50 + (-(s._accel || 0) / maxDown) * 38,
+    }));
+    pts.forEach((p) => { p.x = p.x0; p.y = p.y0; });
+    for (let iter = 0; iter < 300; iter++) {
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i], b = pts[j];
+          const needX = (a.label.length + b.label.length) * 0.85 + 3;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          if (Math.abs(dx) < needX && Math.abs(dy) < 8.5) {
+            const overlapY = 8.5 - Math.abs(dy);
+            const overlapX = needX - Math.abs(dx);
+            if (overlapX < overlapY * 1.6) {
+              const dirX = dx >= 0 ? 1 : -1;
+              a.x -= (overlapX / 2) * dirX; b.x += (overlapX / 2) * dirX;
+            } else {
+              const dir = dy >= 0 ? 1 : -1;
+              a.y -= (overlapY / 2) * dir; b.y += (overlapY / 2) * dir;
+            }
+          }
+        }
+      }
+      for (const p of pts) {
+        const half = p.label.length * 0.85 + 1.5;
+        p.x = Math.max(half, Math.min(100 - half, p.x));
+        p.y = Math.max(6, Math.min(94, p.y));
+        if (p.s._rs3mNum < 0) p.x = Math.min(p.x, 49);
+        if (p.s._rs3mNum > 0) p.x = Math.max(p.x, 51);
+        if ((p.s._accel || 0) > 0) p.y = Math.min(p.y, 48);
+        if ((p.s._accel || 0) < 0) p.y = Math.max(p.y, 52);
+        p.x += (p.x0 - p.x) * 0.02;
+        p.y += (p.y0 - p.y) * 0.02;
+      }
+    }
+    const dot = (p) => {
+      const s = p.s;
+      const color = s.quadrant === "LEADING" ? "#34d399" : s.quadrant === "IMPROVING" ? "#38bdf8" : s.quadrant === "WEAKENING" ? "#fb923c" : "#f87171";
+      return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}" style="left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%;background:${color};">${p.label}</button>`;
+    };
+    const asOfText = quadSectors[0]?._asOf
+      ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(quadSectors[0]._asOf + "T00:00:00Z"))
+      : "";
     const quadHtml = `
       <div class="sector-quad">
         <span class="quad-label quad-tl">IMPROVING</span>
         <span class="quad-label quad-tr">LEADING</span>
         <span class="quad-label quad-bl">LAGGING</span>
         <span class="quad-label quad-br">WEAKENING</span>
-        ${quadSectors.map(dot).join("")}
+        ${pts.map(dot).join("")}
       </div>
-      <p class="muted-note" style="margin:6px 0 4px;">Dot par tap karo — sector ke stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.</p>`;
+      <p class="muted-note" style="margin:6px 0 4px;">Map par top sector hain, baki neeche list me. Dot tap karo — stocks khulenge. Right = Nifty se strong, upar = momentum badh raha.${asOfText ? ` Sector data · ${asOfText} tak.` : ""}</p>`;
     wrap.innerHTML = quadHtml + top.map((s, i) => `
       <button type="button" class="sector-row" data-strong-sector="${escapeHtml(s._baseName)}">
         <span class="elite-rank">${i + 1}</span>
@@ -2728,6 +2796,7 @@
                     state.niftyDailyBars = fresh.bars.slice(-520);
                     if (state.analysis && !state.refreshing) runStudySlice();
                     renderFeedDiagnostics();
+                    syncBullopediaIntelligence(true); // v173: fresh Nifty par sector quadrant bhi naya bane
                   }
                 }).catch(() => {}).finally(() => { state._niftyBgRefresh = false; });
               }
