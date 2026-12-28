@@ -2758,7 +2758,7 @@ body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; 
 .market-status-title { font-size: 14px !important; }
 
 /* Sector rotation quadrant */
-.sector-quad { position: relative; height: 240px; border-radius: 14px; overflow: hidden; margin: 4px 0 8px;
+.sector-quad { position: relative; height: 268px; border-radius: 14px; overflow: hidden; margin: 4px 0 8px;
   background:
     linear-gradient(90deg, rgba(56,189,248,.10) 50%, rgba(52,211,153,.12) 50%),
     linear-gradient(180deg, transparent 50%, rgba(248,113,113,.08) 50%);
@@ -2776,7 +2776,8 @@ body.clean-tv #cleanTvBtn { background: #f97316; color: #fff; font-weight: 800; 
   cursor: pointer; animation: quadPulse 2.4s ease-in-out infinite; }
 @keyframes quadPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,.18); } 50% { box-shadow: 0 0 0 7px rgba(255,255,255,0); } }
 
-.quad-dot { min-width: 0 !important; height: 22px !important; padding: 0 8px !important; font-size: 10px !important; white-space: nowrap; }
+.quad-dot { min-width: 0 !important; height: 20px !important; padding: 0 6px !important; font-size: 9.5px !important; white-space: nowrap; z-index: 2; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.quad-label { z-index: 1; pointer-events: none; }
 
 .market-gate { display:flex; flex-direction:column; gap:2px; padding:10px 14px; border-radius:12px; margin:10px 0 4px; font-size:13px; }
 .market-gate span { opacity:.85; font-size:12px; }
