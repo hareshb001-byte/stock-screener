@@ -1624,6 +1624,7 @@
         : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
       const tone = st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
+      <div class="bp-stock-wrap">
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
@@ -1634,7 +1635,9 @@
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
           <span class="bp-status ${tone}">${status}</span>
         </span>
-      </button>`;
+      </button>
+      ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(st.s) : ""}
+      </div>`;
     };
     // App-smooth v146: ek delegation listener (300 rows par 300 listener nahi)
     // + badi list chunk mein paint, tap/scroll kabhi atke nahi.
@@ -4294,6 +4297,7 @@
       { k: "Mother Tight", v: mtVerdict ? `${mtVerdict.status} · Risk ${mtVerdict.riskPct.toFixed(1)}%` : "Nahi dikha", c: mtVerdict?.fresh ? "var(--green)" : "var(--text)" }
     ];
     grid.innerHTML = cells.map((c) => `<div class="level-cell"><span>${escapeHtml(c.k)}</span><strong style="color:${c.c}">${escapeHtml(String(c.v))}</strong></div>`).join("");
+    if (window.BullopediaAddInfo) window.BullopediaAddInfo.setDetailSymbol(a.symbol);
     renderEarnings(a.symbol);
     renderMinerviniGyaan(a, rsRank);
     renderStudyCard(a, rsRank);
