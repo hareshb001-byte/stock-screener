@@ -1,5 +1,5 @@
-// Bullopedia app-shell cache v169 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v22";
+// Bullopedia app-shell cache v170 — app jaisa turant khule, atka kabhi nahi.
+const CACHE = "bullopedia-v23";
 const revalidated = new Set();
 const SHELL = ["./", "./index.html", "./styles.css?v=168", "./app.js?v=168",
   "./nse-stocks.js?v=168", "./minervini.js?v=168", "./bullopedia-intelligence.js?v=168",

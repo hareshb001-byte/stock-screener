@@ -1941,7 +1941,7 @@
     for (const r of results || []) {
       const bars = r._bars || [];
       const n = bars.length;
-      if (n < 25 || !r.lastBar || !(r.lastBar.close > 0)) continue;
+      if (n < 5 || !r.lastBar || !(r.lastBar.close > 0)) continue; // v170: naye IPO ke bars kam hote hain
       const meta = r.metaExtra || {};
       const listingAgeDays = meta.listingDate
         ? (Date.parse(bars[n - 1].time) - Date.parse(meta.listingDate)) / 864e5 : null;
@@ -6854,7 +6854,7 @@
                 time: r.date, open: Number(r.open), high: Number(r.high),
                 low: Number(r.low), close: Number(r.close), volume: Number(r.volume || 0)
               })).filter((r) => r.time && isFinite(r.close) && r.close > 0);
-              if (bars.length < 15) return;
+              if (bars.length < 2) return; // v170: listing ke pehle hafte se hi chart/scan me aaye
               const live = liveQuotes.get(item.symbol);
               if (live?.bars?.[0]) {
                 const liveBar = live.bars[0];
