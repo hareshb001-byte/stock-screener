@@ -1581,6 +1581,34 @@
   let stage2BaseStocks = [];
   let stage2BaseLabel = "";
   let ipoBaseStocks = [];
+  // v172: FII Badha filter — Additional Info data (data/additional-info.json)
+  // se har stock ka FII/DII quarter change. Data na ho toh stock list mein
+  // nahi aata, koi number invent nahi hota.
+  let fiiHoldings = null;
+  let fiiHoldingsLoading = false;
+  function ensureFiiHoldings() {
+    if (fiiHoldings || fiiHoldingsLoading) return;
+    fiiHoldingsLoading = true;
+    fetch("./data/additional-info.json", { cache: "no-cache" })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => {
+        const map = {};
+        const chg = (h) => (h && h.latest != null && h.prev != null && !isNaN(Number(h.latest)) && !isNaN(Number(h.prev)))
+          ? Math.round((Number(h.latest) - Number(h.prev)) * 100) / 100 : null;
+        for (const [sym, e] of Object.entries((j && j.stocks) || {})) {
+          const fiiChg = chg(e && e.fii);
+          if (fiiChg == null) continue;
+          map[sym] = { fiiChg, diiChg: chg(e && e.dii),
+            latestQ: (e.fii && e.fii.latestQ) || "", prevQ: (e.fii && e.fii.prevQ) || "" };
+        }
+        fiiHoldings = map;
+        // Data baad mein aaya toh chip count/list sahi karne ke liye repaint.
+        if (stage2BaseStocks.length) paintStage2(stage2BaseStocks, stage2BaseLabel, { restore: true });
+      })
+      .catch(() => { fiiHoldings = {}; })
+      .finally(() => { fiiHoldingsLoading = false; });
+  }
+  const fiiOf = (st) => (fiiHoldings && st && fiiHoldings[st.s]) || null;
   function countUpBadge(badge, target) {
     const from = lastStage2Count; lastStage2Count = target;
     if (!badge) return;
@@ -1607,6 +1635,7 @@
     }
     const wrap = document.getElementById("stage2List");
     if (!wrap || !baseStocks.length) return;
+    ensureFiiHoldings();
     // IPO Base merge: Stage 2 wale stock par IPO jaankari chipka do,
     // baaki IPO candidates sirf IPO Base filter ke liye jodo.
     const ipoBySymbol = new Map((ipoBaseStocks || []).map((s) => [s.s, s]));
@@ -1627,16 +1656,20 @@
     if (note && label) note.textContent = label;
     const rowHtml = (st, i) => {
       const inIpoFilter = state.stage2Filter === "ipobase";
-      const status = inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
+      const inFiiFilter = state.stage2Filter === "fiibadha";
+      const fh = inFiiFilter ? fiiOf(st) : null;
+      const fiiText = fh ? ` · FII ▲ +${fh.fiiChg.toFixed(2)} pts${fh.latestQ && fh.prevQ ? ` (${fh.latestQ} vs ${fh.prevQ})` : ""}${fh.diiChg != null ? ` · DII ${fh.diiChg > 0 ? "▲ +" : fh.diiChg < 0 ? "▼ " : "■ "}${fh.diiChg.toFixed(2)} pts` : ""}` : "";
+      const status = fh ? ("FII ▲ +" + fh.fiiChg.toFixed(2))
+        : inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
         : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
-      const tone = st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
+      const tone = fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
       <div class="bp-stock-wrap">
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1707,6 +1740,7 @@
       ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
       ["mothertight", "Mother Tight", (s) => s.mt && !s.ipoOnly],
       ["ipobase", "IPO Base", (s) => s.ipo],
+      ["fiibadha", "FII Badha ▲", (s) => { const h = fiiOf(s); return !s.ipoOnly && !!h && h.fiiChg > 0; }],
       ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
       ["buy", "Breakout Buy", (s) => !s.ipoOnly && (s.buy || (s.tt >= 7 && s.dist != null && s.dist >= 0 && s.dist <= 5 && (s.vol || 0) >= 1.35))],
       ["rs90", "RS Leader 90+", (s) => s.rs >= 90 && !s.ipoOnly],
@@ -1731,8 +1765,14 @@
         const rank = (s) => s.ipoStatus === "Breakout" ? 0 : s.ipoStatus === "Ready" ? 1 : 2;
         list = [...list].sort((a, b) => rank(a) - rank(b) || (b.rs ?? 0) - (a.rs ?? 0) || (a.ipoRange10 ?? 99) - (b.ipoRange10 ?? 99));
       }
+      if (key === "fiibadha") {
+        // Sabse zyada FII badha sabse upar.
+        list = [...list].sort((a, b) => (fiiOf(b)?.fiiChg ?? -99) - (fiiOf(a)?.fiiChg ?? -99) || (b.rs ?? 0) - (a.rs ?? 0));
+      }
       if (note) note.textContent = key === "ipobase"
         ? "Recent IPO · primary base · Stage 2 structure · tap = chart khulega"
+        : key === "fiibadha"
+        ? "FII holding sabse zyada badha · latest quarter vs pichla quarter · tap = chart khulega"
         : (label || stage2BaseLabel || note.textContent);
       if (key === "mothertight") {
         // Fresh-first: aaj ka breakout, phir Ready (trigger ke sabse paas),
@@ -1761,10 +1801,10 @@
         moreBtn.textContent = "Saare " + list.length + " stocks dekho";
         moreBtn.onclick = () => { paint(list); moreBtn.hidden = true; };
       }
-      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
+      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
     };
     chipBar.innerHTML = filters.map(([k, label, fn]) =>
-      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
+      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" && k !== "fiibadha" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
     chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
     applyFilter(state.stage2Filter || "all");
   }
