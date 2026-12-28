@@ -175,5 +175,19 @@ window.NSE_STOCKS = [
   { symbol: "DABUR.NS", name: "Dabur India Ltd", sector: "FMCG" },
   { symbol: "GODREJCP.NS", name: "Godrej Consumer Products Ltd", sector: "FMCG" },
   { symbol: "COLPAL.NS", name: "Colgate-Palmolive (India)", sector: "FMCG" },
-  { symbol: "PAGEIND.NS", name: "Page Industries Ltd", sector: "Apparel" }
+  { symbol: "PAGEIND.NS", name: "Page Industries Ltd", sector: "Apparel" },
+  { symbol: "ATOMBERG.NS", name: "Atomberg Technologies Limited", sector: "Consumer Durables / Appliances" },
+  { symbol: "TMCINDIA.NS", name: "TMC Transformers (India) Limited", sector: "Capital Goods / Transformers" },
+  { symbol: "PRISMOYO.NS", name: "Oravel Stays Limited", sector: "Consumer Services / Hotels" },
+  { symbol: "INCRDFIN.NS", name: "InCred Holdings Limited", sector: "Financial Services" },
+  { symbol: "VERITASFIN.NS", name: "Veritas Finance Limited", sector: "Financial Services" },
+  { symbol: "LALBABA.NS", name: "Lalbaba Engineering Limited", sector: "Capital Goods" },
+  { symbol: "FIBE.NS", name: "Social Worth Technologies Limited", sector: "Financial Services" },
+  { symbol: "SVATANTRA.NS", name: "Svatantra Microfin Limited", sector: "Financial Services" },
+  { symbol: "SILLVERTON.NS", name: "Sillverton Industries Limited", sector: "Process Industries" },
+  { symbol: "APPLCONTNR.NS", name: "APPL Containers Limited", sector: "Capital Goods" },
+  { symbol: "CARLINDIA.NS", name: "Carlsberg India Limited", sector: "Consumer Non-Durables" },
+  { symbol: "HOTELPOLO.NS", name: "Hotel Polo Towers Limited", sector: "Consumer Services / Hotels" },
+  { symbol: "UJINPHARMA.NS", name: "Ujin Pharma Limited", sector: "Chemicals" },
+  { symbol: "ANJALILAB.NS", name: "Anjali Labtech Limited", sector: "Consumer Durables" }
 ];
