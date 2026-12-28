@@ -121,6 +121,8 @@
           distResistancePct: item.distResistancePct ?? null,
           convictionScore,
           entryStatus: item.entryStatus || 'WATCHLIST',
+          stageCode: item.stageCode ?? null,
+          tt: item.tt ?? null,
           sectorScore: item.sectorScore ?? null,
           instScore: item.instScore ?? null,
           setupRiskScore: item.setupRiskScore ?? null,
@@ -136,6 +138,8 @@
     const list = Array.isArray(state.buyCandidates) && state.buyCandidates.length
       ? state.buyCandidates.slice(0, 6)
       : [...state.stocks]
+          // v174 Elite SEPA gate: sirf Stage 2 + TT 7+ + RS 70+
+          .filter((s) => s.stageCode === 2 && (s.tt ?? 0) >= 7 && (s.rsScore ?? 0) >= 70)
           .sort((a, b) => (b.convictionScore ?? -1) - (a.convictionScore ?? -1))
           .slice(0, 6)
           .map((s) => ({
@@ -178,7 +182,6 @@
             <span class="elite-rs">${rsText}</span>
             <span class="elite-verdict">${verdict}</span>
           </div>
-          ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(item.symbol) : ''}
           </div>
         `;
       })
@@ -247,7 +250,6 @@
           ${statusPill(r.entryStatus)}
         </span>
       </button>
-      ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(r.symbol) : ''}
       </div>`).join('')}</div>`;
   }
 
