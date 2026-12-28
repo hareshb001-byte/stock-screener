@@ -2787,7 +2787,10 @@
       try {
         const toD = new Date().toISOString().slice(0, 10);
         const fromD = new Date(Date.now() - 550 * 864e5).toISOString().slice(0, 10);
-        const tRes = await fetch(`https://api.tejhq.dev/v1/ohlcv/nse/${encodeURIComponent(cleanSym)}?from=${fromD}&to=${toD}`);
+        // v171: tejhq ko bare symbol chaiya (ATOMBERG), .NS ke saath 400 deta hai —
+        // isiliye naye IPO (ATOMBERG/TMCINDIA) ka chart nahi khul raha tha.
+        const tejSym = cleanSym.replace(/\.(NS|BO)$/i, "");
+        const tRes = await fetch(`https://api.tejhq.dev/v1/ohlcv/nse/${encodeURIComponent(tejSym)}?from=${fromD}&to=${toD}`);
         if (tRes.ok) {
           const tJson = await tRes.json();
           const tBars = (tJson?.data || []).map((r) => ({
