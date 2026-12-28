@@ -3739,3 +3739,42 @@ body{background:#050505!important;color:var(--bp-text)}
   background: linear-gradient(180deg,#fb923c,#ea580c) !important;
   color: #fff !important; border-color: transparent !important; font-weight: 800;
 }
+
+/* v167 Additional Important Information (FII/DII + Main Catalyst) */
+.addinfo-wrap { margin: 0 2px 6px; }
+.addinfo-toggle {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 4px 2px; cursor: pointer;
+  color: #d4af37; font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+  touch-action: manipulation;
+}
+.addinfo-toggle:active { opacity: .7; }
+.addinfo-arrow { font-size: 10px; }
+.addinfo-panel {
+  background: rgba(212,175,55,.05);
+  border: 1px solid rgba(212,175,55,.22);
+  border-radius: 10px; padding: 9px 11px; margin: 2px 0 4px;
+  font-size: 12.5px; line-height: 1.45;
+}
+.addinfo-block + .addinfo-block { margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.07); }
+.addinfo-head { color: #d4af37; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; display: flex; justify-content: space-between; gap: 8px; }
+.addinfo-src { color: var(--text-muted, #a8a29e); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 11px; }
+.addinfo-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; }
+.addinfo-label { font-weight: 700; min-width: 30px; }
+.addinfo-val { color: #fb923c; font-weight: 700; }
+.addinfo-prev { color: var(--text-muted, #a8a29e); font-size: 11.5px; }
+.addinfo-change { font-weight: 700; font-size: 12px; }
+.addinfo-up { color: #10b981; }
+.addinfo-down { color: #f43f5e; }
+.addinfo-flat { color: var(--text-muted, #a8a29e); }
+.addinfo-na { color: var(--text-muted, #a8a29e); margin-top: 4px; }
+.addinfo-note { color: var(--text-muted, #a8a29e); font-size: 11px; margin-top: 4px; }
+.addinfo-note a { color: #fb923c; }
+.addinfo-updated { margin-top: 8px; }
+.addinfo-catalyst { margin-top: 5px; }
+.addinfo-tag { font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px; letter-spacing: .04em; }
+.addinfo-tag-pos { background: rgba(16,185,129,.16); color: #10b981; }
+.addinfo-tag-neg { background: rgba(244,63,94,.16); color: #f43f5e; }
+.addinfo-type { color: #d4af37; font-size: 11px; font-weight: 600; margin-left: 6px; }
+.addinfo-title { margin-top: 4px; font-weight: 600; }
+#addInfoDetailCard .addinfo-toggle { font-size: 13px; padding: 2px 0; }

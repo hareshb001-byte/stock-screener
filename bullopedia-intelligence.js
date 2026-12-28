@@ -168,6 +168,7 @@
         const verdict = escapeText(item.buyAction || 'STALK PIVOT');
         const rsText = item.rsScore != null ? `RS ${escapeText(item.rsScore)}` : 'RS —';
         return `
+          <div class="bp-stock-wrap">
           <div class="elite-row" data-buy-sym="${escapeText(item.symbol)}" title="Open ${escapeText(item.symbol)} chart">
             <span class="elite-rank">${idx + 1}</span>
             <span class="elite-main">
@@ -176,6 +177,8 @@
             </span>
             <span class="elite-rs">${rsText}</span>
             <span class="elite-verdict">${verdict}</span>
+          </div>
+          ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(item.symbol) : ''}
           </div>
         `;
       })
@@ -232,6 +235,7 @@
       return `<span class="bp-status bp-status-${tone}">${escapeText(status || 'WATCHLIST')}</span>`;
     };
     return `<div class="bp-stock-list">${sliced.map((r, i) => `
+      <div class="bp-stock-wrap">
       <button type="button" class="bp-stock-row" data-open-sym="${escapeText(r.symbol)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
@@ -242,7 +246,9 @@
           <span class="bp-conviction">${r.convictionScore ?? '--'}</span>
           ${statusPill(r.entryStatus)}
         </span>
-      </button>`).join('')}</div>`;
+      </button>
+      ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(r.symbol) : ''}
+      </div>`).join('')}</div>`;
   }
 
   function bindStockRows(contentEl) {
