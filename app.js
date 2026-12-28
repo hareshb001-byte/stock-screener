@@ -1636,7 +1636,6 @@
           <span class="bp-status ${tone}">${status}</span>
         </span>
       </button>
-      ${window.BullopediaAddInfo ? window.BullopediaAddInfo.sectionHtml(st.s) : ""}
       </div>`;
     };
     // App-smooth v146: ek delegation listener (300 rows par 300 listener nahi)

@@ -3740,7 +3740,7 @@ body{background:#050505!important;color:var(--bp-text)}
   color: #fff !important; border-color: transparent !important; font-weight: 800;
 }
 
-/* v167 Additional Important Information (FII/DII + Main Catalyst) */
+/* v168 Additional Important Information — chart ke neeche card, data ho tabhi dikhe */ (FII/DII + Main Catalyst) */
 .addinfo-wrap { margin: 0 2px 6px; }
 .addinfo-toggle {
   display: inline-flex; align-items: center; gap: 5px;
@@ -3779,3 +3779,6 @@ body{background:#050505!important;color:var(--bp-text)}
 .addinfo-title { margin-top: 4px; font-weight: 600; }
 #addInfoDetailCard .addinfo-toggle { font-size: 13px; padding: 2px 0; }
 .addinfo-tag-neu { background: rgba(212,175,55,.16); color: #d4af37; }
+
+#addInfoDetailCard[hidden]{display:none!important}
+#addInfoDetailCard .addinfo-panel{margin-bottom:0}
