@@ -551,15 +551,22 @@
     }
     if (diagnosticEl) {
       const live = state.liveQuote;
-      diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live));
+      // v169: saved/last data sahi dikh raha hai toh laal error banner
+      // nahi — raat ko fresh fetch fail hona normal hai, data hai toh shaant.
+      const hasSavedData = Boolean(state.analysis && state.fullDailyBars.length >= 2);
+      diagnosticEl.classList.toggle("error", Boolean(state.lastRefreshError && !live && !hasSavedData));
       diagnosticEl.classList.toggle("warning", !live && !state.lastRefreshError && potentiallyStale);
       const nseSuffix = state.nseLive?.updatedAt ? ` · ${nseLiveStatusText()}` : "";
       diagnosticEl.textContent = live
         ? `${clock.regularHours ? "Near-live" : "Last session"} · ${formatIstDateTime(live.fetchedAt)}${clock.regularHours ? " · auto 60s" : ""}${nseSuffix}`
-        : state.liveError
-          ? `Near-live feed unavailable (${state.liveError}) · showing daily snapshot data and retrying automatically.`
-          : state.lastRefreshError
-            ? `Refresh issue: ${state.lastRefreshError} · displaying the last loaded data where available.`
+        : state.liveError && hasSavedData
+          ? `Saved data dikh raha hai · ${clock.regularHours ? "fresh data ka intezaar hai" : "market band hai, last session ka data hai"}${nseSuffix}`
+          : state.liveError
+            ? `Near-live feed unavailable (${state.liveError}) · showing daily snapshot data and retrying automatically.`
+          : state.lastRefreshError && hasSavedData
+            ? `Saved data dikh raha hai · ${clock.regularHours ? "fresh data ka intezaar hai" : "market band hai, last session ka data hai"}${nseSuffix}`
+            : state.lastRefreshError
+              ? `Refresh issue: ${state.lastRefreshError} · displaying the last loaded data where available.`
             : potentiallyStale
               ? `Latest candle is ${weekdaysSinceLatestBar} weekdays old. The provider may be stale; exchange holidays are not included in this estimate.`
               : state.lastDataRefresh
@@ -2738,6 +2745,43 @@
         } catch {}
       }
 
+      // v169: refresh par fresh fetch fail/insufficient bars de toh
+      // saved snapshot/shard fallback lagega — raat ko laal error nahi.
+      const trySavedChart = async () => {
+        if (cleanSym === "^NSEI") {
+          try {
+            const snapRes = await fetch("./data/NSEI.json");
+            if (snapRes.ok) {
+              const parsed = window.MinerviniEngine.parseYahooChart(await snapRes.json());
+              if (parsed.bars.length >= 2) { parsed.dataSource = "GitHub Pages snapshot"; return parsed; }
+            }
+          } catch {}
+        }
+        if (range === "10y" || range === "5y") {
+          try {
+            const snapRes = await fetch(`./data/leaders/${encodeURIComponent(cleanSym)}.json`);
+            if (snapRes.ok) {
+              const parsed = window.MinerviniEngine.parseYahooChart(await snapRes.json());
+              if (parsed.bars.length >= 2) { parsed.dataSource = "GitHub Pages snapshot"; return parsed; }
+            }
+          } catch {}
+        }
+        try {
+          const sMap = await ensureShardMap();
+          const shardName = sMap[cleanSym];
+          if (shardName) {
+            const shard = await fetchShard(shardName);
+            if (Array.isArray(shard[cleanSym]) && shard[cleanSym].length >= 2) {
+              const parsed = compactBarsToParsed(cleanSym, shard[cleanSym]);
+              parsed.dataSource = "GitHub Pages cached shard";
+              return parsed;
+            }
+          }
+        } catch {}
+        const cached = state.chartMemCache.get(key);
+        return cached?.bars?.length >= 2 ? cached : null;
+      };
+      try {
       // Naya IPO shard mein nahi hota (GUJVICTORY jaisa) — bahar se
       // daily history laakar chart banao, khaali mat chhodo.
       try {
@@ -2763,9 +2807,17 @@
       const yUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${enc}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false&events=div,splits${cacheBuster}`;
       const json = await fetchYahooViaRelay(yUrl);
       const parsed = window.MinerviniEngine.parseYahooChart(json);
+      if (!parsed.bars || parsed.bars.length < 2) {
+        throw new Error("Insufficient historical bars returned (need at least 2 trading days).");
+      }
       parsed.dataSource = "Yahoo Finance via public relay";
       state.chartMemCache.set(key, parsed);
       return parsed;
+      } catch (freshErr) {
+        const saved = await trySavedChart();
+        if (saved) { state.chartMemCache.set(key, saved); return saved; }
+        throw freshErr;
+      }
     }
 
     const refreshParam = refresh ? "&refresh=1" : "";
@@ -3615,6 +3667,8 @@
         state.niftyDailyBars = parsed.bars.slice(-520);
         return parsed.bars;
       } catch (err) {
+        if (state.nifty10yBars?.length >= 2) return state.nifty10yBars;
+        if (state.niftyDailyBars?.length >= 2) return state.niftyDailyBars;
         if (refresh) throw err;
         return state.niftyDailyBars;
       }
@@ -3755,7 +3809,7 @@
         ensureNiftyBars("10y", { refresh })
       ]);
       if (stockResult.status === "rejected") throw stockResult.reason;
-      if (niftyResult.status === "rejected") {
+      if (niftyResult.status === "rejected" && !(state.nifty10yBars?.length >= 2 || state.niftyDailyBars?.length >= 2)) {
         state.lastRefreshError = `Nifty 50 update failed: ${niftyResult.reason?.message || "data source unavailable"}`;
       } else {
         state.lastRefreshError = "";
@@ -3796,7 +3850,11 @@
     } catch (err) {
       state.lastRefreshError = err.message || "Data source unavailable";
       serverStatus?.classList.add("offline");
-      showAlert(`Could not load "${symbol}": ${err.message}`);
+      // v169: saved chart/data pehle se dikh raha hai toh laal alert nahi,
+      // shaant "Saved data dikh raha hai" line hi kaafi hai.
+      if (!(state.analysis && state.fullDailyBars.length >= 2)) {
+        showAlert(`Could not load "${symbol}": ${err.message}`);
+      }
     } finally {
       state.refreshing = false;
       renderFeedDiagnostics();
