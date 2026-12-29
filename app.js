@@ -3405,7 +3405,15 @@
       const q = quotes[row.dataset.stage2Symbol];
       if (!Array.isArray(q) || !(q[0] > 0)) return;
       const priceEl = row.querySelector(".bp-conviction");
-      if (priceEl) priceEl.textContent = "₹" + Number(q[0]).toLocaleString("en-IN");
+      if (priceEl) {
+        const prevPx = Number(String(priceEl.textContent).replace(/[^0-9.]/g, ""));
+        priceEl.textContent = "₹" + Number(q[0]).toLocaleString("en-IN");
+        if (prevPx && Number(q[0]) !== prevPx) {
+          priceEl.classList.remove("bp-flash-up", "bp-flash-down");
+          void priceEl.offsetWidth;
+          priceEl.classList.add(Number(q[0]) > prevPx ? "bp-flash-up" : "bp-flash-down");
+        }
+      }
     });
     const sessionDate = istDateFromEpochSeconds(Date.parse(state.nseLive.marketTime || state.nseLive.updatedAt) / 1000);
     const fresh = new Map();
@@ -5362,6 +5370,15 @@
     const topTicker = document.getElementById("chartTopTicker");
     const studyBanner = document.getElementById("chartStudyBanner");
     if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
+    // v180 chart animation: sirf stock/timeframe badle tab smooth reveal,
+    // live refresh par baar-baar nahi (chart atakna/jump nahi chaiya).
+    const chartAnimKey = state.symbol + "|" + state.timeframe;
+    if (state._chartAnimKey !== chartAnimKey && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      state._chartAnimKey = chartAnimKey;
+      mainContainer.classList.remove("bp-chart-reveal");
+      void mainContainer.offsetWidth;
+      mainContainer.classList.add("bp-chart-reveal");
+    }
 
     const isClean = !state.minerviniTech; // Minervini Technical shows full SEPA study drawing
     const cleanTvOn = document.body.classList.contains("clean-tv"); // Clean TV = sirf saaf chart, koi drawing nahi
@@ -7771,12 +7788,20 @@
     const l = document.createElement("link");
     l.rel = "prefetch"; l.href = "learn.html"; document.head.appendChild(l);
   }, 12000);
-  // Light animation: bento tiles fade+slide once on first paint only.
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    requestAnimationFrame(() => {
-      document.querySelectorAll(".app-shell .card, .app-shell .bullopedia-panel, .app-shell .hero, .app-shell .market-gate, .app-shell .index-strip")
-        .forEach((el, i) => { if (i < 12) { el.style.setProperty("--bp-d", (i * 45) + "ms"); el.classList.add("bp-anim-in"); } });
-    });
+  // v180 animation 2: card/section scroll par smooth upar aaye, ek baar.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+    const revealEls = document.querySelectorAll(".app-shell .card, .app-shell .bullopedia-panel, .app-shell .hero, .app-shell .market-gate, .app-shell .index-strip, .app-shell .market-breadth, .app-shell .sector-heatmap");
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en, i) => {
+        if (!en.isIntersecting) return;
+        en.target.style.transitionDelay = Math.min(i * 45, 180) + "ms";
+        en.target.classList.add("bp-revealed");
+        io.unobserve(en.target);
+      });
+    }, { threshold: 0.06, rootMargin: "0px 0px -4% 0px" });
+    revealEls.forEach((el) => { el.classList.add("bp-reveal"); io.observe(el); });
+    // Safety: koi card chhupa na reh jaye.
+    setTimeout(() => revealEls.forEach((el) => el.classList.add("bp-revealed")), 6000);
   }
   // Saved selected chart turant paint, fresh data peeche silently.
   let instantChartShown = false;
