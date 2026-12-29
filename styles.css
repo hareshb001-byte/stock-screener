@@ -3887,3 +3887,31 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 @keyframes bpLogoFloat{0%,100%{transform:translateY(0) scale(1);filter:drop-shadow(0 14px 30px rgba(249,115,22,.30))}50%{transform:translateY(-9px) scale(1.025);filter:drop-shadow(0 22px 42px rgba(249,115,22,.48))}}
 .bp-splash-shine{inset:-12% -45%;animation:bpLogoShineLoop 3s ease-in-out .3s infinite}
 @keyframes bpLogoShineLoop{0%{transform:translateX(-70%) skewX(-12deg);opacity:0}18%{opacity:1}52%{transform:translateX(70%) skewX(-12deg);opacity:1}62%,100%{transform:translateX(70%) skewX(-12deg);opacity:0}}
+
+/* v183 logo animation pakka chale: phone lite mode (bp-lite) saari
+   animation .01ms kar deta tha, isliye opening logo static photo lagta
+   tha. Splash logo/shine usse bahar hai. Hilna saaf dikhe isliye bada
+   float + 3D ghumav, sirf transform (compositor par, scan ke beech bhi
+   atkega nahi), mix-blend/filter animation hataya jo repaint karata tha. */
+#bpSplash .bp-splash-logo{
+  mix-blend-mode:normal;
+  will-change:transform;
+  transform-origin:50% 55%;
+  animation:bpLogo3d183 1.4s cubic-bezier(.22,.8,.32,1) both,
+            bpLogoFloat183 2.6s ease-in-out 1.45s infinite !important;
+}
+#bpSplash .bp-splash-shine{
+  will-change:transform,opacity;
+  animation:bpLogoShineLoop 2.4s ease-in-out .25s infinite !important;
+}
+#bpSplash .bp-splash-name span{animation-duration:.55s !important;animation-iteration-count:1 !important}
+#bpSplash .bp-splash-tag span{animation-duration:.5s !important;animation-iteration-count:1 !important}
+@keyframes bpLogo3d183{
+  0%{opacity:0;transform:perspective(700px) rotateY(-38deg) rotateX(10deg) scale(.78) translateY(22px)}
+  55%{opacity:1;transform:perspective(700px) rotateY(12deg) rotateX(-3deg) scale(1.06) translateY(-4px)}
+  100%{opacity:1;transform:perspective(700px) rotateY(0deg) rotateX(0deg) scale(1) translateY(0)}
+}
+@keyframes bpLogoFloat183{
+  0%,100%{transform:perspective(700px) rotateY(-7deg) translateY(0) scale(1)}
+  50%{transform:perspective(700px) rotateY(7deg) translateY(-14px) scale(1.045)}
+}

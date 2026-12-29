@@ -1232,189 +1232,268 @@
     };
   }
 
-  function detectChartPatterns(bars, studyBox) {
-    const n = bars.length;
+  // v183 Pattern (ek best) correct: pehle Flag 44% stock par chipak jata tha
+  // (+22% / 36 din bhi "Bull Flag"), Cup purana wala pakad leta tha, aur
+  // Weekly chart par Daily pattern banta tha. Ab har pattern ko score milta
+  // hai, sirf sabse saaf + taza ek hi primary banta hai, Daily/Weekly ke
+  // hisaab alag hain. Saaf pattern na ho toh kuch nahi dikhega — galat naam
+  // se khali behtar hai.
+  function detectChartPatterns(bars, studyBox, opts) {
+    const n = Array.isArray(bars) ? bars.length : 0;
+    const weekly = opts && opts.timeframe === "W";
     const result = {
       cupHandle: null,
       flagPattern: null,
+      doubleBottom: null,
+      ascendingTriangle: null,
+      insideBar: null,
       trendlines: { support: null, resistance: null },
-      primaryPatternName: null
+      primaryPatternName: null,
+      primaryType: null,
+      primaryScore: 0,
+      timeframe: weekly ? "W" : "D"
     };
-    if (n < 30) return result;
+    if (n < (weekly ? 30 : 45)) return result;
+    const last = bars[n - 1];
+    const candidates = [];
+    const avgVol = (arr) => {
+      const v = arr.map((b) => Number(b.volume) || 0).filter((x) => x > 0);
+      return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0;
+    };
 
-    // 1. Cup & Handle Detector (scan recent 45..160 trading days)
-    const cupStartMin = Math.max(0, n - 160);
-    let bestCup = null;
-    for (const winLen of [140, 100, 70, 50]) {
-      const sIdx = Math.max(cupStartMin, n - winLen);
-      if (n - sIdx < 35) continue;
-      const slice = bars.slice(sIdx);
-      const len = slice.length;
-
-      // Left lip in first 40% of window
-      const leftEnd = Math.floor(len * 0.4);
-      let leftIdx = 0;
-      for (let i = 1; i < leftEnd; i++) {
-        if (slice[i].high > slice[leftIdx].high) leftIdx = i;
-      }
-      const leftPrice = slice[leftIdx].high;
-
-      // Cup bottom after left lip + 6 bars up to len - 8
-      let botIdx = -1;
-      let botPrice = Infinity;
-      for (let i = leftIdx + 6; i < len - 7; i++) {
-        if (slice[i].low < botPrice) {
-          botPrice = slice[i].low;
-          botIdx = i;
+    // 1) Bull Flag / High Tight Flag: tez pole, phir chhota tight aaram.
+    //    Dheere-dheere 36 din me +22% flagpole nahi hota.
+    {
+      const poleMaxBars = weekly ? 8 : 15;
+      const flagMin = weekly ? 3 : 4;
+      const flagMax = weekly ? 10 : 20;
+      let best = null;
+      for (let peakIdx = n - 1 - flagMin; peakIdx >= Math.max(poleMaxBars, n - 1 - flagMax); peakIdx--) {
+        const flagLen = n - 1 - peakIdx;
+        const poleHigh = bars[peakIdx].high;
+        const flagSlice = bars.slice(peakIdx);
+        if (Math.max(...flagSlice.map((b) => b.high)) > poleHigh * 1.015) continue;
+        let poleLowIdx = peakIdx;
+        for (let i = Math.max(0, peakIdx - poleMaxBars); i < peakIdx; i++) {
+          if (bars[i].low < bars[poleLowIdx].low) poleLowIdx = i;
         }
-      }
-      if (botIdx < 0) continue;
-
-      const cupDepthPct = ((leftPrice - botPrice) / leftPrice) * 100;
-      if (cupDepthPct < 9 || cupDepthPct > 40) continue;
-
-      // Right lip: highest high after botIdx + 5 recovering >= 88% of leftPrice (before last 2 bars for handle)
-      let rightIdx = -1;
-      let rightPrice = -Infinity;
-      const handleSearchEnd = len - 3;
-      for (let i = botIdx + 5; i <= handleSearchEnd; i++) {
-        if (slice[i].high > rightPrice) {
-          rightPrice = slice[i].high;
-          rightIdx = i;
-        }
-      }
-      if (rightIdx < 0 || rightPrice < leftPrice * 0.88 || rightPrice > leftPrice * 1.08) continue;
-
-      // Handle: rightIdx .. len - 1 (at least 3 bars, shallow pullback <= 16% and in upper half of cup)
-      const handleBars = slice.slice(rightIdx);
-      if (handleBars.length >= 3 && handleBars.length <= 28) {
-        const handleLow = Math.min(...handleBars.map((b) => b.low));
-        const handleDepthPct = ((rightPrice - handleLow) / rightPrice) * 100;
-        const cupMid = botPrice + (rightPrice - botPrice) * 0.45;
-        if (handleDepthPct >= 1.5 && handleDepthPct <= 16 && handleLow >= cupMid) {
-          bestCup = {
-            leftLipTime: slice[leftIdx].time,
-            leftLipPrice: leftPrice,
-            bottomTime: slice[botIdx].time,
-            bottomPrice: botPrice,
-            rightLipTime: slice[rightIdx].time,
-            rightLipPrice: rightPrice,
-            handleEndTime: slice[len - 1].time,
-            handleLow,
-            cupDepthPct,
-            handleDepthPct,
-            rimPrice: Math.max(leftPrice, rightPrice)
-          };
-          break;
-        }
-      }
-    }
-    if (bestCup) {
-      result.cupHandle = bestCup;
-      result.primaryPatternName = "CUP & HANDLE";
-    }
-
-    // 2. Bull Flag / High Tight Flag Detector (sharp flagpole surge + tight downward/parallel flag channel)
-    const flagSearchEnd = n - 5;
-    const flagSearchStart = Math.max(12, n - 55);
-    let bestFlag = null;
-    for (let peakIdx = flagSearchEnd; peakIdx >= flagSearchStart; peakIdx--) {
-      const flagLen = n - 1 - peakIdx;
-      if (flagLen < 5 || flagLen > 32) continue;
-
-      const poleHigh = bars[peakIdx].high;
-      // Check if peakIdx is the highest high of the flag window
-      const flagSlice = bars.slice(peakIdx);
-      const maxInFlag = Math.max(...flagSlice.map((b) => b.high));
-      if (maxInFlag > poleHigh * 1.02) continue;
-
-      // Pole low in 10..42 bars before peakIdx
-      const poleLookStart = Math.max(0, peakIdx - 42);
-      let poleLowIdx = poleLookStart;
-      for (let i = poleLookStart + 1; i < peakIdx; i++) {
-        if (bars[i].low < bars[poleLowIdx].low) poleLowIdx = i;
-      }
-      const poleLow = bars[poleLowIdx].low;
-      const poleGainPct = ((poleHigh - poleLow) / poleLow) * 100;
-      const poleDays = peakIdx - poleLowIdx;
-
-      if (poleGainPct >= 22 && poleDays >= 4 && poleDays <= 42) {
+        const poleLow = bars[poleLowIdx].low;
+        const poleDays = peakIdx - poleLowIdx;
+        if (poleDays < 2 || poleLow <= 0) continue;
+        const poleGainPct = ((poleHigh - poleLow) / poleLow) * 100;
+        const isHighTight = poleGainPct >= 90;
+        if (!isHighTight && poleGainPct < (weekly ? 32 : 25)) continue;
         const flagLow = Math.min(...flagSlice.map((b) => b.low));
         const flagDepthPct = ((poleHigh - flagLow) / poleHigh) * 100;
-        if (flagDepthPct <= 22 && flagDepthPct >= 2) {
-          const half = Math.max(2, Math.floor(flagSlice.length / 2));
-          const upperEnd = Math.max(...flagSlice.slice(half).map((b) => b.high));
-          const lowerStart = Math.min(...flagSlice.slice(0, half).map((b) => b.low));
-          const lowerEnd = Math.min(...flagSlice.slice(half).map((b) => b.low));
-          const isHighTight = poleGainPct >= 80 && flagDepthPct <= 22;
-
-          bestFlag = {
-            isHighTight,
-            poleStartTime: bars[poleLowIdx].time,
-            poleStartPrice: poleLow,
-            polePeakTime: bars[peakIdx].time,
-            polePeakPrice: poleHigh,
-            poleGainPct,
-            poleDays,
-            flagEndTime: bars[n - 1].time,
-            upperStartPrice: poleHigh,
-            upperEndPrice: upperEnd,
-            lowerStartPrice: lowerStart,
-            lowerEndPrice: lowerEnd,
+        const maxDepth = isHighTight ? 25 : 15;
+        if (flagDepthPct < 1.5 || flagDepthPct > maxDepth) continue;
+        if (flagDepthPct > poleGainPct * 0.45) continue; // aaram pole se bada nahi
+        // Price abhi flag ke andar / top ke paas ho, toota hua flag nahi.
+        if (last.close < flagLow * 0.99 || last.close > poleHigh * 1.03) continue;
+        if (last.close < poleHigh * 0.86) continue;
+        const half = Math.max(2, Math.floor(flagSlice.length / 2));
+        const upperEnd = Math.max(...flagSlice.slice(half).map((b) => b.high));
+        const lowerStart = Math.min(...flagSlice.slice(0, half).map((b) => b.low));
+        const lowerEnd = Math.min(...flagSlice.slice(half).map((b) => b.low));
+        const poleVol = avgVol(bars.slice(poleLowIdx, peakIdx + 1));
+        const flagVol = avgVol(flagSlice.slice(1));
+        const volDry = poleVol > 0 && flagVol > 0 && flagVol < poleVol * 0.85;
+        const score = Math.min(40, poleGainPct * 0.35) + (maxDepth - flagDepthPct) * 1.6
+          + (volDry ? 12 : 0) + Math.max(0, 14 - flagLen) + (isHighTight ? 18 : 0);
+        if (!best || score > best.score) {
+          best = {
+            score, isHighTight,
+            poleStartTime: bars[poleLowIdx].time, poleStartPrice: poleLow,
+            polePeakTime: bars[peakIdx].time, polePeakPrice: poleHigh,
+            poleGainPct, poleDays,
+            flagEndTime: last.time,
+            upperStartPrice: poleHigh, upperEndPrice: upperEnd,
+            lowerStartPrice: lowerStart, lowerEndPrice: lowerEnd,
             flagDepthPct
           };
+        }
+      }
+      if (best) {
+        result.flagPattern = best;
+        candidates.push({ type: "flag", name: best.isHighTight ? "HIGH TIGHT FLAG" : "BULL FLAG", score: best.score });
+      }
+    }
+
+    // 2) Cup & Handle: saare window score karo, sabse lamba purana nahi.
+    //    Right lip taza ho, handle chhota/tight, price rim ke paas ho.
+    {
+      const windows = weekly ? [65, 50, 38, 28] : [150, 115, 85, 60];
+      const handleMax = weekly ? 8 : 16;
+      const rightLipMaxAge = weekly ? 10 : 22;
+      let best = null;
+      for (const winLen of windows) {
+        const sIdx = Math.max(0, n - winLen);
+        const slice = bars.slice(sIdx);
+        const len = slice.length;
+        if (len < (weekly ? 24 : 40)) continue;
+        const leftEnd = Math.floor(len * 0.4);
+        let leftIdx = 0;
+        for (let i = 1; i < leftEnd; i++) if (slice[i].high > slice[leftIdx].high) leftIdx = i;
+        const leftPrice = slice[leftIdx].high;
+        let botIdx = -1, botPrice = Infinity;
+        for (let i = leftIdx + (weekly ? 4 : 8); i < len - 5; i++) {
+          if (slice[i].low < botPrice) { botPrice = slice[i].low; botIdx = i; }
+        }
+        if (botIdx < 0) continue;
+        const cupDepthPct = ((leftPrice - botPrice) / leftPrice) * 100;
+        if (cupDepthPct < 12 || cupDepthPct > 35) continue;
+        let rightIdx = -1, rightPrice = -Infinity;
+        for (let i = botIdx + (weekly ? 3 : 6); i < len - 2; i++) {
+          if (slice[i].high > rightPrice) { rightPrice = slice[i].high; rightIdx = i; }
+        }
+        if (rightIdx < 0) continue;
+        if (len - 1 - rightIdx > rightLipMaxAge) continue; // purana cup nahi
+        if (Math.abs(rightPrice - leftPrice) / leftPrice > 0.06) continue; // dono lip barabar
+        const handleBars = slice.slice(rightIdx);
+        if (handleBars.length < 3 || handleBars.length > handleMax) continue;
+        const handleLow = Math.min(...handleBars.map((b) => b.low));
+        const handleDepthPct = ((rightPrice - handleLow) / rightPrice) * 100;
+        const cupMid = botPrice + (rightPrice - botPrice) * 0.5;
+        if (handleDepthPct < 1.5 || handleDepthPct > 12 || handleLow < cupMid) continue;
+        const rimPrice = Math.max(leftPrice, rightPrice);
+        if (last.close < rimPrice * 0.90 || last.close > rimPrice * 1.05) continue;
+        // Cup gol ho, V nahi: bottom ke aas-paas kuch bar neeche rahe hon.
+        const nearBottom = slice.filter((b) => b.low <= botPrice * 1.05).length;
+        if (nearBottom < (weekly ? 2 : 4)) continue;
+        const score = 34 + (12 - handleDepthPct) * 1.8 + Math.min(14, nearBottom)
+          + Math.max(0, 16 - Math.abs(cupDepthPct - 22)) - (len - 1 - rightIdx) * 0.7;
+        if (!best || score > best.score) {
+          best = {
+            score,
+            leftLipTime: slice[leftIdx].time, leftLipPrice: leftPrice,
+            bottomTime: slice[botIdx].time, bottomPrice: botPrice,
+            rightLipTime: slice[rightIdx].time, rightLipPrice: rightPrice,
+            handleEndTime: last.time, handleLow,
+            cupDepthPct, handleDepthPct, rimPrice
+          };
+        }
+      }
+      if (best) {
+        result.cupHandle = best;
+        candidates.push({ type: "cup", name: "CUP & HANDLE", score: best.score });
+      }
+    }
+
+    // 3) Double Bottom: dusra low taza ho aur price wahan se utha ho.
+    //    Girte hue last low ko Double Bottom nahi bolenge.
+    {
+      const look = weekly ? 55 : 120;
+      const start = Math.max(0, n - look);
+      const minSep = weekly ? 5 : 10;
+      let best = null;
+      for (let low2 = n - 3; low2 >= Math.max(start + minSep * 2, n - (weekly ? 14 : 32)); low2--) {
+        if (bars[low2].low > bars[low2 - 1].low || bars[low2].low > bars[low2 + 1].low) continue;
+        let peak = -1;
+        for (let i = low2 - minSep; i >= start + minSep; i--) {
+          if (peak < 0 || bars[i].high > bars[peak].high) peak = i;
+        }
+        if (peak < 0) continue;
+        let low1 = -1;
+        for (let i = peak - minSep; i >= start; i--) {
+          if (low1 < 0 || bars[i].low < bars[low1].low) low1 = i;
+        }
+        if (low1 < 0) continue;
+        const l1 = bars[low1].low, l2 = bars[low2].low, pk = bars[peak].high;
+        if (Math.abs(l1 - l2) / l1 > 0.03) continue;
+        if (pk < Math.max(l1, l2) * 1.08) continue;
+        if (last.close < l2 * 1.03 || last.close < pk * 0.90 || last.close > pk * 1.08) continue; // breakout bahut aage nikal gaya toh purana pattern nahi
+        const score = 30 + Math.min(18, ((pk - l2) / l2) * 100 * 0.7) - Math.abs(l1 - l2) / l1 * 220;
+        if (!best || score > best.score) {
+          best = {
+            score,
+            low1Time: bars[low1].time, low1Price: l1,
+            peakTime: bars[peak].time, peakPrice: pk,
+            low2Time: bars[low2].time, low2Price: l2
+          };
+        }
+      }
+      if (best) {
+        result.doubleBottom = best;
+        candidates.push({ type: "doubleBottom", name: "DOUBLE BOTTOM", score: best.score });
+      }
+    }
+
+    // 4) Ascending Triangle: flat resistance par 2+ touch, lows upar uthte,
+    //    price resistance ke paas. Poori 60-bar chaudi drawing nahi.
+    {
+      const look = weekly ? 26 : 55;
+      const start = Math.max(0, n - look);
+      const slice = bars.slice(start);
+      if (slice.length >= (weekly ? 14 : 28)) {
+        const resistance = Math.max(...slice.map((b) => b.high));
+        const touchIdx = [];
+        slice.forEach((b, i) => { if (b.high >= resistance * 0.985) touchIdx.push(i); });
+        const third = Math.floor(slice.length / 3);
+        const firstLow = Math.min(...slice.slice(0, third).map((b) => b.low));
+        const midLow = Math.min(...slice.slice(third, third * 2).map((b) => b.low));
+        const lastLow = Math.min(...slice.slice(-third).map((b) => b.low));
+        const separated = touchIdx.length >= 2 && touchIdx[touchIdx.length - 1] - touchIdx[0] >= (weekly ? 5 : 10) && touchIdx[0] <= slice.length * 0.6; // resistance purana flat ho, seedhi daud triangle nahi
+        if (separated && midLow > firstLow * 1.01 && lastLow > midLow * 1.005
+          && lastLow > firstLow * 1.04 && last.close > resistance * 0.94
+          && last.close <= resistance * 1.03) {
+          const score = 32 + Math.min(16, ((lastLow - firstLow) / firstLow) * 100)
+            + Math.min(10, touchIdx.length * 2);
+          result.ascendingTriangle = {
+            score,
+            startTime: slice[0].time, endTime: last.time,
+            resistance, firstLow, lastLow
+          };
+          candidates.push({ type: "ascendingTriangle", name: "ASCENDING TRIANGLE", score });
+        }
+      }
+    }
+
+    // 5) Inside Bar: sabse chhota, sirf taza wala, sirf tab jab bada
+    //    pattern na ho (score sabse kam rakha hai).
+    {
+      for (let i = n - 1; i >= Math.max(1, n - 2); i--) {
+        if (bars[i].high <= bars[i - 1].high && bars[i].low >= bars[i - 1].low
+          && bars[i].high - bars[i].low < (bars[i - 1].high - bars[i - 1].low) * 0.65
+          && (bars[i - 1].high - bars[i - 1].low) / bars[i - 1].close < 0.06) { // badi breakout candle ke andar wala inside bar nahi
+          result.insideBar = { score: 12, time: bars[i].time, high: bars[i].high, low: bars[i].low };
+          candidates.push({ type: "insideBar", name: "INSIDE BAR", score: 12 });
           break;
         }
       }
     }
-    if (bestFlag) {
-      result.flagPattern = bestFlag;
-      if (!result.primaryPatternName || bestFlag.isHighTight) {
-        result.primaryPatternName = bestFlag.isHighTight ? "HIGH TIGHT FLAG" : "BULL FLAG";
-      }
+
+    candidates.sort((a, b) => b.score - a.score);
+    if (candidates.length) {
+      result.primaryType = candidates[0].type;
+      result.primaryPatternName = candidates[0].name;
+      result.primaryScore = Math.round(candidates[0].score);
     }
 
-    // 3. Clean Rising Support & Resistance Trendlines over recent 60..160 bars
-    const tlStart = Math.max(0, n - 150);
+    // Trendlines waisi hi (drawing safe).
+    const tlStart = Math.max(0, n - (weekly ? 60 : 150));
     const tlBars = bars.slice(tlStart);
     const tlLen = tlBars.length;
     if (tlLen >= 30) {
-      // Split into two halves to connect major clean swing lows and swing highs
       const split = Math.floor(tlLen * 0.5);
-      let l1Idx = 0;
-      let h1Idx = 0;
+      let l1Idx = 0, h1Idx = 0, l2Idx = split, h2Idx = split;
       for (let i = 1; i < split; i++) {
         if (tlBars[i].low < tlBars[l1Idx].low) l1Idx = i;
         if (tlBars[i].high > tlBars[h1Idx].high) h1Idx = i;
       }
-
-      let l2Idx = split;
-      let h2Idx = split;
       for (let i = split + 1; i < tlLen - 2; i++) {
         if (tlBars[i].low < tlBars[l2Idx].low) l2Idx = i;
         if (tlBars[i].high > tlBars[h2Idx].high) h2Idx = i;
       }
-
       if (l2Idx - l1Idx >= 12 && tlBars[l2Idx].low > tlBars[l1Idx].low * 1.01) {
-        result.trendlines.support = {
-          t1: tlBars[l1Idx].time,
-          p1: tlBars[l1Idx].low,
-          t2: tlBars[l2Idx].time,
-          p2: tlBars[l2Idx].low
-        };
+        result.trendlines.support = { t1: tlBars[l1Idx].time, p1: tlBars[l1Idx].low, t2: tlBars[l2Idx].time, p2: tlBars[l2Idx].low };
       }
       if (h2Idx - h1Idx >= 12) {
-        result.trendlines.resistance = {
-          t1: tlBars[h1Idx].time,
-          p1: tlBars[h1Idx].high,
-          t2: tlBars[h2Idx].time,
-          p2: tlBars[h2Idx].high
-        };
+        result.trendlines.resistance = { t1: tlBars[h1Idx].time, p1: tlBars[h1Idx].high, t2: tlBars[h2Idx].time, p2: tlBars[h2Idx].high };
       }
     }
-
     return result;
   }
+
 
   function computeNiftyRegime(niftyBars) {
     if (!niftyBars || niftyBars.length < 220) {
