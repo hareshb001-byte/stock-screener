@@ -5460,10 +5460,34 @@
         scaleMargins: { top: 0.07, bottom: 0.20 }
       },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+      handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
       timeScale: { borderColor: "rgba(42, 46, 57, 0.6)", timeVisible: false, rightOffset: 6, barSpacing: Math.max(3, Math.min(14, (mainContainer.clientWidth || 360) / Math.max(10, Math.min(barsToShow, displayBars.length)))), minBarSpacing: 2.5 }
     });
     state.mainChart = chart;
+    // v177: iPhone Safari pinch ko page-zoom bana deta tha — chart par
+    // gesture roko, pinch chart ko mile. Zoom button bhi: ungli se na
+    // ho toh + / − / ⟲ pakka chalega.
+    const stopPageGesture = (ev) => { ev.preventDefault(); };
+    mainContainer.ongesturestart = stopPageGesture;
+    mainContainer.ongesturechange = stopPageGesture;
+    mainContainer.ongestureend = stopPageGesture;
+    const zoomBy = (factor) => {
+      const r = chart.timeScale().getVisibleLogicalRange();
+      if (!r) return;
+      const span = Math.max(8, Math.min(displayBars.length, (r.to - r.from) * factor));
+      chart.timeScale().setVisibleLogicalRange({ from: r.to - span, to: r.to });
+    };
+    const zin = document.getElementById("chartZoomIn");
+    const zout = document.getElementById("chartZoomOut");
+    const zreset = document.getElementById("chartZoomReset");
+    if (zin) zin.onclick = () => zoomBy(0.68);
+    if (zout) zout.onclick = () => zoomBy(1.5);
+    if (zreset) zreset.onclick = () => {
+      try { chart.priceScale("right").applyOptions({ autoScale: true }); } catch {}
+      const n = displayBars.length;
+      const show = Math.min(n, Math.max(20, barsToShow));
+      chart.timeScale().setVisibleLogicalRange({ from: n - show, to: n + 6 });
+    };
 
     // Price scale sirf dikh rahi candle + Entry/SL ke hisaab se (v134).
     // Pehle poori history (PARAS 600-2100) scale phaila deti thi,
@@ -5761,11 +5785,16 @@
 
     const stageStripStates = computeStageStripStates(dailyBars);
     let stageStripMappedCache = null; // v151: pan ke har frame par 2500 candle map nahi hoga
+    let stageStripLastKey = ""; // v177: wahi range dobara mat banao, pan halka rahe
     function drawStageStrip(w, plotRight) {
       const strip = document.getElementById("stageStrip");
       const stripSvg = document.getElementById("stageStripSvg");
       if (!strip || !stripSvg) return;
       const show = !cleanTvOn && document.getElementById("togStageStrip")?.checked !== false;
+      const stripRange = chart.timeScale().getVisibleLogicalRange();
+      const stripKey = show + "|" + w + "|" + (stripRange ? Math.round(stripRange.from * 2) + ":" + Math.round(stripRange.to * 2) : "");
+      if (stripKey === stageStripLastKey && stripSvg.innerHTML) return;
+      stageStripLastKey = stripKey;
       strip.classList.toggle("hidden", !show);
       if (!show || !displayBars.length) { stripSvg.innerHTML = ""; return; }
       const colors = { "2": "#16a34a", "2A": "#86efac", side: "#eab308", imp: "#fca5a5", "4": "#dc2626", grey: "#52525b" };
@@ -5834,7 +5863,7 @@
       const h = mainContainer.clientHeight;
       if (!w || !h) return;
 
-      syncMotherTightNote();
+      if (!drawCleanOverlay._noteDone) { drawCleanOverlay._noteDone = true; syncMotherTightNote(); }
       let svgParts = [];
       const plotRight = chart.timeScale().width() || w - 60;
       // v175 back-history: drawing sirf dikh rahi range me bane, taaki
