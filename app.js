@@ -7077,6 +7077,7 @@
     const qualifiedCount = state.radarResults.filter((r) => r.buySell.minerviniQualified).length;
     const pct = state.radarTargetTotal > 0 ? Math.min(100, Math.round((state.radarScannedCount / state.radarTargetTotal) * 100)) : 0;
     if (radarProgressBar) radarProgressBar.style.width = `${pct}%`;
+    if (state.radarScanning) bpSplashSet(pct, `Scanning NSE… ${state.radarScannedCount.toLocaleString("en-IN")} / ${state.radarTargetTotal.toLocaleString("en-IN")} stocks`);
     if (state.radarScanning && scanRadarBtn) {
       scanRadarBtn.textContent = `Scanning NSE... ${pct}%`;
     }
@@ -7182,11 +7183,17 @@
     }
   }
 
+  // v181: opening logo scanning 100% tak, asli % splash par
+  const bpSplashSet = (p, label) => { try { window.__bpSplash?.set(p, label); } catch {} };
+  const bpSplashDone = (label) => { try { window.__bpSplash?.done(label); } catch {} };
+  const bpSplashFinish = (p, label) => { try { window.__bpSplash?.finish(p, label); } catch {} };
+
   async function runMinerviniRadar(options = {}) {
     if (!options.auto) radarSection?.classList.remove("hidden");
     if (state.radarScanning) return;
 
     state.radarScanning = true;
+    bpSplashSet(1, "Scanning NSE…");
     state.radarAbort = false;
     state.radarScanStatus = "running";
     state.radarScanUniverse = radarUniverseSelect?.value || "ALL_NSE";
@@ -7426,6 +7433,8 @@
       // (pehle saved purani list hi dikhti rehti thi).
       // Save peeche, screen pehle — save ka bojh tap ko na roke.
       persistRadarCheckpoint(state.radarScanStatus, { clear: state.radarScanStatus === "complete", results: state.radarResults });
+      if (state.radarScanStatus === "complete") bpSplashDone("Scanning complete · 100%");
+      else bpSplashFinish(state.radarTargetTotal ? (state.radarScannedCount / state.radarTargetTotal) * 100 : 0, "Saved data dikh raha hai");
       if (state.radarScanStatus === "complete") {
         const go = () => computeStage2FromRadar().catch(() => {});
         if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 800);
@@ -7741,7 +7750,17 @@
     }
     maybeAutoScan();
   }, 9000);
-  restoreSavedRadar().then(() => setTimeout(scheduleAutoScan, 7000)).catch(() => setTimeout(scheduleAutoScan, 7000)); // v155: pehle saved dikhe, scan baad mein
+  // v181: logo tab tak jab tak scanning 100% na ho. Market band / scan
+  // fresh ho toh saved data load hote hi 100% karke app khul jaye.
+  restoreSavedRadar().then(() => {
+    if (scanIsStale() && !autoScanBlocked()) {
+      bpSplashSet(1, "Scanning NSE…");
+      runMinerviniRadar({ auto: true });
+    } else {
+      bpSplashDone(getIstClock().regularHours ? "Data taiyaar hai" : "Market band · saved data taiyaar hai");
+      setTimeout(scheduleAutoScan, 7000);
+    }
+  }).catch(() => { bpSplashFinish(0, "Saved data dikh raha hai"); setTimeout(scheduleAutoScan, 7000); });
   // Stale-check har 5 min: scan 15 min purana hote hi turant naya scan,
   // agle 15-min tick ka intezaar nahi (data late lagne ki ek wajah yahi thi).
   let scrollSaveAt = 0;

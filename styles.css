@@ -3861,3 +3861,21 @@ body.clean-tv .chart-zoom-btns { bottom:14px; }
 .bp-chart-reveal{animation:bpChartReveal .65s cubic-bezier(.22,.8,.32,1) both}
 @media (prefers-reduced-motion:reduce){#bpSplash *{animation:none!important;opacity:1!important}.bp-reveal{opacity:1;transform:none}.bp-chart-reveal{animation:none!important}}
 body.bp-lite .bp-reveal{opacity:1;transform:none}
+
+/* v181 scanning logo 100% + app jaisa feel */
+.bp-splash-bar{width:min(64vw,260px);height:5px}
+.bp-splash-bar i{width:0;animation:none;transition:width .35s ease}
+.bp-splash-pct{margin:12px 0 0;color:#fff;font-size:26px;font-weight:900;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.bp-splash-note{margin-top:4px}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior-y:none;text-rendering:optimizeLegibility}
+button,a,.bottom-tab,.chip-btn{touch-action:manipulation}
+body.bp-ready .app-shell{animation:bpAppIn .45s cubic-bezier(.22,.8,.32,1) both}
+@keyframes bpAppIn{from{opacity:.35;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:860px){
+  .bottom-tab-bar{border-radius:22px!important;border:1px solid rgba(245,183,60,.28)!important;background:rgba(10,10,10,.88)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+  .bottom-tab{border-radius:16px;transition:transform .15s ease,background .15s ease,color .15s ease}
+  .bottom-tab:active{transform:scale(.93)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}body.bp-ready .app-shell{animation:none}}
+body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
