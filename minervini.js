@@ -977,13 +977,20 @@
     const markers = [];
     let stageState = 0; // 2 = Stage 2, 3 = Stage 3 topping, 4 = Stage 4
     let lastSignalIdx = -999;
+    // v175: Weekly bars (40W SMA) par bhi chale — pehle 221 daily bar
+    // ki shart Weekly par marker kabhi aane hi nahi deti thi.
+    const firstSmaIdx = sma200.findIndex((v) => v != null);
+    const weeklyScale = firstSmaIdx >= 0 && firstSmaIdx < 100;
+    const prevOff = weeklyScale ? 4 : 21;
+    const coolLong = weeklyScale ? 4 : 20;
+    const coolShort = weeklyScale ? 2 : 10;
 
-    for (let i = 221; i < bars.length; i++) {
+    for (let i = Math.max(1, firstSmaIdx); i < bars.length; i++) {
       const c = bars[i].close;
       const s50 = sma50[i];
       const s150 = sma150[i];
       const s200 = sma200[i];
-      const s200Prev = sma200[i - 21];
+      const s200Prev = sma200[i - prevOff];
       if (s50 == null || s150 == null || s200 == null || s200Prev == null) continue;
 
       const stage2Now = c > s50 && s50 > s150 && s150 > s200 && s200 > s200Prev;
@@ -991,7 +998,7 @@
       const stage3Now = stageState === 2 && c < s150 && c > s200;
       const stage4Now = c < s200 && s200 < s200Prev && s50 < s150;
 
-      if (stage2Now && stageState !== 2 && i - lastSignalIdx >= 20) {
+      if (stage2Now && stageState !== 2 && i - lastSignalIdx >= coolLong) {
         markers.push({
           time: bars[i].time,
           position: "belowBar",
@@ -1002,7 +1009,7 @@
         });
         stageState = 2;
         lastSignalIdx = i;
-      } else if (stage3Now && i - lastSignalIdx >= 10) {
+      } else if (stage3Now && i - lastSignalIdx >= coolShort) {
         markers.push({
           time: bars[i].time,
           position: "aboveBar",
@@ -1013,7 +1020,7 @@
         });
         stageState = 3;
         lastSignalIdx = i;
-      } else if (stage4Now && (stageState === 2 || stageState === 3) && i - lastSignalIdx >= 20) {
+      } else if (stage4Now && (stageState === 2 || stageState === 3) && i - lastSignalIdx >= coolLong) {
         markers.push({
           time: bars[i].time,
           position: "aboveBar",
