@@ -3784,6 +3784,15 @@ body{background:#050505!important;color:var(--bp-text)}
 #addInfoDetailCard[hidden]{display:none!important}
 #addInfoDetailCard .addinfo-panel{margin-bottom:0}
 
+/* v179 Result wala nishan: 5 din ke andar result ho toh chetaavni.
+   Peela = 2-5 din, laal = aaj/kal. List row me chhota badge. */
+.addinfo-result { font-weight: 800; font-size: 13px; padding: 7px 10px; border-radius: 10px; }
+.addinfo-result-yellow { background: rgba(212,175,55,.16); color: #e7c65a; border: 1px solid rgba(212,175,55,.45); }
+.addinfo-result-red { background: rgba(244,63,94,.16); color: #fb7185; border: 1px solid rgba(244,63,94,.5); }
+.result-badge { display: inline-block; margin-left: 7px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .03em; vertical-align: 2px; white-space: nowrap; }
+.result-badge-yellow { background: rgba(212,175,55,.18); color: #e7c65a; }
+.result-badge-red { background: rgba(244,63,94,.18); color: #fb7185; }
+
 /* v177 chart gesture fix: pinch-zoom token browser ko page zoom karne
    deta tha, chart pinch atak jaata tha. Ab pan-y = upar-neeche page
    scroll, left-right drag + do-ungli pinch chart ka. Drawing overlay
