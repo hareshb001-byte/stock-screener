@@ -3824,3 +3824,40 @@ body.clean-tv .chart-zoom-btns { bottom:14px; }
 .me-rs{font-size:16px;font-weight:900;color:#fb923c}
 .me-top .me-rs{font-size:19px}
 .me-verdict{font-size:10px;font-weight:800;letter-spacing:.4px;color:#7ee2a0;text-transform:uppercase;text-align:right}
+
+
+/* v180 opening splash + animation (Haresh choice 2/3/6).
+   Apna Bullopedia logo, 3D shine, tagline animation. Splash ke peeche
+   app ka saved/fresh data load hota rehta hai, splash data rokta nahi. */
+#bpSplash{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 34%,rgba(249,115,22,.16),transparent 46%),radial-gradient(circle at 50% 78%,rgba(245,183,60,.10),transparent 42%),#000;transition:opacity .4s ease,visibility .4s}
+#bpSplash.bp-splash-hide{opacity:0;visibility:hidden;pointer-events:none}
+.bp-splash-inner{text-align:center;padding:24px 18px;max-width:520px;width:100%}
+.bp-splash-logo-wrap{position:relative;width:min(72vw,330px);margin:0 auto;perspective:700px;overflow:hidden;border-radius:18px}
+.bp-splash-logo{display:block;width:100%;height:auto;transform-origin:50% 60%;animation:bpLogo3d 1.55s cubic-bezier(.22,.8,.32,1) both;filter:drop-shadow(0 18px 34px rgba(249,115,22,.28))}
+.bp-splash-shine{position:absolute;inset:-20% -70%;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.34) 49%,rgba(245,183,60,.42) 52%,transparent 64%);transform:translateX(-65%) skewX(-12deg);animation:bpLogoShine 1.35s .25s ease-out both;pointer-events:none;mix-blend-mode:screen}
+@keyframes bpLogo3d{0%{opacity:0;transform:rotateY(-24deg) rotateX(7deg) scale(.82) translateY(16px)}55%{opacity:1;transform:rotateY(7deg) rotateX(-2deg) scale(1.03)}100%{opacity:1;transform:rotateY(0) rotateX(0) scale(1)}}
+@keyframes bpLogoShine{to{transform:translateX(65%) skewX(-12deg)}}
+.bp-splash-name{margin-top:8px;font-size:clamp(34px,10vw,54px);font-weight:900;letter-spacing:.06em;color:#fff;line-height:1;text-shadow:0 3px 0 rgba(245,183,60,.22),0 10px 28px rgba(0,0,0,.7)}
+.bp-splash-name span{display:inline-block;opacity:0;animation:bpSplashLetter .55s cubic-bezier(.22,.8,.32,1) both}
+.bp-splash-name span:nth-child(1){animation-delay:.28s}.bp-splash-name span:nth-child(2){animation-delay:.34s}.bp-splash-name span:nth-child(3){animation-delay:.40s}.bp-splash-name span:nth-child(4){animation-delay:.46s}.bp-splash-name span:nth-child(5){animation-delay:.52s}.bp-splash-name span:nth-child(6){animation-delay:.58s}.bp-splash-name span:nth-child(7){animation-delay:.64s}.bp-splash-name span:nth-child(8){animation-delay:.70s}.bp-splash-name span:nth-child(9){animation-delay:.76s}.bp-splash-name span:nth-child(10){animation-delay:.82s}
+.bp-splash-name .bp-splash-o{color:#f97316}
+@keyframes bpSplashLetter{from{opacity:0;transform:translateY(18px) rotateX(55deg)}to{opacity:1;transform:none}}
+.bp-splash-tag{margin:12px 0 0;color:#f5b73c;font-size:clamp(14px,4.2vw,19px);font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.bp-splash-tag span{display:inline-block;opacity:0;animation:bpSplashWord .5s ease-out both}
+.bp-splash-tag span:nth-child(1){animation-delay:.78s}.bp-splash-tag span:nth-child(2){animation-delay:.86s}.bp-splash-tag span:nth-child(3){animation-delay:.94s}.bp-splash-tag span:nth-child(4){animation-delay:1.02s}.bp-splash-tag span:nth-child(5){animation-delay:1.10s}.bp-splash-tag span:nth-child(6){animation-delay:1.18s}
+@keyframes bpSplashWord{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.bp-splash-bar{width:150px;height:3px;margin:22px auto 0;background:rgba(245,183,60,.18);border-radius:99px;overflow:hidden}
+.bp-splash-bar i{display:block;height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#f97316,#f5b73c);animation:bpSplashBar 1.15s ease-in-out infinite alternate}
+@keyframes bpSplashBar{from{transform:translateX(-35%)}to{transform:translateX(155%)}}
+.bp-splash-note{margin:10px 0 0;color:#a8a29e;font-size:12px;letter-spacing:.04em}
+/* 2: section/card scroll par smooth upar aaye */
+.bp-reveal{opacity:0;transform:translateY(16px)}
+.bp-reveal.bp-revealed{opacity:1;transform:none;transition:opacity .45s ease,transform .45s cubic-bezier(.22,.8,.32,1)}
+/* 3: price flash aur saaf */
+.bp-flash-up{animation:bpFlashUp .85s ease-out!important}
+.bp-flash-down{animation:bpFlashDown .85s ease-out!important}
+/* 6: chart khulte hi smooth reveal, line banti hui feel */
+@keyframes bpChartReveal{from{opacity:.25;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+.bp-chart-reveal{animation:bpChartReveal .65s cubic-bezier(.22,.8,.32,1) both}
+@media (prefers-reduced-motion:reduce){#bpSplash *{animation:none!important;opacity:1!important}.bp-reveal{opacity:1;transform:none}.bp-chart-reveal{animation:none!important}}
+body.bp-lite .bp-reveal{opacity:1;transform:none}
