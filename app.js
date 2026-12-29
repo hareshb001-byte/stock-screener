@@ -1657,6 +1657,15 @@
     }
     const wrap = document.getElementById("stage2List");
     if (!wrap || !baseStocks.length) return;
+    // v176: purana phone cache Weekly Base (wb) field ke bina save tha —
+    // chip count 0 aur list khali dikhti thi. Aisi list aaye toh fresh
+    // stage2.json (wb ke saath) laakar dobara paint karo, ek hi baar.
+    if (!baseStocks.some((s) => "wb" in s) && !state._wbFallbackTried) {
+      state._wbFallbackTried = true;
+      fetch("./stage2.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((data) => {
+        if (data?.stocks?.some((s) => "wb" in s)) paintStage2(data.stocks, "Chartink scanner ke stocks · " + (data.updated || "") + " · tap = chart khulega");
+      }).catch(() => {});
+    }
     ensureFiiHoldings();
     // IPO Base merge: Stage 2 wale stock par IPO jaankari chipka do,
     // baaki IPO candidates sirf IPO Base filter ke liye jodo.
@@ -4495,7 +4504,7 @@
     const base = bases[bases.length - 1];
     const distPct = ((lastClose - base.hi) / base.hi) * 100;
     const breakoutAge = base.breakoutIndex != null ? (n - 1 - base.breakoutIndex) : null;
-    if (base.rangePct > 35) return null; // scanner me tight-ish base hi
+    if (base.len < 20 || base.rangePct > 32) return null; // scanner me lamba (20+ hafte) tight base hi
     if (breakoutAge != null && breakoutAge > 4) return null; // purana breakout
     if (breakoutAge == null && distPct < -20) return null;
     const status = breakoutAge != null ? "Breakout" : distPct >= -8 ? "Ready" : "Ban raha hai";
