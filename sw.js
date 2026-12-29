@@ -1,9 +1,9 @@
-// Bullopedia app-shell cache v175 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v25";
+// Bullopedia app-shell cache v176 — app jaisa turant khule, atka kabhi nahi.
+const CACHE = "bullopedia-v26";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=175", "./app.js?v=175",
-  "./nse-stocks.js?v=175", "./minervini.js?v=175", "./bullopedia-intelligence.js?v=175",
-  "./additional-info.js?v=175", "./manifest.webmanifest", "./icon.svg"];
+const SHELL = ["./", "./index.html", "./styles.css?v=176", "./app.js?v=176",
+  "./nse-stocks.js?v=176", "./minervini.js?v=176", "./bullopedia-intelligence.js?v=176",
+  "./additional-info.js?v=176", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
 });
@@ -14,7 +14,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // NSE live snapshot: hamesha network, cache kabhi nahi (fresh data rule).
-  if (url.pathname.endsWith("nse-live.json")) { e.respondWith(fetch(e.request, { cache: "no-store" })); return; }
+  if (url.pathname.endsWith("nse-live.json") || url.pathname.endsWith("stage2.json")) { e.respondWith(fetch(e.request, { cache: "no-store" })); return; }
   const isData = (url.pathname.includes("/data/") && !url.pathname.endsWith("nse-live.json")) || url.pathname.endsWith("sectors.json") || url.pathname.endsWith("nse-universe.json");
   if (isData) {
     // Data: cache se turant. v152: har shard har baar dobara download+write
