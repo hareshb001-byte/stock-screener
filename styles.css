@@ -3951,3 +3951,52 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 #bpSplash .bp-splash-tag{font-size:clamp(12.5px,3.7vw,17px);letter-spacing:.11em;white-space:nowrap}
 #bpSplash .bp-splash-tag span{animation-duration:.4s !important}
 #bpSplash .bp-splash-tag span:nth-child(1){animation-delay:1.18s}#bpSplash .bp-splash-tag span:nth-child(2){animation-delay:1.24s}#bpSplash .bp-splash-tag span:nth-child(3){animation-delay:1.30s}#bpSplash .bp-splash-tag span:nth-child(4){animation-delay:1.36s}#bpSplash .bp-splash-tag span:nth-child(5){animation-delay:1.42s}#bpSplash .bp-splash-tag span:nth-child(6){animation-delay:1.48s}
+
+/* v186 opening bilkul sample video (18-turn-market-chart) jaisa:
+   upar BULLOPEDIA + Weekly Chart + pill, bada chart card (axis, pivot,
+   volume), neeche caption, aakhir me chhota logo + naam + quote.
+   Pehle live me chart chhota, logo bahut bada, card/axis/volume/caption
+   tha hi nahi aur splash 2.15s me hat jata tha, isliye quote dikhta
+   hi nahi tha. Ab kram sample wala, kul ~5.2s, scanning neeche chhoti
+   line me, scan 100% se pehle splash nahi hatega, tap se skip jab 100%. */
+#bpSplash{background:#050607;align-items:center}
+.bp186-inner{width:min(100vw,390px);padding:14px;box-sizing:border-box;text-align:left}
+.bp186-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.bp186-brand{color:#fff;font-size:15px;font-weight:800;letter-spacing:.04em;line-height:1.15}
+.bp186-sub{color:#8a8f98;font-size:10px;margin-top:2px}
+.bp186-pill{position:relative;width:118px;height:24px;border:1px solid rgba(245,183,60,.55);border-radius:99px;color:#f5b73c;font-size:10px;font-weight:800;letter-spacing:.06em}
+.bp186-pill span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;white-space:nowrap}
+.bp186-p1{color:#f87171;animation:bp186Phase1 5.2s ease both !important}
+.bp186-p2{animation:bp186Phase2 5.2s ease both !important}
+.bp186-p3{color:#2dd4bf;animation:bp186Phase3 5.2s ease both !important}
+.bp186-p4{animation:bp186Phase4 5.2s ease both !important}
+@keyframes bp186Phase1{0%{opacity:0}4%,26%{opacity:1}30%,100%{opacity:0}}
+@keyframes bp186Phase2{0%,28%{opacity:0}32%,52%{opacity:1}56%,100%{opacity:0}}
+@keyframes bp186Phase3{0%,54%{opacity:0}58%,80%{opacity:1}84%,100%{opacity:0}}
+@keyframes bp186Phase4{0%,82%{opacity:0}86%,100%{opacity:1}}
+.bp186-card{background:#090b0d;border:1px solid #1e2126;border-radius:14px;padding:6px 0 2px}
+.bp186-card svg{display:block;width:100%;height:auto}
+.bp186-axis{fill:#7d838d;font-size:10px}
+.bp186-pivot{opacity:0;animation:bpTurnFade .4s ease 1.35s both !important}
+.bp186-pivot-t{fill:#f5b73c;font-size:10px;font-weight:700;opacity:0;animation:bpTurnFade .4s ease 1.35s both !important}
+.bp186-c{opacity:0;transform-box:fill-box;transform-origin:50% 100%;animation:bpTurnCandle .32s cubic-bezier(.22,.8,.32,1) both !important}
+.bp186-arrow{stroke-dashoffset:0;opacity:0;animation:bp186Arrow .9s ease 3.35s both !important}
+@keyframes bp186Arrow{from{opacity:0}to{opacity:1}}
+.bp186-arrowhead{opacity:0;animation:bpTurnFade .3s ease 4.15s both !important}
+.bp186-stage{position:relative;height:104px;margin-top:10px;text-align:center}
+.bp186-cap{position:absolute;left:0;right:0;top:34px;margin:0;color:#fff;font-size:14px;font-weight:700;opacity:0}
+.bp186-cap1{animation:bp186Phase1 5.2s ease both !important}
+.bp186-cap2{animation:bp186Phase2 5.2s ease both !important}
+.bp186-cap3{animation:bp186Cap3 5.2s ease both !important}
+@keyframes bp186Cap3{0%,54%{opacity:0}58%,76%{opacity:1}80%,100%{opacity:0}}
+.bp186-final{position:absolute;left:0;right:0;top:0;opacity:0;animation:bp186Final .7s ease 4.05s both !important}
+@keyframes bp186Final{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.bp186-logo{display:block;width:74px;height:auto;margin:0 auto;animation:bpLogoFloat183 2.6s ease-in-out 4.8s infinite !important}
+.bp186-name{color:#fff;font-size:15px;font-weight:800;letter-spacing:.05em;margin-top:2px}
+.bp186-quote{margin:4px 0 0;color:#f5b73c;font-size:14px;font-weight:700;white-space:nowrap}
+.bp186-scan{display:flex;align-items:center;gap:10px;margin-top:6px}
+.bp186-scan .bp-splash-bar{flex:1;width:auto;margin:0;height:4px}
+.bp186-pct{color:#fff;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.bp186-note{color:#8a8f98;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+@media (max-height:760px){.bp186-inner{width:min(100vw,348px)}.bp186-stage{height:96px}}
+@media (prefers-reduced-motion:reduce){.bp186-c,.bp186-pivot,.bp186-pivot-t,.bp186-arrow,.bp186-arrowhead,.bp186-final{opacity:1!important}.bp186-p4{opacity:1!important}}
