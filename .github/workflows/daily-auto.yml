@@ -1,0 +1,148 @@
+# ============================================================
+# Bullopedia Daily Auto — Dost na ho tab bhi roz ka kaam khud ho
+#
+# Haresh, sirf EK baar ye karna hai:
+#   GitHub repo stock-screener me nayi file banao:
+#     .github/workflows/daily-auto.yml
+#   aur is poori file ka content wahan paste karke commit kar do.
+#   (Purani additional-info-daily.yml paste MAT karna — ye usi ka
+#    bada, poora version hai. Ek hi paste, sab set.)
+#
+# Phir roz Mon-Fri shaam ~18:40 IST GitHub khud chalega:
+#   1. Naye IPO universe me jodna      (scripts/refresh-universe.py)
+#   2. Stage 2 saved list fresh        (scripts/make-stage2.py)
+#   3. Nifty file fresh                (scripts/fetch-nifty.py)
+#   4. Study examples fresh            (scripts/make-study-examples.py)
+#   5. Result dates fresh              (scripts/fetch-result-dates.py)
+#   6. Additional Info catalyst fresh  (scripts/fetch-additional-info.py)
+#   Monday ~19:10 IST extra: FII/DII holding fresh (quarterly data hai)
+#
+# Guard: kisi bhi hisse ka data kharab/kam aaye toh woh hissa purana
+# hi rehta hai, baaki fresh commit ho jata hai. Fake fresh nahi banta.
+# GitHub schedule kabhi-kabhi der se chalta hai — time approx hai.
+# ============================================================
+name: Bullopedia Daily Auto
+
+on:
+  schedule:
+    # Roz 18:40 IST (13:10 UTC) Mon-Fri — sab fresh, catalyst mode
+    - cron: "10 13 * * 1-5"
+    # Monday 19:10 IST (13:40 UTC) — sirf FII/DII holding
+    - cron: "40 13 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "daily / holding / both"
+        required: false
+        default: "both"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bullopedia-daily-auto
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Mode tay karo
+        id: mode
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$SCHEDULE" = "40 13 * * 1" ] || [ "$INPUT_MODE" = "holding" ]; then
+            echo "mode=holding" >> "$GITHUB_OUTPUT"
+          elif [ "$INPUT_MODE" = "daily" ] || [ "$SCHEDULE" = "10 13 * * 1-5" ]; then
+            echo "mode=daily" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=both" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ---- Roz wale hisse (holding-only run me skip) ----
+      - name: Naye IPO universe me jodo
+        if: steps.mode.outputs.mode != 'holding'
+        continue-on-error: true
+        run: python3 scripts/refresh-universe.py
+
+      - name: Stage 2 saved list fresh
+        if: steps.mode.outputs.mode != 'holding'
+        continue-on-error: true
+        run: python3 scripts/make-stage2.py
+
+      - name: Nifty file fresh
+        if: steps.mode.outputs.mode != 'holding'
+        continue-on-error: true
+        run: python3 scripts/fetch-nifty.py
+
+      - name: Study examples fresh
+        if: steps.mode.outputs.mode != 'holding'
+        continue-on-error: true
+        run: python3 scripts/make-study-examples.py
+
+      - name: Result dates fresh
+        if: steps.mode.outputs.mode != 'holding'
+        continue-on-error: true
+        run: python3 scripts/fetch-result-dates.py
+
+      # ---- Additional Info: daily = catalyst, holding = FII/DII ----
+      - name: Additional Info fresh
+        continue-on-error: true
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          if [ "$MODE" = "daily" ]; then export ADDINFO_SKIP_HOLDING=1; fi
+          if [ "$MODE" = "holding" ]; then export ADDINFO_SKIP_CATALYST=1; fi
+          python3 scripts/fetch-additional-info.py
+
+      - name: Guard — coverage ghate toh Additional Info purana rakho
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          mode = os.environ.get("MODE", "both")
+          try:
+              cov = json.load(open("data/additional-info.json"))["coverage"]
+          except Exception as e:
+              print("guard: file padhi nahi gayi, purana rakho", e)
+              subprocess.run(["git", "checkout", "--", "data/additional-info.json"])
+              raise SystemExit(0)
+          tried = cov.get("symbolsTried") or 0
+          bad = tried < 50
+          if mode in ("daily", "both") and (cov.get("catalystChecked") or 0) < tried * 0.5:
+              bad = True
+          if mode in ("holding", "both") and (cov.get("holdingFound") or 0) < tried * 0.5:
+              bad = True
+          print("coverage:", cov, "mode:", mode, "bad:", bad)
+          if bad:
+              print("GUARD: coverage kam — purana Additional Info safe rakha")
+              subprocess.run(["git", "checkout", "--", "data/additional-info.json"])
+          PY
+
+      - name: Commit fresh data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nse-universe.json stage2.json data/NSEI.json \
+                  data/study-examples.json data/result-dates.json \
+                  data/additional-info.json
+          if git diff --cached --quiet; then
+            echo "Koi change nahi"
+            exit 0
+          fi
+          git commit -m "data: daily auto (stage2/nifty/study/result/additional-info)"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            echo "push retry $i"
+            sleep 10
+          done
+          exit 1
