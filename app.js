@@ -1679,19 +1679,21 @@
     const rowHtml = (st, i) => {
       const inIpoFilter = state.stage2Filter === "ipobase";
       const inFiiFilter = state.stage2Filter === "fiibadha";
+      const inWbFilter = state.stage2Filter === "weeklybase";
       const fh = inFiiFilter ? fiiOf(st) : null;
       const fiiText = fh ? ` · FII ▲ +${fh.fiiChg.toFixed(2)} pts${fh.latestQ && fh.prevQ ? ` (${fh.latestQ} vs ${fh.prevQ})` : ""}${fh.diiChg != null ? ` · DII ${fh.diiChg > 0 ? "▲ +" : fh.diiChg < 0 ? "▼ " : "■ "}${fh.diiChg.toFixed(2)} pts` : ""}` : "";
-      const status = fh ? ("FII ▲ +" + fh.fiiChg.toFixed(2))
+      const status = inWbFilter && st.wb ? ("WEEKLY BASE · " + String(st.wbStatus || "").toUpperCase())
+        : fh ? ("FII ▲ +" + fh.fiiChg.toFixed(2))
         : inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
         : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
-      const tone = fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
+      const tone = (inWbFilter && st.wb && st.wbStatus !== "Ban raha hai") || fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
       <div class="bp-stock-wrap">
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${inWbFilter && st.wb ? ` · ${st.wbWeeks} hafte base ₹${Number(st.wbLo).toLocaleString("en-IN")}–₹${Number(st.wbHi).toLocaleString("en-IN")} · ${st.wbDist >= 0 ? "+" : ""}${st.wbDist}% · RS ${st.rs ?? "--"}` : inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1745,6 +1747,11 @@
         state._analyzerHome.push({ node: main, marker });
       }
       state._analyzerHome.forEach(({ node }) => { if (node) host.appendChild(node); });
+      if (state.stage2Filter === "weeklybase" && state.timeframe !== "W") {
+        state.timeframe = "W";
+        state.visibleDays = 300;
+        document.querySelectorAll(".tf-btn").forEach((b) => b.classList.toggle("active", b.dataset.tf === "W"));
+      }
       selectStock(getWatchlistMeta(row.dataset.stage2Symbol + ".NS"));
       document.body.classList.remove("stock-mode");
       setTimeout(() => {
@@ -1760,6 +1767,7 @@
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
       ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
+      ["weeklybase", "Weekly Base", (s) => s.wb && !s.ipoOnly],
       ["mothertight", "Mother Tight", (s) => s.mt && !s.ipoOnly],
       ["ipobase", "IPO Base", (s) => s.ipo],
       ["fiibadha", "FII Badha ▲", (s) => { const h = fiiOf(s); return !s.ipoOnly && !!h && h.fiiChg > 0; }],
@@ -1787,12 +1795,21 @@
         const rank = (s) => s.ipoStatus === "Breakout" ? 0 : s.ipoStatus === "Ready" ? 1 : 2;
         list = [...list].sort((a, b) => rank(a) - rank(b) || (b.rs ?? 0) - (a.rs ?? 0) || (a.ipoRange10 ?? 99) - (b.ipoRange10 ?? 99));
       }
+      if (key === "weeklybase") {
+        // Breakout pehle, phir Ready (base top ke sabse paas), phir Ban raha.
+        const rank = (s) => s.wbStatus === "Breakout" ? 0 : s.wbStatus === "Ready" ? 1 : 2;
+        list = [...list].sort((a, b) => rank(a) - rank(b)
+          || Math.abs(a.wbDist ?? 99) - Math.abs(b.wbDist ?? 99)
+          || (b.wbWeeks || 0) - (a.wbWeeks || 0));
+      }
       if (key === "fiibadha") {
         // Sabse zyada FII badha sabse upar.
         list = [...list].sort((a, b) => (fiiOf(b)?.fiiChg ?? -99) - (fiiOf(a)?.fiiChg ?? -99) || (b.rs ?? 0) - (a.rs ?? 0));
       }
       if (note) note.textContent = key === "ipobase"
         ? "Recent IPO · primary base · Stage 2 structure · tap = chart khulega"
+        : key === "weeklybase"
+        ? "Weekly lamba tight base · breakout ke paas wale upar · tap = Weekly chart khulega"
         : key === "fiibadha"
         ? "FII holding sabse zyada badha · latest quarter vs pichla quarter · tap = chart khulega"
         : (label || stage2BaseLabel || note.textContent);
@@ -1823,7 +1840,7 @@
         moreBtn.textContent = "Saare " + list.length + " stocks dekho";
         moreBtn.onclick = () => { paint(list); moreBtn.hidden = true; };
       }
-      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
+      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "weeklybase" ? "Abhi koi Weekly Base setup criteria par nahi hai — scan pura hone par yahan asli weekly base wale stock aayenge." : key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
     };
     chipBar.innerHTML = filters.map(([k, label, fn]) =>
       `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" && k !== "fiibadha" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
@@ -1933,6 +1950,9 @@
       state.stage2Analysis.set(String(sym).replace(/\.NS$/, ""), r);
       const prev = closes[n - 2] || close;
       const mtFound = detectMotherTight(bars);
+      // v175 Weekly Base scanner: asli weekly bars se lamba tight base.
+      const wbFound = window.MinerviniEngine?.toWeeklyBars
+        ? detectLatestWeeklyBase(window.MinerviniEngine.toWeeklyBars(bars)) : null;
       out.push({
         s: String(sym).replace(/\.NS$/, ""),
         n: r.metaExtra?.name || "",
@@ -1956,6 +1976,14 @@
         mtStop: mtFound ? Math.round(mtFound.stop * 100) / 100 : null,
         mtRisk: mtFound ? Math.round(mtFound.riskPct * 10) / 10 : null,
         tight: !!(r.vcp?.detected && r.vcp?.isRightTight && (r.vcp?.last5RangePct ?? 99) <= 6.5 && (r.vcp?.technicalRiskPct ?? r.vcp?.riskPct ?? 99) <= 8),
+        wb: !!wbFound,
+        wbStatus: wbFound ? wbFound.status : null,
+        wbWeeks: wbFound ? wbFound.weeks : null,
+        wbLo: wbFound ? Math.round(wbFound.lo) : null,
+        wbHi: wbFound ? Math.round(wbFound.hi) : null,
+        wbDist: wbFound ? Math.round(wbFound.distPct * 10) / 10 : null,
+        wbRange: wbFound ? Math.round(wbFound.rangePct * 10) / 10 : null,
+        wbScore: wbFound ? Math.round(wbFound.score) : null,
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
@@ -4391,6 +4419,202 @@
     return null;
   }
 
+  // ---- Back-history technical (v175) ----
+  // Haresh ka order: "Back history me technical nahi chal raha chalna
+  // chaiya saab" + BAJAJHCARE weekly base screenshot. Pehle base sirf
+  // aakhri 12 hafte/30 din ka banta tha, Consolidation/EP/VCP/Stage
+  // marker Weekly par band the. Ab bade base, consolidation, EP,
+  // Mother Tight, Mother Candle poori history me scan hote hain —
+  // chart par sirf dikh rahi range wale bante hain, taaki saaf rahe.
+  function pctOf(sorted, p) {
+    return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+  }
+  // Lamba base: hafto/mahino ek range me ghuma price, fir breakout.
+  // Box ki seema percentile se (ek spike poora box nahi phailata).
+  function detectHistoricalBases(bars, timeframe, opts = {}) {
+    const isW = timeframe === "W";
+    if (!Array.isArray(bars) || bars.length < (isW ? 12 : 45)) return [];
+    const n = bars.length;
+    const minLen = isW ? 10 : 40, maxLen = isW ? 52 : 200;
+    const lenStep = opts.latestOnly ? 2 : isW ? 1 : 10;
+    const maxRange = isW ? 42 : 38;
+    const endFrom = opts.latestOnly ? Math.max(minLen - 1, n - 9) : minLen - 1;
+    const scanFrom = opts.latestOnly ? 0 : Math.max(0, n - (isW ? 520 : 700));
+    const cands = [];
+    for (let len = minLen; len <= maxLen; len += lenStep) {
+      for (let e = Math.max(endFrom, scanFrom + len - 1); e < n; e++) {
+        const s = e - len + 1;
+        if (s < scanFrom) continue;
+        const win = bars.slice(s, e + 1);
+        let hiMax = -Infinity, loMin = Infinity;
+        for (const b of win) { if (b.high > hiMax) hiMax = b.high; if (b.low < loMin) loMin = b.low; }
+        if (!(loMin > 0) || ((hiMax - loMin) / ((hiMax + loMin) / 2)) * 100 > maxRange + 18) continue;
+        const hi = pctOf(win.map((b) => b.high).sort((x, y) => x - y), 0.9);
+        const lo = pctOf(win.map((b) => b.low).sort((x, y) => x - y), 0.1);
+        if (!(hi > lo) || !(lo > 0)) continue;
+        const rangePct = ((hi - lo) / ((hi + lo) / 2)) * 100;
+        if (rangePct > maxRange || rangePct < 6) continue;
+        const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
+        if (drift > 18) continue;
+        if (win[len - 1].close > hi * 1.04) continue; // breakout pehle hi ho gaya
+        if (!(win[0].close >= lo * 0.95 && win[0].close <= hi * 0.98)) continue;
+        let inside = 0, candleSum = 0;
+        for (const b of win) {
+          if (b.close >= lo * 0.96 && b.close <= hi * 1.04) inside++;
+          candleSum += b.close > 0 ? ((b.high - b.low) / b.close) * 100 : 0;
+        }
+        const insideFrac = inside / len;
+        if (insideFrac < 0.85) continue;
+        const avgCandle = candleSum / len;
+        if (avgCandle > (isW ? 9.5 : 4.5)) continue;
+        let breakoutIndex = null;
+        for (let j = e + 1; j < Math.min(n, e + 4); j++) {
+          if (bars[j].close > hi * 1.03 && bars[j].close > bars[j].open) { breakoutIndex = j; break; }
+        }
+        const forming = e >= n - 3 && bars[n - 1].close >= hi * 0.92;
+        if (breakoutIndex == null && !forming) continue;
+        const score = len * 2 - rangePct + (breakoutIndex != null ? 30 : 0) + insideFrac * 10 - avgCandle;
+        cands.push({ start: s, end: e, len, hi, lo, rangePct, breakoutIndex, forming, score });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const picked = [];
+    for (const c of cands) {
+      if (picked.some((p) => !(c.end < p.start || c.start > p.end))) continue;
+      picked.push(c);
+      if (picked.length >= 5) break;
+    }
+    return picked.sort((a, b) => a.start - b.start);
+  }
+  // Weekly Base scanner: sabse taza weekly base jo breakout ke paas hai.
+  function detectLatestWeeklyBase(weeklyBars) {
+    const bases = detectHistoricalBases(weeklyBars, "W", { latestOnly: true });
+    if (!bases.length) return null;
+    const n = weeklyBars.length;
+    const lastClose = weeklyBars[n - 1].close;
+    const base = bases[bases.length - 1];
+    const distPct = ((lastClose - base.hi) / base.hi) * 100;
+    const breakoutAge = base.breakoutIndex != null ? (n - 1 - base.breakoutIndex) : null;
+    if (base.rangePct > 35) return null; // scanner me tight-ish base hi
+    if (breakoutAge != null && breakoutAge > 4) return null; // purana breakout
+    if (breakoutAge == null && distPct < -20) return null;
+    const status = breakoutAge != null ? "Breakout" : distPct >= -8 ? "Ready" : "Ban raha hai";
+    return { ...base, distPct, breakoutAge, status, weeks: base.len };
+  }
+  // History ke tight consolidation box (Daily + Weekly).
+  function detectHistoricalConsolidations(bars, timeframe) {
+    const isW = timeframe === "W";
+    if (!Array.isArray(bars) || bars.length < (isW ? 12 : 30)) return [];
+    const n = bars.length;
+    const lens = isW ? [3, 4, 5, 6, 7, 8] : [5, 7, 9, 11, 14, 17, 20];
+    const cands = [];
+    for (const len of lens) {
+      for (let e = len - 1; e < n; e++) {
+        const s = e - len + 1;
+        const win = bars.slice(s, e + 1);
+        const hi = Math.max(...win.map((b) => b.high));
+        const lo = Math.min(...win.map((b) => b.low));
+        const mid = (hi + lo) / 2;
+        const rangePct = mid > 0 ? ((hi - lo) / mid) * 100 : 99;
+        if (rangePct > (isW ? 18 : 14)) continue;
+        const avgCandle = win.reduce((sum, b) => sum + ((b.high - b.low) / b.close) * 100, 0) / len;
+        if (avgCandle > (isW ? 7 : 4.2)) continue;
+        const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
+        if (drift > (isW ? 12 : 9)) continue;
+        const next = bars[e + 1];
+        const breakout = Boolean(next && next.close > hi * 1.003 && next.close > next.open);
+        if (!breakout && e < n - 2) continue; // purana box tabhi jab breakout hua ho
+        cands.push({ start: s, end: e, hi, lo, rangePct, breakout, score: len * 1.2 - rangePct + (breakout ? 3 : 0) });
+      }
+    }
+    cands.sort((a, b) => b.score - a.score);
+    const picked = [];
+    for (const c of cands) {
+      if (picked.some((p) => !(c.end < p.start || c.start > p.end))) continue;
+      picked.push(c);
+      if (picked.length >= 14) break;
+    }
+    return picked.sort((a, b) => a.start - b.start);
+  }
+  // History ke saare EP (Daily gap-up / Weekly bada hafta, volume ke saath).
+  function detectHistoricalEps(bars, timeframe) {
+    const isW = timeframe === "W";
+    if (!Array.isArray(bars) || bars.length < 25) return [];
+    const out = [];
+    for (let i = 1; i < bars.length; i++) {
+      const prev = bars[i - 1], bar = bars[i];
+      if (!(prev.close > 0) || !(bar.close > bar.open)) continue;
+      const prior = bars.slice(Math.max(0, i - (isW ? 10 : 20)), i);
+      const avgVol = prior.length ? prior.reduce((sum, b) => sum + (b.volume || 0), 0) / prior.length : 0;
+      const volRatio = avgVol > 0 ? (bar.volume || 0) / avgVol : 0;
+      const gap = ((bar.open - prev.close) / prev.close) * 100;
+      const gain = ((bar.close - prev.close) / prev.close) * 100;
+      const isEp = isW
+        ? gain >= 8 && volRatio >= 1.8 && bar.close >= bar.low + (bar.high - bar.low) * 0.7
+        : volRatio >= 1.5 && (gap >= 4 || (gap >= 2.5 && gain >= 8 && volRatio >= 2));
+      if (isEp) out.push({ bar, index: i, gap, gain, volRatio });
+    }
+    return out;
+  }
+  // History ke Mother Tight setup (fresh wala alag se bada dikhta hai).
+  function detectHistoricalMotherTights(bars, timeframe) {
+    const isW = timeframe === "W";
+    if (!Array.isArray(bars) || bars.length < 8) return [];
+    const n = bars.length;
+    const out = [];
+    for (let i = 0; i <= n - (isW ? 3 : 4); i++) {
+      const m = bars[i];
+      const mRange = m.high - m.low;
+      if (!(mRange > 0) || !(m.close > m.open)) continue;
+      if ((mRange / m.close) * 100 < (isW ? 5 : 4)) continue;
+      let end = i, hi = -Infinity, lo = Infinity, volSum = 0;
+      for (let j = i + 1; j < n && j <= i + (isW ? 6 : 10); j++) {
+        const x = bars[j];
+        if (x.high > m.high * 1.005 || x.low < m.low * 0.995) break;
+        if ((x.high - x.low) > mRange * (isW ? 0.65 : 0.55)) break;
+        end = j; hi = Math.max(hi, x.high); lo = Math.min(lo, x.low); volSum += x.volume || 0;
+      }
+      const tightCount = end - i;
+      if (tightCount < (isW ? 2 : 3)) continue;
+      if (((hi - lo) / hi) * 100 > (isW ? 15 : 12)) continue;
+      if (!(m.volume > 0 && volSum / tightCount <= m.volume * 0.85)) continue;
+      const next = bars[end + 1];
+      const breakout = Boolean(next && next.close > m.high && next.close > next.open);
+      if (!breakout && end < n - 1) continue;
+      if (out.some((p) => i <= p.tightEnd)) continue; // overlap nahi
+      out.push({ motherIndex: i, tightStart: i + 1, tightEnd: end, tightHigh: hi, tightLow: lo, mother: m, breakout });
+    }
+    return out;
+  }
+  // History ki Mother Candle (sirf rang highlight, chart par text nahi).
+  function detectHistoricalMotherCandles(bars, timeframe) {
+    const isW = timeframe === "W";
+    if (!Array.isArray(bars) || bars.length < 15) return [];
+    const n = bars.length;
+    const out = [];
+    for (let i = 5; i <= n - 3; i++) {
+      const b = bars[i];
+      const range = b.high - b.low;
+      if (!(range > 0) || !(b.close > b.open)) continue;
+      if ((range / b.close) * 100 < (isW ? 5 : 3)) continue;
+      if (b.close < b.low + range * 0.65) continue;
+      const ctx = bars.slice(Math.max(0, i - (isW ? 8 : 20)), i);
+      if (ctx.length < 5) continue;
+      const avgRange = ctx.reduce((sum, x) => sum + Math.max(0, x.high - x.low), 0) / ctx.length;
+      if (!(avgRange > 0) || range / avgRange < (isW ? 1.5 : 1.7)) continue;
+      let insideCount = 0;
+      while (i + 1 + insideCount < n && insideCount < 12) {
+        const x = bars[i + 1 + insideCount];
+        if (x.high <= b.high * 1.001 && x.low >= b.low * 0.999) insideCount++;
+        else break;
+      }
+      if (insideCount < 2) continue;
+      if (out.some((p) => i <= p.insideEnd)) continue;
+      out.push({ bar: b, index: i, insideCount, insideEnd: i + insideCount });
+    }
+    return out;
+  }
+
   // Learning Card — stock ke neeche, is chart se jude concepts + lesson.
   function renderStudyCard(a, rsRank) {
     const titleEl = document.getElementById("studyCardTitle");
@@ -5378,19 +5602,19 @@
     const showStageHist = !cleanTvOn && Boolean(document.getElementById("togStageMarkers")?.checked);
     const allMarkers = [];
 
-    if (showStageHist && !isWeekly && !isMonthly && !isYearly && window.MinerviniEngine.computeHistoricalMarkers) {
+    if (showStageHist && !isMonthly && !isYearly && window.MinerviniEngine.computeHistoricalMarkers) {
+      // v175: Weekly par bhi S2/S3/S4 history (10/30/40 hafte SMA),
+      // aur back history ke saare transition marker — peeche scroll
+      // karne par bhi stage badlav dikhega.
+      const p50 = isWeekly ? 10 : 50, p150 = isWeekly ? 30 : 150, p200 = isWeekly ? 40 : 200;
       const s50Arr = new Array(displayBars.length).fill(null);
       const s150Arr = new Array(displayBars.length).fill(null);
       const s200Arr = new Array(displayBars.length).fill(null);
-      calcSma(displayBars, 50).forEach((pt, idx) => { s50Arr[idx + 49] = pt.value; });
-      calcSma(displayBars, 150).forEach((pt, idx) => { s150Arr[idx + 149] = pt.value; });
-      calcSma(displayBars, 200).forEach((pt, idx) => { s200Arr[idx + 199] = pt.value; });
+      calcSma(displayBars, p50).forEach((pt, idx) => { s50Arr[idx + p50 - 1] = pt.value; });
+      calcSma(displayBars, p150).forEach((pt, idx) => { s150Arr[idx + p150 - 1] = pt.value; });
+      calcSma(displayBars, p200).forEach((pt, idx) => { s200Arr[idx + p200 - 1] = pt.value; });
       const stageMarkers = window.MinerviniEngine.computeHistoricalMarkers(displayBars, s50Arr, s150Arr, s200Arr);
-      const visibleStartIdx = Math.max(0, displayBars.length - barsToShow);
-      const visibleStartTime = displayBars[visibleStartIdx]?.time;
-      // Sirf asli transition candle par chhota marker. Purana transition
-      // left kinare par chipkana confusion tha — current Stage HUD mein hai.
-      allMarkers.push(...stageMarkers.filter((m) => !visibleStartTime || m.time >= visibleStartTime));
+      allMarkers.push(...stageMarkers);
     }
 
     {
@@ -5433,7 +5657,7 @@
       }
 
       state.chartLiveRefs = { symbol: state.symbol, timeframe: state.timeframe, chart, candle: candleSeries, vol: volSeries, priceLine: priceLineRef, entryLine, slLine, displayBars, maUpdaters, rsSeries: null };
-      if (!cleanTvOn && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions.length) {
+      if (!cleanTvOn && showDrawings && !isMonthly && !isYearly && a.vcp.contractions.length) {
         a.vcp.contractions.forEach((c, idx) => {
           allMarkers.push({
             time: c.troughTime,
@@ -5589,6 +5813,7 @@
 
     // v151: overlay ke bhari hisaab ek baar, pan par sirf coordinate badle.
     let consolCache; let motherCache; let epCache; let motherTightCache;
+    let basesCache; let mtHistCache;
     function drawCleanOverlay() {
       if (!overlaySvg) return;
       const currentSaved = getStockDrawings(state.symbol);
@@ -5603,6 +5828,12 @@
       syncMotherTightNote();
       let svgParts = [];
       const plotRight = chart.timeScale().width() || w - 60;
+      // v175 back-history: drawing sirf dikh rahi range me bane, taaki
+      // peeche scroll karne par purane tool dikhen par chart saaf rahe.
+      const visRangeNow = chart.timeScale().getVisibleLogicalRange();
+      const visFrom = visRangeNow ? Math.floor(visRangeNow.from) : 0;
+      const visTo = visRangeNow ? Math.ceil(visRangeNow.to) : displayBars.length - 1;
+      const inView = (a, b) => b >= visFrom - 2 && a <= visTo + 2;
 
 
       const addLevelCallout = (price, text, color, fill) => {
@@ -5649,9 +5880,14 @@
         // OFF hides only this box; Consolidation ka apna alag toggle hai (v156).
         const showBaseBox = Boolean(document.getElementById("togBaseBox")?.checked);
         const linearSvgIndex = svgParts.length;
+        // v175: lamba base + back-history ke purane base (gold box).
+        if (basesCache === undefined) basesCache = detectHistoricalBases(displayBars, state.timeframe);
+        const histBases = showBaseBox ? basesCache : [];
+        const latestBase = histBases[histBases.length - 1];
+        const baseCoversRecent = Boolean(latestBase && latestBase.end >= displayBars.length - (isWeekly ? 14 : 35));
         // Pehle wala sab-dikhne wala view: base box hamesha (toggle ON par),
         // consolidation mile toh woh iski jagah le leta hai — dohra nahi.
-        if (showBaseBox) {
+        if (showBaseBox && !baseCoversRecent) {
         const baseBars = displayBars.slice(-(isWeekly ? 12 : 30));
         const baseHigh = Math.max(...baseBars.map((b) => b.high));
         const baseLow = Math.min(...baseBars.map((b) => b.low));
@@ -5681,6 +5917,32 @@
           `);
         }
         }
+        // Gold base box: label "Base lo–hi · 47W", breakout candle par
+        // "Weekly Base Breakout" (Daily par "Base Breakout"). Purane
+        // base halke rang me, sirf dikh rahi range wale.
+        for (const base of histBases) {
+          if (!inView(base.start, base.breakoutIndex ?? base.end)) continue;
+          const bx1 = chart.timeScale().logicalToCoordinate(base.start);
+          const bx2 = chart.timeScale().logicalToCoordinate(base.end);
+          const by1 = candleSeries.priceToCoordinate(base.hi);
+          const by2 = candleSeries.priceToCoordinate(base.lo);
+          if (bx1 == null || bx2 == null || by1 == null || by2 == null || bx2 <= bx1) continue;
+          const isLatest = base === latestBase;
+          const boxX = Math.max(0, bx1), boxR = Math.min(plotRight, bx2);
+          if (boxR - boxX < 14) continue;
+          svgParts.push(`
+            <rect x="${boxX.toFixed(1)}" y="${by1.toFixed(1)}" width="${(boxR - boxX).toFixed(1)}" height="${Math.max(5, by2 - by1).toFixed(1)}" fill="rgba(212,175,55,${isLatest ? 0.08 : 0.045})" stroke="rgba(212,175,55,${isLatest ? 0.9 : 0.5})" stroke-width="${isLatest ? 1.3 : 1}" />
+            ${boxR - boxX > 86 ? `<text x="${(boxX + 6).toFixed(1)}" y="${Math.max(13, by1 - 5).toFixed(1)}" fill="rgba(232,197,90,0.95)" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Base ₹${Math.round(base.lo).toLocaleString("en-IN")}–₹${Math.round(base.hi).toLocaleString("en-IN")} · ${base.len}${isWeekly ? "W" : "D"}</text>` : ""}
+          `);
+          if (base.breakoutIndex != null && inView(base.breakoutIndex, base.breakoutIndex)) {
+            const kx = chart.timeScale().logicalToCoordinate(base.breakoutIndex);
+            const ky = candleSeries.priceToCoordinate(displayBars[base.breakoutIndex].high);
+            if (kx != null && ky != null) {
+              const lbl = isWeekly ? "Weekly Base Breakout ↑" : "Base Breakout ↑";
+              svgParts.push(`<text x="${Math.max(70, Math.min(plotRight - 4, kx)).toFixed(1)}" y="${Math.max(13, ky - 8).toFixed(1)}" text-anchor="end" fill="#4ade80" font-size="9.5" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">${lbl}</text>`);
+            }
+          }
+        }
         // Consolidation tight-range box (Haresh reference image): dashed
         // teal box around recent small tight candles above a rising 20 EMA.
         // Genuine base only (~11% of universe; ALIVUS-type 12% linear
@@ -5692,61 +5954,35 @@
         // Mother Tight zyada khaas pehchan hai — usi ka box, Consolidation
         // dohra box nahi banayega.
         const showConsolidation = document.getElementById("togConsolidation")?.checked !== false && !(showMotherTight && mtForChart);
-        if (showConsolidation && !isWeekly && !isMonthly && !isYearly && displayBars.length > 60) {
-          const bars = displayBars;
-          const n = bars.length;
-          if (consolCache === undefined) {
-          // 20 EMA sirf aakhri 120 candle par kaafi hai (rising check ke liye).
-          const emaStart = Math.max(0, n - 120);
-          const k = 2 / 21;
-          let ema = bars[emaStart].close;
-          const emaArr = bars.slice(emaStart).map((b) => (ema = b.close * k + ema * (1 - k)));
-          const emaAt = (idx) => emaArr[idx - emaStart];
-          const emaRising = emaAt(n - 1) >= emaAt(n - 6) * 0.995;
-          const sma50 = bars.slice(-50).reduce((sum, b) => sum + b.close, 0) / 50;
-          let best = null;
-          // Window ends at last bar (still consolidating) or one before
-          // (last candle = breakout candle outside the box).
-          for (const end of [n - 1, n - 2]) {
-            for (let len = 20; len >= 5; len--) {
-              const win = bars.slice(end - len + 1, end + 1);
-              const hi = Math.max(...win.map((b) => b.high));
-              const lo = Math.min(...win.map((b) => b.low));
-              const mid = (hi + lo) / 2;
-              const rangePctC = mid > 0 ? ((hi - lo) / mid) * 100 : 99;
-              const avgCandle = win.reduce((s, b) => s + ((b.high - b.low) / b.close) * 100, 0) / len;
-              const drift = Math.abs(win[len - 1].close - win[0].close) / win[0].close * 100;
-              const maxRange = len <= 7 ? 11 : 14;
-              if (rangePctC > maxRange || avgCandle > 4.2 || drift > 9) continue;
-              if (!emaRising || win[len - 1].close < emaAt(end) * 0.97) continue;
-              if (bars[n - 1].close < sma50 * 0.95) continue;
-              const breakout = end === n - 2 && bars[n - 1].close > hi * 1.003 && bars[n - 1].close > bars[n - 1].open;
-              if (end === n - 2 && !breakout) continue;
-              const score = len * 1.2 - rangePctC + (breakout ? 3 : 0);
-              if (!best || score > best.score) best = { start: end - len + 1, end, hi, lo, rangePctC, breakout, score };
-            }
-          }
-          consolCache = best;
-          }
-          const best = consolCache;
-          if (best) {
+        if (showConsolidation && !isMonthly && !isYearly && displayBars.length > 30) {
+          // v175: consolidation poori history me (Daily + Weekly),
+          // sirf dikh rahi range wale box bante hain.
+          if (consolCache === undefined) consolCache = detectHistoricalConsolidations(displayBars, state.timeframe);
+          const boxes = consolCache || [];
+          const latestBox = boxes[boxes.length - 1];
+          let splicedLinear = false;
+          for (const best of boxes) {
+            if (!inView(best.start, best.end)) continue;
             const cx1 = chart.timeScale().logicalToCoordinate(best.start);
             const cx2 = chart.timeScale().logicalToCoordinate(best.end);
             const cy1 = candleSeries.priceToCoordinate(best.hi);
             const cy2 = candleSeries.priceToCoordinate(best.lo);
-            if (cx1 != null && cx2 != null && cy1 != null && cy2 != null && cx2 > cx1 + 18) {
-              if (svgParts.length > linearSvgIndex) svgParts.splice(linearSvgIndex, 1);
-              const pad = 7;
-              svgParts.push(`
-                <rect x="${Math.max(0, cx1 - pad).toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(Math.min(plotRight, cx2 + pad) - Math.max(0, cx1 - pad)).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.04)" stroke="rgba(45,212,191,0.75)" stroke-width="1" stroke-dasharray="4 3" />
-                <text x="${Math.max(2, Math.min(cx1 - pad, plotRight - 132)).toFixed(1)}" y="${(cy1 - pad - 4).toFixed(1)}" fill="rgba(45,212,191,0.92)" font-size="9" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Consol. ${best.rangePctC.toFixed(1)}% · Tight ${tightMetrics.tightnessScore ?? "--"}</text>
-              `);
-              if (best.breakout && !triggerActive) {
-                const bx = chart.timeScale().logicalToCoordinate(n - 1);
-                const by = candleSeries.priceToCoordinate(bars[n - 1].high);
-                if (bx != null && by != null) {
-                  svgParts.push(`<text x="${Math.min(plotRight - 78, bx).toFixed(1)}" y="${(by - 8).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="9" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">BREAKOUT ↑</text>`);
-                }
+            if (cx1 == null || cx2 == null || cy1 == null || cy2 == null || cx2 <= cx1 + 14) continue;
+            const isLatest = best === latestBox && best.end >= displayBars.length - 3;
+            if (isLatest && !splicedLinear && svgParts.length > linearSvgIndex && !baseCoversRecent) {
+              svgParts.splice(linearSvgIndex, 1); splicedLinear = true;
+            }
+            const pad = 6;
+            const boxX = Math.max(0, cx1 - pad), boxR = Math.min(plotRight, cx2 + pad);
+            svgParts.push(`
+              <rect x="${boxX.toFixed(1)}" y="${(cy1 - pad).toFixed(1)}" width="${(boxR - boxX).toFixed(1)}" height="${Math.max(6, cy2 - cy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,${isLatest ? 0.05 : 0.03})" stroke="rgba(45,212,191,${isLatest ? 0.8 : 0.45})" stroke-width="1" stroke-dasharray="4 3" />
+              ${boxR - boxX > 74 ? `<text x="${Math.max(2, Math.min(boxX, plotRight - 132)).toFixed(1)}" y="${Math.max(12, cy1 - pad - 4).toFixed(1)}" fill="rgba(45,212,191,0.92)" font-size="9" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Consol. ${best.rangePct.toFixed(1)}%${isLatest ? ` · Tight ${tightMetrics.tightnessScore ?? "--"}` : ""}</text>` : ""}
+            `);
+            if (best.breakout && !triggerActive && inView(best.end + 1, best.end + 1)) {
+              const bx = chart.timeScale().logicalToCoordinate(best.end + 1);
+              const by = candleSeries.priceToCoordinate(displayBars[best.end + 1].high);
+              if (bx != null && by != null) {
+                svgParts.push(`<text x="${Math.min(plotRight - 4, bx).toFixed(1)}" y="${Math.max(12, by - 8).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="9" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">BREAKOUT ↑</text>`);
               }
             }
           }
@@ -5781,6 +6017,31 @@
             `);
           }
         }
+        // v175: back history ke purane Mother Tight — halka box, chhota
+        // label, fresh wale se dohra nahi.
+        if (mtHistCache === undefined) mtHistCache = detectHistoricalMotherTights(displayBars, state.timeframe);
+        for (const hmt of mtHistCache || []) {
+          if (mt && hmt.motherIndex === mt.motherIndex) continue;
+          if (!inView(hmt.motherIndex, hmt.tightEnd)) continue;
+          const hx1 = chart.timeScale().logicalToCoordinate(hmt.tightStart);
+          const hx2 = chart.timeScale().logicalToCoordinate(hmt.tightEnd);
+          const hy1 = candleSeries.priceToCoordinate(hmt.tightHigh);
+          const hy2 = candleSeries.priceToCoordinate(hmt.tightLow);
+          const hmx = chart.timeScale().logicalToCoordinate(hmt.motherIndex);
+          const hmy1 = candleSeries.priceToCoordinate(hmt.mother.high);
+          const hmy2 = candleSeries.priceToCoordinate(hmt.mother.low);
+          if (hmx != null && hmy1 != null && hmy2 != null) {
+            svgParts.push(`<rect x="${Math.max(0, hmx - 5).toFixed(1)}" y="${(hmy1 - 2).toFixed(1)}" width="10" height="${Math.max(8, hmy2 - hmy1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.16)" stroke="rgba(251,191,36,0.6)" stroke-width="1" />`);
+          }
+          if (hx1 != null && hx2 != null && hy1 != null && hy2 != null && hx2 > hx1 + 10) {
+            const pad = 5;
+            const boxX = Math.max(0, hx1 - pad), boxR = Math.min(plotRight, hx2 + pad);
+            svgParts.push(`
+              <rect x="${boxX.toFixed(1)}" y="${(hy1 - pad).toFixed(1)}" width="${(boxR - boxX).toFixed(1)}" height="${Math.max(6, hy2 - hy1 + pad * 2).toFixed(1)}" fill="rgba(45,212,191,0.05)" stroke="rgba(45,212,191,0.55)" stroke-width="1" stroke-dasharray="4 3" />
+              ${boxR - boxX > 64 ? `<text x="${Math.max(2, Math.min(boxX, plotRight - 96)).toFixed(1)}" y="${Math.max(12, hy1 - pad - 4).toFixed(1)}" fill="rgba(45,212,191,0.85)" font-size="8.5" font-weight="700" font-family="-apple-system, Segoe UI, sans-serif">Mother Tight${hmt.breakout ? " ↑" : ""}</text>` : ""}
+            `);
+          }
+        }
       }
 
       // Mother Candle tool: default OFF, ON par sirf colour highlight.
@@ -5789,40 +6050,39 @@
       const showMother = Boolean(document.getElementById("togMotherCandle")?.checked);
       if (!showMother || cleanTvOn) {
         motherNote?.classList.add("hidden");
-      } else if (isWeekly || isMonthly || isYearly) {
+      } else if (isMonthly || isYearly) {
         if (motherNote) {
-          motherNote.textContent = "Mother Candle Daily chart par dikhega";
+          motherNote.textContent = "Mother Candle Daily/Weekly chart par dikhega";
           motherNote.classList.remove("hidden");
         }
       } else {
-        const found = motherCache !== undefined ? motherCache : (motherCache = detectMotherCandle(displayBars));
-        if (!found) {
-          if (motherNote) {
-            motherNote.textContent = "Mother candle nahi dikha";
-            motherNote.classList.remove("hidden");
-          }
-        } else {
-          if (motherNote) {
-            motherNote.textContent = `Mother ₹${found.bar.high.toFixed(1)} · ${found.insideCount} candle andar`;
-            motherNote.classList.remove("hidden");
-          }
+        // v175: Weekly par bhi, aur back history ki saari mother candle
+        // (sirf rang highlight, chart par text nahi — Haresh ka rule).
+        const foundList = motherCache !== undefined ? motherCache
+          : (motherCache = detectHistoricalMotherCandles(displayBars, state.timeframe));
+        const latest = foundList[foundList.length - 1];
+        if (motherNote) {
+          motherNote.textContent = latest
+            ? `Mother ₹${latest.bar.high.toFixed(1)} · ${latest.insideCount} candle andar · history me ${foundList.length}`
+            : "Mother candle nahi dikha";
+          motherNote.classList.remove("hidden");
+        }
+        for (const found of foundList) {
+          if (!inView(found.index, found.insideEnd)) continue;
           const mx1 = chart.timeScale().logicalToCoordinate(found.index);
           const mx2 = chart.timeScale().logicalToCoordinate(found.insideEnd);
           const my1 = candleSeries.priceToCoordinate(found.bar.high);
           const my2 = candleSeries.priceToCoordinate(found.bar.low);
-          if (mx1 != null && mx2 != null && my1 != null && my2 != null && mx2 > mx1) {
-            const pad = 5;
-            const boxX = Math.max(0, mx1 - pad);
-            const boxW = Math.max(12, Math.min(plotRight, mx2 + pad) - boxX);
-            const mxNext = chart.timeScale().logicalToCoordinate(found.index + 1);
-            const halfCandle = Math.max(4, Math.min(9, mxNext != null ? Math.abs(mxNext - mx1) / 2 : 6));
-            // Sirf rang: andar wali range halki, mother candle zyada saaf highlight.
-            // Koi likha hua label chart par nahi aayega.
-            svgParts.push(`
-              <rect x="${boxX.toFixed(1)}" y="${(my1 - pad).toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(8, my2 - my1 + pad * 2).toFixed(1)}" fill="rgba(251,191,36,0.035)" stroke="rgba(251,191,36,0.35)" stroke-width="1" stroke-dasharray="4 3" />
-              <rect x="${Math.max(0, mx1 - halfCandle).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="${(halfCandle * 2).toFixed(1)}" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.20)" stroke="rgba(251,191,36,0.95)" stroke-width="1.2" />
-            `);
-          }
+          if (mx1 == null || mx2 == null || my1 == null || my2 == null || mx2 <= mx1) continue;
+          const pad = 5;
+          const boxX = Math.max(0, mx1 - pad);
+          const boxW = Math.max(12, Math.min(plotRight, mx2 + pad) - boxX);
+          const mxNext = chart.timeScale().logicalToCoordinate(found.index + 1);
+          const halfCandle = Math.max(4, Math.min(9, mxNext != null ? Math.abs(mxNext - mx1) / 2 : 6));
+          svgParts.push(`
+            <rect x="${boxX.toFixed(1)}" y="${(my1 - pad).toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(8, my2 - my1 + pad * 2).toFixed(1)}" fill="rgba(251,191,36,0.035)" stroke="rgba(251,191,36,0.35)" stroke-width="1" stroke-dasharray="4 3" />
+            <rect x="${Math.max(0, mx1 - halfCandle).toFixed(1)}" y="${(my1 - 2).toFixed(1)}" width="${(halfCandle * 2).toFixed(1)}" height="${Math.max(8, my2 - my1 + 4).toFixed(1)}" rx="2" fill="rgba(251,191,36,0.20)" stroke="rgba(251,191,36,0.95)" stroke-width="1.2" />
+          `);
         }
       }
 
@@ -5830,21 +6090,23 @@
       // Chhota orange nishan EP candle ke upar, default ON (Tools toggle),
       // Clean TV mein chhupa. Bada pill nahi, Entry/SL/Price tag se door.
       const showEp = document.getElementById("togEpMarker")?.checked !== false;
-      if (showEp && !cleanTvOn && !isWeekly && !isMonthly && !isYearly) {
-        const epFound = epCache !== undefined ? epCache : (epCache = detectEpisodicPivot(displayBars));
-        if (epFound) {
+      if (showEp && !cleanTvOn && !isMonthly && !isYearly) {
+        // v175: EP poori history me, Weekly par bhi.
+        const epList = epCache !== undefined ? epCache
+          : (epCache = detectHistoricalEps(displayBars, state.timeframe));
+        for (const epFound of epList) {
+          if (!inView(epFound.index, epFound.index)) continue;
           const exRaw = chart.timeScale().logicalToCoordinate(epFound.index);
           const ey = candleSeries.priceToCoordinate(epFound.bar.high);
-          if (exRaw != null && ey != null) {
-            const ex = Math.max(12, Math.min(plotRight - 12, exRaw));
-            const cy = ey > 66 ? ey - 16 : ey + 18;
-            const stemY2 = ey > 66 ? cy + 9 : cy - 9;
-            svgParts.push(`
-              <line x1="${ex.toFixed(1)}" y1="${stemY2.toFixed(1)}" x2="${exRaw.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="rgba(249,115,22,0.8)" stroke-width="1" />
-              <circle cx="${ex.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="#f97316" stroke="rgba(0,0,0,0.45)" stroke-width="1" />
-              <text x="${ex.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="8" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">EP</text>
-            `);
-          }
+          if (exRaw == null || ey == null) continue;
+          const ex = Math.max(12, Math.min(plotRight - 12, exRaw));
+          const cy = ey > 66 ? ey - 16 : ey + 18;
+          const stemY2 = ey > 66 ? cy + 9 : cy - 9;
+          svgParts.push(`
+            <line x1="${ex.toFixed(1)}" y1="${stemY2.toFixed(1)}" x2="${exRaw.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="rgba(249,115,22,0.8)" stroke-width="1" />
+            <circle cx="${ex.toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="#f97316" stroke="rgba(0,0,0,0.45)" stroke-width="1" />
+            <text x="${ex.toFixed(1)}" y="${(cy + 3).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="8" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">EP</text>
+          `);
         }
       }
 
@@ -5874,7 +6136,7 @@
         }
       }
 
-      if (!cleanTvOn && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
+      if (!cleanTvOn && showDrawings && !isMonthly && !isYearly && a.vcp.contractions && a.vcp.contractions.length) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xBaseStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
@@ -5892,7 +6154,7 @@
         }
       }
 
-      if (!cleanTvOn && showDrawings && !isWeekly && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
+      if (!cleanTvOn && showDrawings && !isMonthly && !isYearly && a.vcp?.isDryUp && a.vcp.contractions?.length >= 2) {
         const firstTrough = a.vcp.contractions[0];
         const lastTrough = a.vcp.contractions[a.vcp.contractions.length - 1];
         const xStart = chart.timeScale().logicalToCoordinate(findNearestBarIdx(firstTrough.troughTime));
