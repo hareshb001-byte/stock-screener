@@ -213,12 +213,13 @@
     };
   }
 
-  async function persistRadarCheckpoint(status, { clear = false } = {}) {
+  async function persistRadarCheckpoint(status, { clear = false, results = null } = {}) {
     try {
       const db = await openRadarDatabase();
+      const sourceResults = results || state.radarResults;
       const pendingResults = clear
-        ? state.radarResults
-        : state.radarResults.filter((result) => !state.radarSavedSymbols.has(result.symbol));
+        ? sourceResults
+        : sourceResults.filter((result) => !state.radarSavedSymbols.has(result.symbol));
       const meta = {
         key: "latest",
         status,
@@ -1488,7 +1489,7 @@
     }
 
     const mapped = sourceList
-      // v174 Elite SEPA gate: Stage 4/extended Elite me nahi —
+      // v174 Minervini Elite SEPA gate: Stage 4/extended andar nahi —
       // sirf Stage 2 + TT 7+ + RS 70+ (RS map ke andar phir check hota hai)
       .filter((r) => r && r.lastBar && Number.isFinite(Number(r.lastBar.close)) && Number(r.lastBar.close) > 0
         && r.stage?.code === 2 && (r.passedCount ?? 0) >= 7 && (r.rs?.rsScore ?? 0) >= 70)
@@ -1548,12 +1549,37 @@
           stopText: `₹${stop.toFixed(1)}`,
           buyAction,
           whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · RS Rank ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct}%`,
-          _rankScore: rankScore
+          _rankScore: rankScore, _r: r, _extPct: extFromPivotPct
         };
       })
       .sort((a, b) => b._rankScore - a._rankScore);
 
-    return mapped.slice(0, 6);
+    // v178 Minervini Elite: setup ka naam + ek line wajah, sirf top 6 par
+    // (poori list par bhari detector nahi chalega, smooth rahega).
+    return mapped.slice(0, 6).map((item) => {
+      const r = item._r;
+      let setupName = "Stage 2 Setup";
+      try {
+        const mt = detectMotherTight(r._bars || []);
+        const wb = window.MinerviniEngine?.toWeeklyBars
+          ? detectLatestWeeklyBase(window.MinerviniEngine.toWeeklyBars(r._bars || [])) : null;
+        if (mt?.fresh) setupName = "Mother Tight";
+        else if (wb && wb.status !== "Ban raha hai") setupName = "Weekly Base";
+        else if (r.vcp?.detected && r.vcp?.isRightTight) setupName = "VCP Tight";
+        else if (r.vcp?.detected) setupName = "VCP";
+        else if (wb) setupName = "Weekly Base";
+      } catch {}
+      const ext = item._extPct;
+      const pivotText = ext == null ? "" : ext >= 0 && ext <= 5 ? "Breakout zone me hai"
+        : ext >= -3 && ext < 0 ? "Pivot bilkul paas hai"
+        : ext < -3 ? `Pivot se ${Math.abs(ext)}% neeche` : "Pivot se aage nikal gaya";
+      const sectorText = item.sectorRank && item.sectorRank <= 3 ? "Strong sector"
+        : item.sectorQuadrant === "LEADING" ? "Leading sector"
+        : item.sectorQuadrant === "IMPROVING" ? "Improving sector" : item.sector;
+      const { _r, _extPct, ...rest } = item;
+      return { ...rest, setupName,
+        whyReason: [sectorText, `RS ${item.rsScore ?? "--"}`, pivotText].filter(Boolean).join(" · ") };
+    });
   }
 
   function toBullopediaRow(analysis, bars, metaExtra = {}, sectorRankMap = null) {
@@ -2576,11 +2602,18 @@
   }
 
   async function fetchShard(shardName) {
-    if (state.shardCache.has(shardName)) return state.shardCache.get(shardName);
+    if (state.shardCache.has(shardName)) {
+      const hit = state.shardCache.get(shardName);
+      state.shardCache.delete(shardName); state.shardCache.set(shardName, hit);
+      return hit;
+    }
     const res = await fetch(`./data/shards/${shardName}`);
     if (!res.ok) throw new Error(`Shard ${shardName} unavailable`);
     const data = await res.json();
     state.shardCache.set(shardName, data);
+    // v178 smooth: saare 44 shard (34MB) memory me rakhne se phone chipakta
+    // tha. Sirf taaza 6 rakho, baaki browser cache se turant wapas aayenge.
+    while (state.shardCache.size > 6) state.shardCache.delete(state.shardCache.keys().next().value);
     return data;
   }
 
@@ -7140,7 +7173,10 @@
     state.radarAbort = false;
     state.radarScanStatus = "running";
     state.radarScanUniverse = radarUniverseSelect?.value || "ALL_NSE";
-    state.radarResults = [];
+    // v178 smooth: purani list screen par rehne do, nayi scan peeche bane.
+    // Pehle list khali ho jaati thi aur poora app chipka lagta tha.
+    const scanResults = [];
+    state._scanResults = scanResults;
     state.radarSavedSymbols = new Set();
     state.radarScannedCount = 0;
     if (scanRadarBtn) {
@@ -7154,7 +7190,7 @@
     if (statusTextEl) statusTextEl.textContent = "Downloading official NSE equity master list (Large, Mid, Small & IPOs)...";
 
     try {
-      await persistRadarCheckpoint("running", { clear: true });
+      await persistRadarCheckpoint("running", { results: scanResults }); // v178: saved scan beech me saaf nahi
       const [, niftyBars] = await Promise.all([
         ensureNseUniverse(),
         ensureNiftyBars()
@@ -7210,9 +7246,10 @@
         }
 
         const shardNames = Array.from(shardGroups.keys());
-        for (let i = 0; i < shardNames.length; i += 2) { // v155: 5 shard ek saath = phone memory hang, ab 2
+        const shardParallel = (window.innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4) ? 1 : 2; // v178: phone par ek shard, UI makhan
+        for (let i = 0; i < shardNames.length; i += shardParallel) {
           if (state.radarAbort) break;
-          const batchShards = shardNames.slice(i, i + 2);
+          const batchShards = shardNames.slice(i, i + shardParallel);
           await Promise.allSettled(
             batchShards.map(async (sn) => {
               const shard = await fetchShard(sn);
@@ -7220,7 +7257,7 @@
               let sliceStart = performance.now();
               for (const item of items) {
                 // v151: 10ms kaam, phir saans — tap/scroll kabhi atke nahi.
-                if (performance.now() - sliceStart > 8) {
+                if (performance.now() - sliceStart > 6) {
                   // v155: user scroll/tap kar raha ho toh scan ruk kar saans le —
                   // hang ki asli wajah yahi thi, UI ko pehle raasta do.
                   while (Date.now() - (state.lastUserScrollAt || 0) < 400) {
@@ -7251,17 +7288,17 @@
                   analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
                   analysis.metaExtra = item;
                   analysis._bars = parsed.bars;
-                  state.radarResults.push(analysis);
+                  scanResults.push(analysis);
                 } catch {}
               }
             })
           );
           if (!state._lastCheckpointAt || Date.now() - state._lastCheckpointAt > 15000) {
             state._lastCheckpointAt = Date.now();
-            await persistRadarCheckpoint("running");
+            await persistRadarCheckpoint("running", { results: scanResults });
           }
           await new Promise((r) => setTimeout(r, 0));
-          if (!state._lastScanSync || Date.now() - state._lastScanSync > 7000) {
+          if (!state._lastScanSync || Date.now() - state._lastScanSync > 20000) {
             state._lastScanSync = Date.now();
             renderRadarTable();
             syncBullopediaIntelligence();
@@ -7305,8 +7342,8 @@
               analysis.patterns = window.MinerviniEngine.detectChartPatterns(bars, null);
               analysis.metaExtra = item;
               analysis._bars = bars;
-              if (!state.radarResults.some((r) => r.symbol === item.symbol)) {
-                state.radarResults.push(analysis);
+              if (!scanResults.some((r) => r.symbol === item.symbol)) {
+                scanResults.push(analysis);
               }
             } catch {} finally { clearTimeout(timer); }
           }));
@@ -7342,13 +7379,13 @@
                 analysis.patterns = window.MinerviniEngine.detectChartPatterns(parsed.bars, null);
                 analysis.metaExtra = item;
                 analysis._bars = parsed.bars;
-                state.radarResults.push(analysis);
+                scanResults.push(analysis);
               } catch {}
             }
           } catch {
             state.radarScannedCount += chunk.length;
           }
-          await persistRadarCheckpoint("running");
+          await persistRadarCheckpoint("running", { results: scanResults });
           renderRadarTable();
           syncBullopediaIntelligence();
         }
@@ -7358,7 +7395,8 @@
         ? "paused"
         : "complete";
       state.radarScanning = false;
-      await persistRadarCheckpoint(state.radarScanStatus);
+      // v178: nayi list taiyaar ho tabhi purani se badlo — beech me khali nahi.
+      if (scanResults.length >= 1000 || !state.radarResults?.length) state.radarResults = scanResults;
       if (scanRadarBtn) {
         scanRadarBtn.disabled = false;
         scanRadarBtn.textContent = "Scan All NSE";
@@ -7367,6 +7405,14 @@
       renderRadarTable();
       syncBullopediaIntelligence();
       renderQuickChips();
+      // v178: scan pura hote hi Stage 2 list bhi taaza scan se bane
+      // (pehle saved purani list hi dikhti rehti thi).
+      // Save peeche, screen pehle — save ka bojh tap ko na roke.
+      persistRadarCheckpoint(state.radarScanStatus, { clear: state.radarScanStatus === "complete", results: state.radarResults });
+      if (state.radarScanStatus === "complete") {
+        const go = () => computeStage2FromRadar().catch(() => {});
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 800);
+      }
     }
   }
 
@@ -7375,15 +7421,16 @@
     if (!meta || meta.status !== "complete" || !meta.savedAt) return true;
     const saved = new Date(meta.savedAt);
     const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
-    if (istDay(saved) !== istDay(new Date())) return true;
+    if (getIstClock().regularHours && istDay(saved) !== istDay(new Date())) return true;
     if (getIstClock().regularHours && Date.now() - saved.getTime() > 15 * 60 * 1000) return true;
     // v153: purana saved scan aadhi shard candle par bana tha — ek baar
     // naya close-candle scan chalao. Close ke baad naya NSE snapshot aaya
     // ho aur scan usse pehle ka ho toh bhi rescan.
     if ((meta.dataVersion || 0) < 153) return true;
-    const snapAt = Date.parse(state.nseLive?.updatedAt || "");
-    if (!getIstClock().regularHours && Number.isFinite(snapAt) && snapAt > saved.getTime()
-      && meta.nseSnapshotAt !== state.nseLive.updatedAt) return true;
+    // v178 smooth: market band ho toh poora scan mat chalao — saved list +
+    // server ki taaza Stage 2 list dikhegi, app makhan khulega. Scan sirf
+    // market time me, ya saved scan 3 din se purana ho tab ek baar.
+    if (!getIstClock().regularHours) return Date.now() - saved.getTime() > 3 * 24 * 60 * 60 * 1000;
     return false;
   }
 
