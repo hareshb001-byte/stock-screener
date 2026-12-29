@@ -1,0 +1,339 @@
+{
+ "updated": "29 Dec 2026",
+ "source": "NSE event calendar (board meeting intimation, CSV mirror)",
+ "note": "Board meeting date jisme financial results consider honge, company ki exchange intimation se. Date badal sakti hai. Jis stock ki pakki date nahi, woh yahan hai hi nahi.",
+ "results": {
+  "ADANIENSOL": {
+   "date": "2027-01-19",
+   "purpose": "Financial Results"
+  },
+  "ADANIPOWER": {
+   "date": "2027-01-20",
+   "purpose": "Financial Results"
+  },
+  "ANANDRATHI": {
+   "date": "2027-01-07",
+   "purpose": "Financial Results"
+  },
+  "ANGELONE": {
+   "date": "2027-01-14",
+   "purpose": "Financial Results"
+  },
+  "ARE&M": {
+   "date": "2027-02-05",
+   "purpose": "Financial Results"
+  },
+  "ATUL": {
+   "date": "2027-01-22",
+   "purpose": "Financial Results"
+  },
+  "AXISBANK": {
+   "date": "2027-01-16",
+   "purpose": "Financial Results"
+  },
+  "BASF": {
+   "date": "2027-02-10",
+   "purpose": "Financial Results"
+  },
+  "BBL": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "BIKAJI": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "BLUESTARCO": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "BOSCHLTD": {
+   "date": "2027-02-03",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "CAMS": {
+   "date": "2027-01-25",
+   "purpose": "Financial Results/Dividend"
+  },
+  "CEATLTD": {
+   "date": "2027-01-14",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "CENTRUM": {
+   "date": "2027-02-05",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "CIPLA": {
+   "date": "2027-01-22",
+   "purpose": "Financial Results"
+  },
+  "COFORGE": {
+   "date": "2027-01-22",
+   "purpose": "Financial Results"
+  },
+  "CRAMC": {
+   "date": "2027-01-11",
+   "purpose": "Financial Results"
+  },
+  "DABUR": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "DRREDDY": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results"
+  },
+  "ENDURANCE": {
+   "date": "2027-02-10",
+   "purpose": "Financial Results"
+  },
+  "EXIDEIND": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "FRACTAL": {
+   "date": "2027-02-03",
+   "purpose": "Financial Results"
+  },
+  "GILLETTE": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "GLOBUSSPR": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results"
+  },
+  "GMBREW": {
+   "date": "2027-01-12",
+   "purpose": "Financial Results"
+  },
+  "GUJVICTORY": {
+   "date": "2027-01-02",
+   "purpose": "Financial Results"
+  },
+  "HCLTECH": {
+   "date": "2027-01-12",
+   "purpose": "Financial Results/Dividend"
+  },
+  "HDBFS": {
+   "date": "2027-01-14",
+   "purpose": "Financial Results"
+  },
+  "HDFCAMC": {
+   "date": "2027-01-14",
+   "purpose": "Financial Results"
+  },
+  "HDFCBANK": {
+   "date": "2027-01-16",
+   "purpose": "Financial Results"
+  },
+  "HEGAM": {
+   "date": "2027-01-01",
+   "purpose": "Financial Results"
+  },
+  "HINDALCO": {
+   "date": "2027-02-12",
+   "purpose": "Financial Results"
+  },
+  "ICICIAMC": {
+   "date": "2027-01-11",
+   "purpose": "Financial Results"
+  },
+  "ICICIBANK": {
+   "date": "2027-01-16",
+   "purpose": "Financial Results"
+  },
+  "ICICIGI": {
+   "date": "2027-01-13",
+   "purpose": "Financial Results"
+  },
+  "ICICILIFE": {
+   "date": "2027-01-13",
+   "purpose": "Financial Results"
+  },
+  "IDFCFIRSTB": {
+   "date": "2027-01-20",
+   "purpose": "Financial Results"
+  },
+  "INDIACEM": {
+   "date": "2027-01-16",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "INDUSINDBK": {
+   "date": "2027-01-23",
+   "purpose": "Financial Results"
+  },
+  "INFY": {
+   "date": "2027-01-13",
+   "purpose": "Financial Results"
+  },
+  "INSECTICID": {
+   "date": "2027-02-01",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "JKCEMENT": {
+   "date": "2027-01-16",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "JSWSTEEL": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "KANSAINER": {
+   "date": "2027-02-03",
+   "purpose": "Financial Results"
+  },
+  "KFINTECH": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "KOTAKBANK": {
+   "date": "2027-01-23",
+   "purpose": "Financial Results"
+  },
+  "LALPATHLAB": {
+   "date": "2027-02-02",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "LTTS": {
+   "date": "2027-01-19",
+   "purpose": "Financial Results"
+  },
+  "M&M": {
+   "date": "2027-02-02",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "M&MFIN": {
+   "date": "2027-01-27",
+   "purpose": "Financial Results"
+  },
+  "MAHLIFE": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "MAHLOG": {
+   "date": "2027-01-25",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "MANKIND": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results"
+  },
+  "MASTEK": {
+   "date": "2027-01-22",
+   "purpose": "Financial Results"
+  },
+  "MEDPLUS": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "MFSL": {
+   "date": "2027-02-10",
+   "purpose": "Financial Results"
+  },
+  "MHRIL": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "MILEGEARS": {
+   "date": "2026-12-30",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "MINDTECK": {
+   "date": "2027-02-10",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "MONOMARK": {
+   "date": "2026-12-30",
+   "purpose": "Financial Results"
+  },
+  "MPHASIS": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results"
+  },
+  "NAM-INDIA": {
+   "date": "2027-01-19",
+   "purpose": "Financial Results"
+  },
+  "NAVINFLUOR": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "NESTLEIND": {
+   "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "PAKKA": {
+   "date": "2027-01-30",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "PGHH": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "PGHL": {
+   "date": "2027-02-10",
+   "purpose": "Financial Results"
+  },
+  "PLASTIBLEN": {
+   "date": "2027-01-08",
+   "purpose": "Financial Results"
+  },
+  "POONAWALLA": {
+   "date": "2027-01-11",
+   "purpose": "Financial Results"
+  },
+  "PRISMOYO": {
+   "date": "2027-01-07",
+   "purpose": "Financial Results"
+  },
+  "SBFC": {
+   "date": "2027-01-23",
+   "purpose": "Financial Results"
+  },
+  "SHREDIGCEM": {
+   "date": "2027-01-27",
+   "purpose": "Financial Results"
+  },
+  "SRGHFL": {
+   "date": "2026-12-31",
+   "purpose": "Financial Results"
+  },
+  "STARHEALTH": {
+   "date": "2027-02-04",
+   "purpose": "Financial Results"
+  },
+  "TATATECH": {
+   "date": "2027-01-13",
+   "purpose": "Financial Results"
+  },
+  "TCS": {
+   "date": "2027-01-12",
+   "purpose": "Financial Results/Dividend"
+  },
+  "TMCINDIA": {
+   "date": "2026-12-31",
+   "purpose": "Financial Results"
+  },
+  "TTKPRESTIG": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
+  "TVTODAY": {
+   "date": "2027-02-05",
+   "purpose": "Financial Results"
+  },
+  "UJINPHARMA": {
+   "date": "2026-12-30",
+   "purpose": "Financial Results"
+  },
+  "ULTRACEMCO": {
+   "date": "2027-01-18",
+   "purpose": "Financial Results"
+  },
+  "UTIAMC": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results/Other business matters"
+  }
+ }
+}

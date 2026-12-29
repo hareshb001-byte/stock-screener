@@ -3,11 +3,17 @@
 // Rule (Haresh, 2026-12-28): data hai toh dikhao, nahi hai toh woh hissa
 // ya poora card hi mat dikhao. "Data unavailable" / "N/A" kabhi nahi.
 // Data: data/additional-info.json — yahan koi number invent nahi hota.
+// v179: Result wala nishan — result 5 din ke andar ho toh chart ke neeche
+// chetaavni aur list row me chhota badge. Data: data/result-dates.json
+// (NSE board meeting intimation). Pakki date na ho toh nishan hi nahi.
 (function (global) {
   "use strict";
   var DATA_URL = "./data/additional-info.json";
+  var RESULT_URL = "./data/result-dates.json";
   var cache = null;
   var loading = null;
+  var resultCache = null;
+  var resultLoading = null;
   var detailSymbol = null;
 
   function esc(v) {
@@ -26,6 +32,77 @@
       .then(function (j) { cache = j || {}; return cache; })
       .catch(function () { cache = { stocks: {} }; return cache; });
     return loading;
+  }
+
+  function loadResults() {
+    if (resultCache) return Promise.resolve(resultCache);
+    if (resultLoading) return resultLoading;
+    resultLoading = fetch(RESULT_URL, { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { resultCache = j || { results: {} }; return resultCache; })
+      .catch(function () { resultCache = { results: {} }; return resultCache; });
+    return resultLoading;
+  }
+
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // Result 5 din ke andar ho tabhi info milti hai, warna null (nishan nahi).
+  function resultInfo(symbol, data, now) {
+    var entry = data && data.results ? data.results[cleanSymbol(symbol)] : null;
+    if (!entry || !entry.date) return null;
+    var p = String(entry.date).split("-");
+    if (p.length !== 3) return null;
+    var when = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    var t = now || new Date();
+    var today = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
+    var days = Math.round((when.getTime() - today) / 86400000);
+    if (days < 0 || days > 5) return null;
+    return {
+      date: entry.date, days: days,
+      label: (+p[2]) + " " + (MONTHS[+p[1] - 1] || ""),
+      dinText: days === 0 ? "aaj" : days === 1 ? "kal" : days + " din me"
+    };
+  }
+
+  function resultBlockHtml(symbol, data) {
+    var info = resultInfo(symbol, data);
+    if (!info) return "";
+    var cls = info.days <= 1 ? "addinfo-result-red" : "addinfo-result-yellow";
+    return '<div class="addinfo-block"><div class="addinfo-result ' + cls + '">' +
+      "⚠ Result paas hai · " + esc(info.label) + " · " + esc(info.dinText) +
+      " — naya trade savdhani</div>" +
+      '<div class="addinfo-note">Board meeting date, exchange intimation se' +
+      (data && data.updated ? " · updated " + esc(data.updated) : "") +
+      "</div></div>";
+  }
+
+  // List rows (Daily Top 20 / Minervini Elite / Stage 2) me chhota badge.
+  function decorateRows() {
+    if (!resultCache) return;
+    var rows = document.querySelectorAll("[data-stage2-symbol], [data-open-sym]");
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (row.querySelector(".result-badge")) continue;
+      var sym = row.getAttribute("data-stage2-symbol") ||
+                row.getAttribute("data-open-sym");
+      var info = resultInfo(sym, resultCache);
+      if (!info) continue;
+      var host = row.querySelector(".elite-sym") || row;
+      var badge = document.createElement("span");
+      badge.className = "result-badge " +
+        (info.days <= 1 ? "result-badge-red" : "result-badge-yellow");
+      badge.textContent = "Result " + info.label;
+      host.appendChild(badge);
+    }
+  }
+
+  var decorateTimer = null;
+  function queueDecorate() {
+    if (decorateTimer) return;
+    decorateTimer = setTimeout(function () {
+      decorateTimer = null;
+      decorateRows();
+    }, 250);
   }
 
   function hasNum(v) { return v != null && !isNaN(Number(v)); }
@@ -51,11 +128,13 @@
   }
 
   // Jo hissa asli data ke saath hai sirf wahi banta hai; kuch na ho toh "".
-  function panelBodyHtml(symbol, data) {
+  function panelBodyHtml(symbol, data, resultData) {
     var sym = cleanSymbol(symbol);
     var entry = data && data.stocks ? data.stocks[sym] : null;
-    if (!entry) return "";
     var blocks = [];
+    var resultBlock = resultBlockHtml(sym, resultData);
+    if (resultBlock) blocks.push(resultBlock);
+    if (!entry) return blocks.join("");
 
     var fii = holdingRow("FII", entry.fii);
     var dii = holdingRow("DII", entry.dii);
@@ -111,9 +190,9 @@
     card.hidden = true;
     panel.innerHTML = "";
     var wanted = detailSymbol;
-    load().then(function (data) {
+    Promise.all([load(), loadResults()]).then(function (both) {
       if (wanted !== detailSymbol) return; // stock badal gaya, purana jawab chhodo
-      var body = panelBodyHtml(wanted, data);
+      var body = panelBodyHtml(wanted, both[0], both[1]);
       if (!body) { card.hidden = true; panel.innerHTML = ""; return; }
       panel.innerHTML = body;
       panel.hidden = false;
@@ -142,9 +221,21 @@
     if (arrow) arrow.textContent = open ? "▴" : "▾";
   }, true);
 
+  // Result badge: data aate hi rows par, list dobara bane toh fir se.
+  loadResults().then(function () {
+    decorateRows();
+    if (global.MutationObserver && document.body) {
+      new MutationObserver(queueDecorate)
+        .observe(document.body, { childList: true, subtree: true });
+    }
+  });
+
   global.BullopediaAddInfo = {
     setDetailSymbol: setDetailSymbol,
     _panelBodyHtml: panelBodyHtml,
-    _cleanSymbol: cleanSymbol
+    _cleanSymbol: cleanSymbol,
+    _resultInfo: resultInfo,
+    _resultBlockHtml: resultBlockHtml,
+    _decorateRows: decorateRows
   };
 })(window);
