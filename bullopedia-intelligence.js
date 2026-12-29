@@ -138,7 +138,7 @@
     const list = Array.isArray(state.buyCandidates) && state.buyCandidates.length
       ? state.buyCandidates.slice(0, 6)
       : [...state.stocks]
-          // v174 Elite SEPA gate: sirf Stage 2 + TT 7+ + RS 70+
+          // v174 Minervini Elite SEPA gate: sirf Stage 2 + TT 7+ + RS 70+
           .filter((s) => s.stageCode === 2 && (s.tt ?? 0) >= 7 && (s.rsScore ?? 0) >= 70)
           .sort((a, b) => (b.convictionScore ?? -1) - (a.convictionScore ?? -1))
           .slice(0, 6)
@@ -158,7 +158,7 @@
           }));
 
     if (badgeEl) {
-      badgeEl.textContent = `${list.length} picks`;
+      badgeEl.textContent = `${list.length} elite`;
     }
 
     if (!list.length) {
@@ -171,16 +171,21 @@
         const riskText = typeof item.riskPct === 'number' ? `${item.riskPct.toFixed(1)}%` : 'Tight';
         const verdict = escapeText(item.buyAction || 'STALK PIVOT');
         const rsText = item.rsScore != null ? `RS ${escapeText(item.rsScore)}` : 'RS —';
+        // v178 Minervini Elite: bada saaf card, ek stock ek line,
+        // rank 1 sabse numaya, setup + ek line wajah saath.
         return `
           <div class="bp-stock-wrap">
-          <div class="elite-row" data-buy-sym="${escapeText(item.symbol)}" title="Open ${escapeText(item.symbol)} chart">
-            <span class="elite-rank">${idx + 1}</span>
-            <span class="elite-main">
-              <span class="elite-sym">${escapeText(item.symbol)}</span>
-              <span class="elite-sub">${escapeText(item.sector || 'NSE')} · Buy ${escapeText(item.buyZoneText || 'Pivot to +4%')} · Stop ${escapeText(item.stopText || 'Contraction Low')} (${escapeText(riskText)})</span>
+          <div class="me-row${idx === 0 ? ' me-top' : ''}" data-buy-sym="${escapeText(item.symbol)}" title="Open ${escapeText(item.symbol)} chart">
+            <span class="me-rank">${idx + 1}</span>
+            <span class="me-main">
+              <span class="me-head"><span class="me-sym">${escapeText(item.symbol)}</span><span class="me-setup">${escapeText(item.setupName || 'Stage 2 Setup')}</span></span>
+              <span class="me-why">${escapeText(item.whyReason || item.sector || 'NSE')}</span>
+              <span class="me-plan">Buy ${escapeText(item.buyZoneText || 'Pivot to +4%')} · Stop ${escapeText(item.stopText || 'Contraction Low')} (${escapeText(riskText)})</span>
             </span>
-            <span class="elite-rs">${rsText}</span>
-            <span class="elite-verdict">${verdict}</span>
+            <span class="me-right">
+              <span class="me-rs">${rsText}</span>
+              <span class="me-verdict">${verdict}</span>
+            </span>
           </div>
           </div>
         `;

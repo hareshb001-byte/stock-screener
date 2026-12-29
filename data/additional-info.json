@@ -2,11 +2,11 @@
  "coverage": {
   "catalystChecked": 352,
   "catalystFound": 350,
-  "holdingFound": 352,
-  "symbolsTried": 352,
-  "totalStocksInFile": 352
+  "holdingFound": 385,
+  "symbolsTried": 385,
+  "totalStocksInFile": 385
  },
- "sourceNote": "FII/DII: NSE shareholding filing XBRL (quarterly), fallback Screener.in. Catalyst: NSE corporate announcements last 90 din; na mile toh card nahi dikhta.",
+ "sourceNote": "FII/DII: NSE shareholding filing XBRL (quarterly), fallback Screener.in. Catalyst: NSE corporate announcements last 90 din; na mile toh N/A.",
  "stocks": {
   "360ONE": {
    "catalyst": {
@@ -376,6 +376,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "AFFLE": {
+   "dii": {
+    "latest": 18.71,
+    "latestQ": "Oct 2026",
+    "prev": 19.16,
+    "prevQ": "Sep 2026"
+   },
+   "fii": {
+    "latest": 14.23,
+    "latestQ": "Oct 2026",
+    "prev": 14.6,
+    "prevQ": "Sep 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "AGARWALEYE": {
    "catalyst": {
     "date": "2026-12-19",
@@ -450,6 +466,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "AJAXENGG": {
+   "dii": {
+    "latest": 11.2,
+    "latestQ": "Sep 2026",
+    "prev": 11.17,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 4.07,
+    "latestQ": "Sep 2026",
+    "prev": 4.67,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "AKUMS": {
    "catalyst": {
@@ -550,6 +582,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "AMAGI": {
+   "dii": {
+    "latest": 39.61,
+    "latestQ": "Sep 2026",
+    "prev": 37.11,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 37.32,
+    "latestQ": "Sep 2026",
+    "prev": 42.23,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "ANANDRATHI": {
    "catalyst": {
@@ -894,6 +942,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "ASKAUTOLTD": {
+   "dii": {
+    "latest": 11.14,
+    "latestQ": "Sep 2026",
+    "prev": 10.97,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 9.91,
+    "latestQ": "Sep 2026",
+    "prev": 9.5,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "ASTERDM": {
    "catalyst": {
@@ -1295,6 +1359,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "BBL": {
+   "dii": {
+    "latest": 14.37,
+    "latestQ": "Sep 2026",
+    "prev": 15.63,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 4.04,
+    "latestQ": "Sep 2026",
+    "prev": 5.84,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "BBOX": {
    "catalyst": {
     "date": "2026-12-18",
@@ -1670,6 +1750,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "CAMPUS": {
+   "dii": {
+    "latest": 10.79,
+    "latestQ": "Sep 2026",
+    "prev": 11.39,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 5.84,
+    "latestQ": "Sep 2026",
+    "prev": 6.03,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "CAMS": {
    "catalyst": {
     "date": "2026-12-07",
@@ -1719,6 +1815,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "CARRARO": {
+   "dii": {
+    "latest": 15.3,
+    "latestQ": "Sep 2026",
+    "prev": 16.1,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.59,
+    "latestQ": "Sep 2026",
+    "prev": 2.91,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "CCAVENUE": {
    "catalyst": {
@@ -1995,6 +2107,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "CLEANMAX": {
+   "dii": {
+    "latest": 19.43,
+    "latestQ": "Sep 2026",
+    "prev": 14.67,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 13.87,
+    "latestQ": "Sep 2026",
+    "prev": 11.21,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "COFORGE": {
    "catalyst": {
     "date": "2026-12-23",
@@ -2069,6 +2197,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "CORONA": {
+   "dii": {
+    "latest": 16.44,
+    "latestQ": "Sep 2026",
+    "prev": 12.9,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 4.21,
+    "latestQ": "Sep 2026",
+    "prev": 3.63,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "CPPLUS": {
    "catalyst": {
@@ -2695,6 +2839,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "EMAMILTD": {
+   "dii": {
+    "latest": 23.57,
+    "latestQ": "Sep 2026",
+    "prev": 27.0,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 9.02,
+    "latestQ": "Sep 2026",
+    "prev": 7.87,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "EMCURE": {
    "catalyst": {
     "date": "2026-12-09",
@@ -2945,6 +3105,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "FIEMIND": {
+   "dii": {
+    "latest": 11.84,
+    "latestQ": "Sep 2026",
+    "prev": 11.6,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 5.86,
+    "latestQ": "Sep 2026",
+    "prev": 7.03,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "FILATEX": {
    "catalyst": {
     "date": "2026-11-13",
@@ -3069,6 +3245,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "FRACTAL": {
+   "dii": {
+    "latest": 13.29,
+    "latestQ": "Sep 2026",
+    "prev": 12.26,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 40.22,
+    "latestQ": "Sep 2026",
+    "prev": 40.87,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "FSL": {
    "catalyst": {
@@ -3219,6 +3411,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "GESHIP": {
+   "dii": {
+    "latest": 11.55,
+    "latestQ": "Nov 2026",
+    "prev": 11.61,
+    "prevQ": "Sep 2026"
+   },
+   "fii": {
+    "latest": 29.98,
+    "latestQ": "Nov 2026",
+    "prev": 29.52,
+    "prevQ": "Sep 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "GHCL": {
    "catalyst": {
@@ -3569,6 +3777,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "HARSHA": {
+   "dii": {
+    "latest": 13.92,
+    "latestQ": "Sep 2026",
+    "prev": 13.02,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.11,
+    "latestQ": "Sep 2026",
+    "prev": 1.79,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "HCLTECH": {
    "catalyst": {
@@ -3945,6 +4169,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "ICICIGI": {
+   "dii": {
+    "latest": 23.82,
+    "latestQ": "Sep 2026",
+    "prev": 20.64,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 18.34,
+    "latestQ": "Sep 2026",
+    "prev": 21.45,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "ICIL": {
    "catalyst": {
     "date": "2026-11-20",
@@ -4169,6 +4409,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "INDOBORAX": {
+   "dii": {
+    "latest": 0.04,
+    "latestQ": "Sep 2026",
+    "prev": 0.04,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 0.1,
+    "latestQ": "Sep 2026",
+    "prev": 0.13,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "INDOCO": {
    "catalyst": {
@@ -4419,6 +4675,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "JSWHL": {
+   "dii": {
+    "latest": 0.21,
+    "latestQ": "Sep 2026",
+    "prev": 0.18,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 22.21,
+    "latestQ": "Sep 2026",
+    "prev": 22.28,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "JSWSTEEL": {
    "catalyst": {
@@ -4870,6 +5142,38 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "KSHINTL": {
+   "dii": {
+    "latest": 7.74,
+    "latestQ": "Sep 2026",
+    "prev": 10.87,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 6.6,
+    "latestQ": "Sep 2026",
+    "prev": 5.71,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
+  "KWIL": {
+   "dii": {
+    "latest": 9.98,
+    "latestQ": "Sep 2026",
+    "prev": 11.02,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 2.89,
+    "latestQ": "Sep 2026",
+    "prev": 3.68,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "LALPATHLAB": {
    "catalyst": {
     "date": "2026-11-04",
@@ -5170,6 +5474,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "LUMAXIND": {
+   "dii": {
+    "latest": 7.69,
+    "latestQ": "Sep 2026",
+    "prev": 6.7,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.73,
+    "latestQ": "Sep 2026",
+    "prev": 1.36,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "LUMAXTECH": {
    "catalyst": {
     "date": "2026-10-24",
@@ -5319,6 +5639,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "MANGLMCEM": {
+   "dii": {
+    "latest": 4.82,
+    "latestQ": "Sep 2026",
+    "prev": 6.17,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 5.58,
+    "latestQ": "Sep 2026",
+    "prev": 5.53,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "MANKIND": {
    "catalyst": {
@@ -5987,6 +6323,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "NUVAMA": {
+   "dii": {
+    "latest": 8.36,
+    "latestQ": "Sep 2026",
+    "prev": 8.49,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 19.97,
+    "latestQ": "Sep 2026",
+    "prev": 19.0,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "NYKAA": {
    "catalyst": {
@@ -6813,6 +7165,38 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "REGAAL": {
+   "dii": {
+    "latest": 2.21,
+    "latestQ": "Sep 2026",
+    "prev": 2.58,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 0.25,
+    "latestQ": "Sep 2026",
+    "prev": 0.31,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
+  "RELIGARE": {
+   "dii": {
+    "latest": 5.75,
+    "latestQ": "Nov 2026",
+    "prev": 7.53,
+    "prevQ": "Sep 2026"
+   },
+   "fii": {
+    "latest": 9.33,
+    "latestQ": "Nov 2026",
+    "prev": 9.76,
+    "prevQ": "Sep 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "RKFORGE": {
    "catalyst": {
     "date": "2026-10-30",
@@ -7488,6 +7872,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "SMSPHARMA": {
+   "dii": {
+    "latest": 0.19,
+    "latestQ": "Sep 2026",
+    "prev": 2.83,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.18,
+    "latestQ": "Sep 2026",
+    "prev": 0.65,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "SOBHA": {
    "catalyst": {
     "date": "2026-10-19",
@@ -7588,6 +7988,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "SPAL": {
+   "dii": {
+    "latest": 15.84,
+    "latestQ": "Sep 2026",
+    "prev": 16.15,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 2.0,
+    "latestQ": "Sep 2026",
+    "prev": 1.49,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "SPORTKING": {
    "catalyst": {
     "date": "2026-10-30",
@@ -7656,6 +8072,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "STLNETWORK": {
+   "dii": {
+    "latest": 2.53,
+    "latestQ": "Sep 2026",
+    "prev": 3.27,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 0.98,
+    "latestQ": "Sep 2026",
+    "prev": 1.11,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "STUDDS": {
    "catalyst": {
@@ -7881,6 +8313,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "TALBROAUTO": {
+   "dii": {
+    "latest": 0.18,
+    "latestQ": "Sep 2026",
+    "prev": 0.18,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.71,
+    "latestQ": "Sep 2026",
+    "prev": 1.27,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "TATACAP": {
    "catalyst": {
@@ -8156,6 +8604,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "TIMKEN": {
+   "dii": {
+    "latest": 30.73,
+    "latestQ": "Sep 2026",
+    "prev": 30.26,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 6.91,
+    "latestQ": "Sep 2026",
+    "prev": 7.32,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "TITAN": {
    "catalyst": {
@@ -8532,6 +8996,38 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "VADILALIND": {
+   "dii": {
+    "latest": 1.63,
+    "latestQ": "Sep 2026",
+    "prev": 1.26,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 1.42,
+    "latestQ": "Sep 2026",
+    "prev": 1.02,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
+  "VENUSPIPES": {
+   "dii": {
+    "latest": 20.03,
+    "latestQ": "Oct 2026",
+    "prev": 17.19,
+    "prevQ": "Sep 2026"
+   },
+   "fii": {
+    "latest": 5.96,
+    "latestQ": "Oct 2026",
+    "prev": 3.88,
+    "prevQ": "Sep 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "VIJAYA": {
    "catalyst": {
     "date": "2026-11-03",
@@ -8606,6 +9102,22 @@
    },
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
+  },
+  "WELCORP": {
+   "dii": {
+    "latest": 16.37,
+    "latestQ": "Sep 2026",
+    "prev": 19.96,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 23.09,
+    "latestQ": "Sep 2026",
+    "prev": 14.61,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "WELSPUNLIV": {
    "catalyst": {
@@ -8707,6 +9219,22 @@
    "holdingAsOf": "2026-12-28",
    "holdingSource": "NSE shareholding filing (XBRL)"
   },
+  "YESBANK": {
+   "dii": {
+    "latest": 23.06,
+    "latestQ": "Sep 2026",
+    "prev": 24.04,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 47.83,
+    "latestQ": "Sep 2026",
+    "prev": 46.12,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-29",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
+  },
   "ZENSARTECH": {
    "catalyst": {
     "date": "2026-11-15",
@@ -8783,5 +9311,5 @@
    "holdingSource": "NSE shareholding filing (XBRL)"
   }
  },
- "updated": "2026-12-28"
+ "updated": "2026-12-29"
 }

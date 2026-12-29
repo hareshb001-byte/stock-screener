@@ -2548,7 +2548,7 @@ body.chart-tools-open #studyOutcomeStrip:not(.hidden) { display: block; }
 .radar-row { cursor: pointer; }
 .radar-row:hover td { background: rgba(249,115,22,.05); }
 
-/* Elite Picks: compact rows */
+/* Minervini Elite: compact rows */
 #minerviniBuySection { padding: 14px 16px !important; border-radius: 16px; }
 #minerviniBuySection .card-header { align-items: center; margin-bottom: 6px; }
 #minerviniBuySection .card-header h3 { font-size: 16px !important; margin: 0; }
@@ -3663,7 +3663,7 @@ body.bp-lite .bp-anim-in { animation: none !important; opacity: 1 !important; tr
 .regime-source, .bp-regime-source { display:block; margin-top:4px; font-size:11px; color:#a1a1aa; font-variant-numeric:tabular-nums; }
 .breadth-source { font-variant-numeric:tabular-nums; text-align:right; }
 
-/* v154 Elite Picks readable + Stage2 filter selected orange
+/* v154 Minervini Elite readable + Stage2 filter selected orange
    Screenshot issue: landscape mein 2-column grid, har row mein rank+naam+RS+
    verdict pill ek line mein — naam W…/A… kat kar unreadable tha.
    Ab naam ko poori jagah, RS/verdict neeche wali line mein, naam kabhi katega nahi. */
@@ -3796,3 +3796,22 @@ body{background:#050505!important;color:var(--bp-text)}
 .chart-zoom-btns button { width:38px; height:38px; border-radius:10px; border:1px solid rgba(245,183,60,.45); background:rgba(16,16,16,.82); color:#f5b73c; font-size:20px; font-weight:800; line-height:1; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
 .chart-zoom-btns button:active { transform:scale(.94); background:rgba(245,183,60,.25); }
 body.clean-tv .chart-zoom-btns { bottom:14px; }
+
+/* v178 Minervini Elite — bada saaf card, black-gold, mobile ek line */
+#minerviniBuySection .mm-buy-grid{display:flex;flex-direction:column;gap:8px}
+.me-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid rgba(212,175,55,.22);border-radius:14px;background:linear-gradient(180deg,rgba(212,175,55,.05),rgba(255,255,255,.015));cursor:pointer;-webkit-tap-highlight-color:transparent}
+.me-row:active{background:rgba(249,115,22,.08)}
+.me-top{border-color:rgba(212,175,55,.65);background:linear-gradient(180deg,rgba(212,175,55,.13),rgba(249,115,22,.04));box-shadow:0 4px 18px rgba(212,175,55,.12);padding:16px}
+.me-rank{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;color:#1a1405;background:linear-gradient(180deg,#f3d27a,#c9a227)}
+.me-top .me-rank{width:38px;height:38px;font-size:19px}
+.me-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.me-head{display:flex;align-items:center;gap:8px;min-width:0}
+.me-sym{font-size:17px;font-weight:900;color:#fff;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-top .me-sym{font-size:21px}
+.me-setup{flex:0 0 auto;font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#f3d27a;border:1px solid rgba(212,175,55,.5);border-radius:999px;padding:2px 8px}
+.me-why{font-size:12.5px;color:#d8d2c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-plan{font-size:12px;color:#9a958a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-right{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.me-rs{font-size:16px;font-weight:900;color:#fb923c}
+.me-top .me-rs{font-size:19px}
+.me-verdict{font-size:10px;font-weight:800;letter-spacing:.4px;color:#7ee2a0;text-transform:uppercase;text-align:right}
