@@ -1017,7 +1017,7 @@
       setupName = "4) EP (Gap-Up / Earnings)";
     } else if (analysis?.isIpoMode) {
       setupName = "6) IPO Base";
-    } else if (patterns?.flagPattern) {
+    } else if (patterns?.primaryType === "flag" && patterns?.flagPattern) {
       setupName = "3) Flag / Character Change";
     } else {
       const recent20 = bars.slice(-20);
@@ -2502,8 +2502,8 @@
     score += Math.min(30, (r.rs?.rsScore || 0) * 0.3);
     if (r.baseCount?.number && r.baseCount.number <= 2) score += 12;
     if (r.vcp?.detected) score += 14;
-    if (r.patterns?.flagPattern) score += 10;
-    if (r.patterns?.cupHandle) score += 8;
+    if (r.patterns?.primaryType === "flag") score += 10;
+    else if (r.patterns?.primaryType === "cup") score += 8;
     if (r.footprints?.vdu) score += 6;
     if (r.footprints?.shakeout) score += 6;
     const pivot = r.vcp?.pivotPrice;
@@ -5254,15 +5254,20 @@
     if (!stepsEl || !knEl || !lessonsEl || !takeawayEl) return;
 
     const stepsToRender = [...studyBox.steps];
-    if (patterns?.cupHandle) {
+    if (patterns?.primaryType === "cup" && patterns?.cupHandle) {
       stepsToRender[1] = {
         title: "Cup & Handle Structure",
         text: `Rounded -${patterns.cupHandle.cupDepthPct.toFixed(1)}% cup recovering to ₹${patterns.cupHandle.rimPrice.toFixed(0)}, followed by a tight -${patterns.cupHandle.handleDepthPct.toFixed(1)}% upper-half handle.`
       };
-    } else if (patterns?.flagPattern) {
+    } else if (patterns?.primaryType === "flag" && patterns?.flagPattern) {
       stepsToRender[1] = {
         title: patterns.flagPattern.isHighTight ? "High Tight Flag (Power Play)" : "Bull Flag Consolidation",
         text: `+${patterns.flagPattern.poleGainPct.toFixed(0)}% flagpole surge in ${patterns.flagPattern.poleDays} days, now consolidating inside a tight -${patterns.flagPattern.flagDepthPct.toFixed(1)}% flag channel.`
+      };
+    } else if (patterns?.primaryPatternName) {
+      stepsToRender[1] = {
+        title: patterns.primaryPatternName.charAt(0) + patterns.primaryPatternName.slice(1).toLowerCase() + " Structure",
+        text: `Ek best pattern: ${patterns.primaryPatternName} (score ${patterns.primaryScore}/100 ke aas-paas). Chart par Pattern (ek best) on karke drawing dekho.`
       };
     }
 
@@ -5433,7 +5438,22 @@
     if (!displayBars.length) return;
 
     const tightMetrics = computeTightnessAndEntry(dailyBars, a);
-    const bpLogic = detectBullopediaSetupLogic(displayBars, a, patterns);
+    // v183: Pattern (ek best) timeframe ke hisaab se — Weekly chart par
+    // Weekly pattern, Daily par Daily. Pehle Weekly par Daily drawing banti thi.
+    const tfPatterns = (!isMonthly && !isYearly)
+      ? window.MinerviniEngine.detectChartPatterns(displayBars, null, { timeframe: isWeekly ? "W" : "D" })
+      : patterns;
+    const bpLogic = detectBullopediaSetupLogic(displayBars, a, tfPatterns);
+    const patternNoteEl = document.getElementById("patternNote");
+    if (patternNoteEl) {
+      const patOn = Boolean(document.getElementById("togPatterns")?.checked);
+      patternNoteEl.textContent = (isMonthly || isYearly)
+        ? "Pattern Daily/Weekly par dikhega"
+        : tfPatterns?.primaryPatternName
+          ? `Ek best: ${tfPatterns.primaryPatternName}${patOn ? "" : " (on karo, drawing dikhegi)"}`
+          : "Koi saaf pattern nahi — galat naam nahi dikhayenge";
+      patternNoteEl.classList.remove("hidden");
+    }
 
     const tightnessPillEl = document.getElementById("vcpTightnessPill");
     if (tightnessPillEl) {
@@ -6261,8 +6281,8 @@
         }
       }
 
-      if (showPatterns && patterns?.cupHandle && !patterns?.flagPattern) {
-        const ch = patterns.cupHandle;
+      if (showPatterns && tfPatterns?.primaryType === "cup" && tfPatterns?.cupHandle) {
+        const ch = tfPatterns.cupHandle;
         const xL = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.leftLipTime));
         const xB = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.bottomTime));
         const xR = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ch.rightLipTime));
@@ -6295,8 +6315,8 @@
         }
       }
 
-      if (showPatterns && patterns?.flagPattern) {
-        const fl = patterns.flagPattern;
+      if (showPatterns && tfPatterns?.primaryType === "flag" && tfPatterns?.flagPattern) {
+        const fl = tfPatterns.flagPattern;
         const xPS = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.poleStartTime));
         const xPP = chart.timeScale().logicalToCoordinate(findNearestBarIdx(fl.polePeakTime));
         const yPS = candleSeries.priceToCoordinate(fl.poleStartPrice);
@@ -6320,70 +6340,47 @@
         }
       }
 
-      if (showPatterns && displayBars.length > 60 && !patterns?.cupHandle && !patterns?.flagPattern) {
-        let patternDrawn = false;
-        const bars = displayBars;
-        const n = bars.length;
-        // Double Bottom: two similar lows with a middle peak, recent 120 bars.
-        {
-          const start = Math.max(0, n - 120);
-          let low1 = start;
-          for (let i = start; i < n - 20; i++) if (bars[i].low < bars[low1].low) low1 = i;
-          let peak = low1;
-          for (let i = low1; i < Math.min(n - 5, low1 + 60); i++) if (bars[i].high > bars[peak].high) peak = i;
-          let low2 = peak;
-          for (let i = peak; i < n; i++) if (bars[i].low < bars[low2].low) low2 = i;
-          const l1 = bars[low1].low;
-          const l2 = bars[low2].low;
-          const pk = bars[peak].high;
-          if (peak > low1 + 5 && low2 > peak + 5 && Math.abs(l1 - l2) / l1 <= 0.04 && pk > Math.max(l1, l2) * 1.06) {
-            const pts = [[low1, l1], [peak, pk], [low2, l2]].map(([i, p]) => [
-              chart.timeScale().logicalToCoordinate(i),
-              candleSeries.priceToCoordinate(p)
-            ]);
-            if (pts.every(([x, y]) => x != null && y != null)) {
-              patternDrawn = true;
-              svgParts.push(`
-                <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}" fill="none" stroke="#22d3ee" stroke-width="2" />
-                <line x1="${pts[0][0].toFixed(1)}" y1="${pts[1][1].toFixed(1)}" x2="${plotRight}" y2="${pts[1][1].toFixed(1)}" stroke="rgba(34,211,238,0.55)" stroke-width="1" stroke-dasharray="5 4" />
-                <text x="${pts[1][0].toFixed(1)}" y="${(pts[1][1] - 8).toFixed(1)}" text-anchor="middle" fill="#22d3ee" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Double Bottom</text>
-              `);
-            }
-          }
+      // v183: Double Bottom / Ascending Triangle / Inside Bar bhi detector
+      // se aayenge, sirf jab wahi ek best primary ho. Pehle yahan alag
+      // dheela hisaab tha jo girte stock par bhi naam chipka deta tha.
+      if (showPatterns && tfPatterns?.primaryType === "doubleBottom" && tfPatterns.doubleBottom) {
+        const db = tfPatterns.doubleBottom;
+        const pts = [[db.low1Time, db.low1Price], [db.peakTime, db.peakPrice], [db.low2Time, db.low2Price]].map(([t, p]) => [
+          chart.timeScale().logicalToCoordinate(findNearestBarIdx(t)),
+          candleSeries.priceToCoordinate(p)
+        ]);
+        if (pts.every(([x, y]) => x != null && y != null) && pts[2][0] > pts[0][0] + 20) {
+          svgParts.push(`
+            <polyline points="${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}" fill="none" stroke="#22d3ee" stroke-width="2" />
+            <line x1="${pts[0][0].toFixed(1)}" y1="${pts[1][1].toFixed(1)}" x2="${plotRight}" y2="${pts[1][1].toFixed(1)}" stroke="rgba(34,211,238,0.55)" stroke-width="1" stroke-dasharray="5 4" />
+            <text x="${pts[1][0].toFixed(1)}" y="${(pts[1][1] - 8).toFixed(1)}" text-anchor="middle" fill="#22d3ee" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Double Bottom</text>
+          `);
         }
-        // Ascending Triangle: flat resistance + rising lows, recent 60 bars.
-        {
-          const start = Math.max(0, n - 60);
-          const slice = bars.slice(start);
-          const resistance = Math.max(...slice.map((b) => b.high));
-          const touches = slice.filter((b) => b.high >= resistance * 0.985).length;
-          const firstLow = Math.min(...slice.slice(0, 20).map((b) => b.low));
-          const lastLow = Math.min(...slice.slice(-20).map((b) => b.low));
-          if (!patternDrawn && touches >= 2 && lastLow > firstLow * 1.03 && bars[n - 1].close > resistance * 0.93) {
-            const x1 = chart.timeScale().logicalToCoordinate(start);
-            const x2 = chart.timeScale().logicalToCoordinate(n - 1);
-            const yR = candleSeries.priceToCoordinate(resistance);
-            const yL1 = candleSeries.priceToCoordinate(firstLow);
-            const yL2 = candleSeries.priceToCoordinate(lastLow);
-            if (x1 != null && x2 != null && yR != null && yL1 != null && yL2 != null) {
-              patternDrawn = true;
-              svgParts.push(`
-                <polygon points="${x1.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yL2.toFixed(1)}" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5" />
-                <line x1="${x1.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#fbbf24" stroke-width="1.5" />
-                <text x="${((x1 + x2) / 2).toFixed(1)}" y="${(yR - 8).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Ascending Triangle</text>
-              `);
-            }
-          }
+      }
+      if (showPatterns && tfPatterns?.primaryType === "ascendingTriangle" && tfPatterns.ascendingTriangle) {
+        const at = tfPatterns.ascendingTriangle;
+        const x1 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(at.startTime));
+        const x2 = chart.timeScale().logicalToCoordinate(findNearestBarIdx(at.endTime));
+        const yR = candleSeries.priceToCoordinate(at.resistance);
+        const yL1 = candleSeries.priceToCoordinate(at.firstLow);
+        const yL2 = candleSeries.priceToCoordinate(at.lastLow);
+        if (x1 != null && x2 != null && yR != null && yL1 != null && yL2 != null && x2 > x1 + 20) {
+          svgParts.push(`
+            <polygon points="${x1.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yR.toFixed(1)} ${x2.toFixed(1)},${yL2.toFixed(1)}" fill="rgba(251,191,36,0.08)" stroke="#fbbf24" stroke-width="1.5" />
+            <line x1="${x1.toFixed(1)}" y1="${yL1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yL2.toFixed(1)}" stroke="#fbbf24" stroke-width="1.5" />
+            <text x="${((x1 + x2) / 2).toFixed(1)}" y="${(yR - 8).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Ascending Triangle</text>
+          `);
         }
-        // Inside bars: sirf tab jab koi bada pattern nahi — chart clean rahe
-        for (let i = Math.max(1, n - 40); !patternDrawn && i < n; i++) {
-          if (bars[i].high <= bars[i - 1].high && bars[i].low >= bars[i - 1].low) {
-            const x = chart.timeScale().logicalToCoordinate(i);
-            const y = candleSeries.priceToCoordinate(bars[i].high);
-            if (x != null && y != null) {
-              svgParts.push(`<circle cx="${x.toFixed(1)}" cy="${(y - 10).toFixed(1)}" r="3" fill="#e879f9" />`);
-            }
-          }
+      }
+      if (showPatterns && tfPatterns?.primaryType === "insideBar" && tfPatterns.insideBar) {
+        const ib = tfPatterns.insideBar;
+        const x = chart.timeScale().logicalToCoordinate(findNearestBarIdx(ib.time));
+        const y = candleSeries.priceToCoordinate(ib.high);
+        if (x != null && y != null) {
+          svgParts.push(`
+            <circle cx="${x.toFixed(1)}" cy="${(y - 12).toFixed(1)}" r="4" fill="#e879f9" />
+            <text x="${x.toFixed(1)}" y="${(y - 22).toFixed(1)}" text-anchor="middle" fill="#e879f9" font-size="10" font-weight="800" font-family="-apple-system, Segoe UI, sans-serif">Inside Bar</text>
+          `);
         }
       }
 
@@ -7049,9 +7046,9 @@
       : state.radarResults;
 
     if (patFilter === "CUP") {
-      filtered = filtered.filter((r) => Boolean(r.patterns?.cupHandle));
+      filtered = filtered.filter((r) => r.patterns?.primaryType === "cup");
     } else if (patFilter === "FLAG") {
-      filtered = filtered.filter((r) => Boolean(r.patterns?.flagPattern));
+      filtered = filtered.filter((r) => r.patterns?.primaryType === "flag");
     } else if (patFilter === "VCP") {
       filtered = filtered.filter((r) => Boolean(r.vcp?.detected));
     } else if (patFilter === "VDU") {
