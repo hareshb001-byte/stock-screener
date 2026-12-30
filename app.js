@@ -918,6 +918,31 @@
     return ((cur - past) / past) * 100;
   }
 
+  // v193 ek hi RS hisaab: saare scan stock ki tulna, 1-99 percentile.
+  // Shaam wala script bhi yahi rsRaw + percentile use karta hai.
+  function applyRsPercentile(results) {
+    const rows = (results || []).filter((r) => r && r.rs && Number.isFinite(r.rs.rsRaw));
+    if (rows.length < 100) return;
+    const ordered = [...rows].sort((a, b) => a.rs.rsRaw - b.rs.rsRaw);
+    ordered.forEach((r, i) => {
+      const rank = Math.max(1, Math.min(99, Math.round(((i + 1) / ordered.length) * 99)));
+      const wasCounted = r._rsTtCounted ?? ((r.rs.rsScore ?? 0) >= 70);
+      const nowCounted = rank >= 70;
+      if (typeof r.passedCount === "number" && wasCounted !== nowCounted) {
+        r.passedCount = Math.max(0, Math.min(8, r.passedCount + (nowCounted ? 1 : -1)));
+      }
+      r._rsTtCounted = nowCounted;
+      r.rs = { ...r.rs, rsScore: rank, rsPercentile: true };
+    });
+  }
+  function rsRankFor(symbol, fallback) {
+    const sym = String(symbol || "").replace(".NS", "");
+    const hit = (state.radarResults || []).find((r) => String(r.symbol || "").replace(".NS", "") === sym);
+    if (hit?.rs?.rsPercentile) return hit.rs.rsScore;
+    const saved = (typeof stage2BaseStocks !== "undefined" ? stage2BaseStocks : []).find((s) => s.s === sym);
+    return saved?.rs ?? fallback ?? null;
+  }
+
   function getBenchmarkForStock(metaOrRow) {
     const rawCap = String(
       metaOrRow?.capSegment ||
@@ -1000,9 +1025,8 @@
     const maxRs = Math.max(...win.map((x) => x.value));
     const curRs = rsLine[rsLine.length - 1].value;
     const rsNewHigh = curRs >= maxRs * 0.995;
-    const rsScore = typeof fallbackRs?.rsScore === "number"
-      ? Math.max(1, Math.min(99, Math.round(fallbackRs.rsScore + Math.max(-12, Math.min(12, excess12M * 0.25)))))
-      : Math.max(1, Math.min(99, Math.round(50 + excess12M * 0.8)));
+    // v193: RS Rank sirf percentile wala; benchmark badalne se number nahi badlega.
+    const rsScore = typeof fallbackRs?.rsScore === "number" ? fallbackRs.rsScore : null;
 
     return { rsLine, excess12M, rsScore, rsNewHigh };
   }
@@ -1492,6 +1516,7 @@
   }
 
   function buildLimitedMinerviniBuyList(results, sectors = []) {
+    applyRsPercentile(results);
     const sourceList = Array.isArray(results) && results.length ? results : [];
     if (!sourceList.length) return [];
 
@@ -1517,6 +1542,7 @@
 
         const riskPct = Number((((pivot - stop) / pivot) * 100).toFixed(1));
         const extFromPivotPct = Number((((close - pivot) / pivot) * 100).toFixed(1));
+        if (extFromPivotPct < -3 || extFromPivotPct > 5) return null; // v193 Elite: pivot paas wala hi
 
         const bench = getBenchmarkForStock(r.metaExtra || r);
         const rsBenchmark = bench.label;
@@ -1559,13 +1585,14 @@
           priorTrendScore: passed != null ? Math.round((passed / 8) * 100) : null,
           tightnessScore: metrics.tightnessScore,
           riskPct,
-          buyZoneText: `₹${pivot.toFixed(1)} – ₹${(pivot * 1.04).toFixed(1)}`,
+          buyZoneText: `₹${pivot.toFixed(1)} – ₹${(pivot * 1.05).toFixed(1)}`,
           stopText: `₹${stop.toFixed(1)}`,
           buyAction,
           whyReason: `${sectorRank ? `Sec #${sectorRank} (${sectorQuadrant})` : sectorQuadrant} · RS Rank ${rsScore ?? "--"} · Ext ${extFromPivotPct >= 0 ? "+" : ""}${extFromPivotPct}%`,
           _rankScore: rankScore, _r: r, _extPct: extFromPivotPct
         };
       })
+      .filter(Boolean)
       .sort((a, b) => b._rankScore - a._rankScore);
 
     // v178 Minervini Elite: setup ka naam + ek line wajah, sirf top 6 par
@@ -1734,7 +1761,7 @@
       const status = inWbFilter && st.wb ? ("WEEKLY BASE · " + String(st.wbStatus || "").toUpperCase())
         : fh ? ("FII ▲ +" + fh.fiiChg.toFixed(2))
         : inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
-        : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "🔥 BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
+        : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
       const tone = (inWbFilter && st.wb && st.wbStatus !== "Ban raha hai") || fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
       <div class="bp-stock-wrap">
@@ -1742,7 +1769,7 @@
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${inWbFilter && st.wb ? ` · ${st.wbWeeks} hafte base ₹${Number(st.wbLo).toLocaleString("en-IN")}–₹${Number(st.wbHi).toLocaleString("en-IN")} · ${st.wbDist >= 0 ? "+" : ""}${st.wbDist}% · RS ${st.rs ?? "--"}` : inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${inWbFilter && st.wb ? ` · ${st.wbWeeks} hafte base ₹${Number(st.wbLo).toLocaleString("en-IN")}–₹${Number(st.wbHi).toLocaleString("en-IN")} · ${st.wbDist >= 0 ? "+" : ""}${st.wbDist}% · RS ${st.rs ?? "--"}` : inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · ${st.stage === 2 ? "Stage 2" : st.stage ? "Stage " + st.stage + " (watch)" : "Stage --"} · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1811,7 +1838,7 @@
     const hasMinervini = stocks.some((s) => s.tt != null);
     const filters = [
       ["all", "Sab", (s) => !s.ipoOnly],
-      ["top20", "🏆 Daily Top 20", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
+      ["top20", "Daily Top 20", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["sepa", "SEPA Qualified", (s) => s.stage === 2 && s.tt >= 7 && s.rs >= 70],
       ["tt8", "Trend Template 8/8", (s) => s.tt === 8],
       ["vcp", "VCP Ready", (s) => s.vcp && s.tt >= 7],
@@ -1891,12 +1918,24 @@
       }
       if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "weeklybase" ? "Abhi koi Weekly Base setup criteria par nahi hai — scan pura hone par yahan asli weekly base wale stock aayenge." : key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
     };
-    chipBar.innerHTML = filters.map(([k, label, fn]) =>
-      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" && k !== "fiibadha" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`).join("");
-    chipBar.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
+    // v193 simple: main 6 chip, baki "Aur" ke andar.
+    const MAIN_CHIPS = ["all", "top20", "vcptight", "weeklybase", "mothertight", "fiibadha"];
+    const chipHtml = ([k, label, fn]) =>
+      `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" && k !== "fiibadha" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`;
+    const showAllChips = state._stage2AllChips || MAIN_CHIPS.includes(state.stage2Filter || "all") === false;
+    chipBar.innerHTML = filters.filter(([k]) => showAllChips || MAIN_CHIPS.includes(k)).map(chipHtml).join("")
+      + (showAllChips ? "" : `<button type="button" data-more-chips="1" class="chip-btn">Aur ▾</button>`);
+    chipBar.querySelectorAll("button[data-filter]").forEach((b) => b.addEventListener("click", () => applyFilter(b.dataset.filter)));
+    chipBar.querySelector("[data-more-chips]")?.addEventListener("click", () => {
+      state._stage2AllChips = true; paintStage2(stage2BaseStocks, stage2BaseLabel, { restore: true });
+    });
     applyFilter(state.stage2Filter || "all");
   }
 
+  // v193 chart+Verdict pehle, baki card band — tap se khulta hai
+  ["fivePillarCard", "bullopediaAnalysisCard"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", (e) => e.currentTarget.classList.toggle("bp-open"));
+  });
   document.getElementById("toggleStage2Btn")?.addEventListener("click", (e) => {
     const list = document.getElementById("stage2List");
     const filters = document.getElementById("stage2Filters");
@@ -1954,6 +1993,7 @@
   async function computeStage2FromRadar() {
     const results = (state.radarResults || []).filter((r) => Array.isArray(r._bars) && r._bars.length >= 200);
     if (results.length < 1000) return;
+    applyRsPercentile(state.radarResults);
     const mcap = new Map();
     try {
       const symbols = results.map((r) => r.metaExtra?.symbol || r.symbol);
@@ -2167,6 +2207,7 @@
   }
 
   function computeIpoBaseFromRadar() {
+    applyRsPercentile(state.radarResults);
     const results = state.radarResults || [];
     if (results.length < 100) return;
     const sig = results.length + "|" + state.radarScanStatus + "|" + (state.nseLive?.updatedAt || "");
@@ -4816,7 +4857,7 @@
     trendEl.textContent = `${a.passedCount} / 8`;
     trendEl.style.color = a.allTrendPass ? "var(--green)" : a.passedCount >= 6 ? "var(--amber)" : "var(--red)";
 
-    const rsRank = a.rs?.rsScore ?? null;
+    const rsRank = rsRankFor(a.symbol, a.rs?.rsScore ?? null);
     const rsEl = document.getElementById("heroRsScore");
     rsEl.textContent = rsRank != null ? `${rsRank} / 99` : "N/A";
     rsEl.style.color = rsRank >= 80 ? "var(--green)" : rsRank >= 70 ? "var(--accent)" : "var(--amber)";

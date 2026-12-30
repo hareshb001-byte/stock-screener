@@ -168,13 +168,18 @@
     const weightedExcess = horizons.length
       ? horizons.reduce((sum, [w, r]) => sum + w * r.excess, 0) / horizons.reduce((sum, [w]) => sum + w, 0)
       : ret(lastIdx).excess;
-    // Map excess return vs Nifty 50 to an intuitive 1..99 RS proxy score:
-    // 0% excess ~ 55, +20% ~ 78, +40% ~ 90, +70% ~ 97, -20% ~ 32
+    // v193: asli RS Rank = percentile. rsRaw wahi weighted return hai jo
+    // shaam wala script (make-stage2.py / make-study-examples.py) use karta
+    // hai: 0.4*3M + 0.2*6M + 0.2*9M + 0.2*12M. Phone scan saare stock
+    // ki tulna karke rsScore ko 1-99 percentile bana deta hai; akela stock
+    // khule toh ye formula sirf fallback hai.
+    const rsRaw = 0.4 * r3.sRet + 0.2 * r6.sRet + 0.2 * r9.sRet + 0.2 * r12.sRet;
     let rsScore = Math.round(55 + weightedExcess * 0.85);
     rsScore = Math.max(1, Math.min(99, rsScore));
 
     return {
       rsScore,
+      rsRaw,
       rsLine,
       rsNewHigh,
       rs3MNewHigh,
