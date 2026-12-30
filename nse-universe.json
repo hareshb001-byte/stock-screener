@@ -914,6 +914,16 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Ags Transact Technologies Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "AGSTRA.NS",
+   "series": "EQ",
+   "listingDate": "2022-01-31",
+   "ticker": "AGSTRA"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Anlon Healthcare Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "AHCL.NS",
@@ -1522,6 +1532,16 @@
    "ticker": "ANJALILAB"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Ankit Metal & Power Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ANKITMETAL.NS",
+   "series": "EQ",
+   "listingDate": "2013-03-14",
+   "ticker": "ANKITMETAL"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Anmol India Limited",
@@ -1550,6 +1570,16 @@
    "series": "EQ",
    "listingDate": "2026-09-02",
    "ticker": "ANNU"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Ansal Properties & Infrastructure Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ANSALAPI.NS",
+   "series": "EQ",
+   "listingDate": "2006-01-27",
+   "ticker": "ANSALAPI"
   },
   {
    "isIpo": true,
@@ -1834,6 +1864,16 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Arcotech Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ARCOTECH.NS",
+   "series": "EQ",
+   "listingDate": "2014-04-16",
+   "ticker": "ARCOTECH"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Ardee Industries Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "ARDEE.NS",
@@ -1980,6 +2020,16 @@
    "series": "EQ",
    "listingDate": "2015-05-21",
    "ticker": "ARROWGREEN"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Arshiya Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ARSHIYA.NS",
+   "series": "EQ",
+   "listingDate": "2009-12-14",
+   "ticker": "ARSHIYA"
   },
   {
    "isIpo": true,
@@ -2320,6 +2370,16 @@
    "series": "EQ",
    "listingDate": "2001-05-04",
    "ticker": "ASTRAZEN"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Astron Paper & Board Mill Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ASTRON.NS",
+   "series": "EQ",
+   "listingDate": "2017-12-29",
+   "ticker": "ASTRON"
   },
   {
    "isIpo": false,
@@ -4282,6 +4342,16 @@
    "ticker": "CALSOFT"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Camlin Fine Sciences Limited-Re",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "CAMLIN-RE1.NS",
+   "series": "EQ",
+   "listingDate": "2026-12-28",
+   "ticker": "CAMLIN-RE1"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Camlin Fine Sciences Limited",
@@ -5384,6 +5454,16 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Cressanda Railway Solutions Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "CRSL.NS",
+   "series": "EQ",
+   "listingDate": "2026-08-17",
+   "ticker": "CRSL"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Crystal Crop Protection Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "CRYSTALCP.NS",
@@ -6030,6 +6110,16 @@
    "series": "EQ",
    "listingDate": "2011-06-29",
    "ticker": "DHANUKA"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Dharan Infra-Epc Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "DHARAN.NS",
+   "series": "EQ",
+   "listingDate": "2018-04-02",
+   "ticker": "DHARAN"
   },
   {
    "isIpo": false,
@@ -7474,6 +7564,26 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Future Enterprises Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "FEL.NS",
+   "series": "EQ",
+   "listingDate": "2001-11-05",
+   "ticker": "FEL"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Future Enterprises Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "FELDVR.NS",
+   "series": "EQ",
+   "listingDate": "2009-02-13",
+   "ticker": "FELDVR"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Fermenta Biotech Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "FERMENTA.NS",
@@ -7630,6 +7740,16 @@
    "series": "BE",
    "listingDate": "2011-10-19",
    "ticker": "FLEXITUFF"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Future Lifestyle Fashions Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "FLFL.NS",
+   "series": "EQ",
+   "listingDate": "2013-10-01",
+   "ticker": "FLFL"
   },
   {
    "isIpo": false,
@@ -8070,6 +8190,16 @@
    "series": "EQ",
    "listingDate": "2003-01-23",
    "ticker": "GENESYS"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Gensol Engineering Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "GENSOL.NS",
+   "series": "EQ",
+   "listingDate": "2023-07-03",
+   "ticker": "GENSOL"
   },
   {
    "isIpo": false,
@@ -8600,6 +8730,16 @@
    "series": "EQ",
    "listingDate": "2016-03-11",
    "ticker": "GOKULAGRO"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Golden Tobacco Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "GOLDENTOBC.NS",
+   "series": "EQ",
+   "listingDate": "1995-02-08",
+   "ticker": "GOLDENTOBC"
   },
   {
    "isIpo": false,
@@ -9192,6 +9332,16 @@
    "ticker": "HALEOSLABS"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Hampton Sky Realty Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "HAMPTON.NS",
+   "series": "EQ",
+   "listingDate": "2026-08-17",
+   "ticker": "HAMPTON"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Happiest Minds Technologies Limited",
@@ -9440,6 +9590,16 @@
    "series": "EQ",
    "listingDate": "2026-10-21",
    "ticker": "HDFIRE"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Housing Development And Infrastructure Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "HDIL.NS",
+   "series": "EQ",
+   "listingDate": "2007-07-24",
+   "ticker": "HDIL"
   },
   {
    "isIpo": false,
@@ -9850,6 +10010,16 @@
    "series": "EQ",
    "listingDate": "2023-07-04",
    "ticker": "HMAAGRO"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Hmt Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "HMT.NS",
+   "series": "EQ",
+   "listingDate": "2003-08-29",
+   "ticker": "HMT"
   },
   {
    "isIpo": false,
@@ -10352,6 +10522,26 @@
    "ticker": "IKS"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Il&Fs Engineering And Construction Company Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "IL&FSENGG.NS",
+   "series": "EQ",
+   "listingDate": "2007-10-25",
+   "ticker": "IL&FSENGG"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Il&Fs Transportation Networks Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "IL&FSTRANS.NS",
+   "series": "EQ",
+   "listingDate": "2010-03-30",
+   "ticker": "IL&FSTRANS"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Imagicaaworld Entertainment Limited",
@@ -10380,6 +10570,16 @@
    "series": "EQ",
    "listingDate": "2005-10-07",
    "ticker": "IMPAL"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Impex Ferro Tech Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "IMPEXFERRO.NS",
+   "series": "EQ",
+   "listingDate": "2005-02-03",
+   "ticker": "IMPEXFERRO"
   },
   {
    "isIpo": true,
@@ -12212,6 +12412,16 @@
    "ticker": "KAYNES"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Krishna Buildspace Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "KBUILD.NS",
+   "series": "EQ",
+   "listingDate": "2026-12-30",
+   "ticker": "KBUILD"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "KCP Limited",
@@ -12862,6 +13072,16 @@
    "ticker": "KRISHNADEF"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Krishna Gvk Luxury Hotels Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "KRISHNAGVK.NS",
+   "series": "EQ",
+   "listingDate": "2000-12-20",
+   "ticker": "KRISHNAGVK"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Kriti Industries (India) Limited",
@@ -13090,6 +13310,16 @@
    "series": "EQ",
    "listingDate": "2026-04-20",
    "ticker": "LAHOTIOV"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Lakshmi Precision Screws Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "LAKPRE.NS",
+   "series": "EQ",
+   "listingDate": "2006-09-26",
+   "ticker": "LAKPRE"
   },
   {
    "isIpo": true,
@@ -14634,6 +14864,16 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Mep Infrastructure Developers Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "MEP.NS",
+   "series": "EQ",
+   "listingDate": "2015-05-06",
+   "ticker": "MEP"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Mercantile Ventures Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "MERCANTILE.NS",
@@ -14860,6 +15100,16 @@
    "series": "EQ",
    "listingDate": "2026-11-25",
    "ticker": "MITSU"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Mittal Life Style Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "MITTAL.NS",
+   "series": "EQ",
+   "listingDate": "2020-04-29",
+   "ticker": "MITTAL"
   },
   {
    "isIpo": true,
@@ -15150,6 +15400,16 @@
    "series": "BE",
    "listingDate": "2023-04-10",
    "ticker": "MONTEIL"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Morarjee Textiles Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "MORARJEE.NS",
+   "series": "EQ",
+   "listingDate": "2012-09-14",
+   "ticker": "MORARJEE"
   },
   {
    "isIpo": false,
@@ -16912,6 +17172,16 @@
    "ticker": "ORKLAINDIA"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Ortel Communications Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "ORTEL.NS",
+   "series": "EQ",
+   "listingDate": "2015-03-19",
+   "ticker": "ORTEL"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "ORTIN GLOBAL LIMITED",
@@ -16920,6 +17190,16 @@
    "series": "BE",
    "listingDate": "2021-03-30",
    "ticker": "ORTINGLOBE"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Osia Hyper Retail Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "OSIAHYPER.NS",
+   "series": "EQ",
+   "listingDate": "2022-12-01",
+   "ticker": "OSIAHYPER"
   },
   {
    "isIpo": false,
@@ -17200,6 +17480,16 @@
    "series": "EQ",
    "listingDate": "2026-08-17",
    "ticker": "PARNAXLAB"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Parsvnath Developers Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "PARSVNATH.NS",
+   "series": "EQ",
+   "listingDate": "2006-11-30",
+   "ticker": "PARSVNATH"
   },
   {
    "isIpo": true,
@@ -18582,6 +18872,16 @@
    "ticker": "RAJCC"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Rajesh Exports Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "RAJESHEXPO.NS",
+   "series": "EQ",
+   "listingDate": "2000-02-09",
+   "ticker": "RAJESHEXPO"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Rajnandini Metal Limited",
@@ -19110,6 +19410,16 @@
    "series": "EQ",
    "listingDate": "2025-09-26",
    "ticker": "RHETAN"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Reliance Home Finance Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "RHFL.NS",
+   "series": "EQ",
+   "listingDate": "2017-09-22",
+   "ticker": "RHFL"
   },
   {
    "isIpo": false,
@@ -20062,6 +20372,16 @@
    "ticker": "SANSTAR"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Sanwaria Consumer Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SANWARIA.NS",
+   "series": "EQ",
+   "listingDate": "2006-03-27",
+   "ticker": "SANWARIA"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Sapphire Foods India Limited",
@@ -20352,6 +20672,16 @@
    "ticker": "SDBL"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Sagar Defence Engineering Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SDE.NS",
+   "series": "EQ",
+   "listingDate": "2026-12-30",
+   "ticker": "SDE"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Seamec Limited",
@@ -20500,6 +20830,16 @@
    "series": "EQ",
    "listingDate": "2025-01-13",
    "ticker": "SETL"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Setubandhan Infrastructure Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SETUINFRA.NS",
+   "series": "EQ",
+   "listingDate": "2011-10-04",
+   "ticker": "SETUINFRA"
   },
   {
    "isIpo": false,
@@ -21012,6 +21352,16 @@
    "ticker": "SHREERAMA"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Shrenik Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SHRENIK.NS",
+   "series": "EQ",
+   "listingDate": "2019-08-02",
+   "ticker": "SHRENIK"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Shreyans Industries Limited",
@@ -21292,6 +21642,16 @@
    "ticker": "SILVERTUC"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Simbhaoli Sugars Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SIMBHALS.NS",
+   "series": "EQ",
+   "listingDate": "2016-03-14",
+   "ticker": "SIMBHALS"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Simplex Infrastructures Limited",
@@ -21370,6 +21730,16 @@
    "series": "EQ",
    "listingDate": "2017-08-10",
    "ticker": "SIS"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Siti Networks Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SITINET.NS",
+   "series": "EQ",
+   "listingDate": "2007-01-10",
+   "ticker": "SITINET"
   },
   {
    "isIpo": false,
@@ -22512,6 +22882,16 @@
    "ticker": "SUPRAJIT"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Supreet Chemicals Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SUPREET.NS",
+   "series": "EQ",
+   "listingDate": "2026-12-30",
+   "ticker": "SUPREET"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Supreme Holdings & Hospitality (India) Limited",
@@ -22520,6 +22900,16 @@
    "series": "EQ",
    "listingDate": "2025-02-03",
    "ticker": "SUPREME"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Supreme Engineering Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "SUPREMEENG.NS",
+   "series": "EQ",
+   "listingDate": "2020-12-04",
+   "ticker": "SUPREMEENG"
   },
   {
    "isIpo": false,
@@ -23210,6 +23600,16 @@
    "series": "EQ",
    "listingDate": "2002-01-21",
    "ticker": "TCI"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Tci Express Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "TCIEXG.NS",
+   "series": "EQ",
+   "listingDate": "2016-12-15",
+   "ticker": "TCIEXG"
   },
   {
    "isIpo": false,
@@ -25424,6 +25824,16 @@
   {
    "isIpo": true,
    "sector": "NSE Equity",
+   "name": "Vivimed Labs Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "VIVIMEDLAB.NS",
+   "series": "EQ",
+   "listingDate": "2005-08-17",
+   "ticker": "VIVIMEDLAB"
+  },
+  {
+   "isIpo": true,
+   "sector": "NSE Equity",
    "name": "Vivo Bio Tech Limited",
    "capSegment": "Small / Micro Cap",
    "symbol": "VIVOBIOT.NS",
@@ -26312,5 +26722,5 @@
    "ticker": "ZYDUSWELL"
   }
  ],
- "total": 2631
+ "total": 2672
 }

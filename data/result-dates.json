@@ -1,6 +1,6 @@
 {
- "updated": "29 Dec 2026",
- "source": "NSE event calendar (board meeting intimation, CSV mirror)",
+ "updated": "30 Dec 2026",
+ "source": "NSE event calendar (board meeting intimation)",
  "note": "Board meeting date jisme financial results consider honge, company ki exchange intimation se. Date badal sakti hai. Jis stock ki pakki date nahi, woh yahan hai hi nahi.",
  "results": {
   "ADANIENSOL": {
@@ -21,6 +21,10 @@
   },
   "ARE&M": {
    "date": "2027-02-05",
+   "purpose": "Financial Results"
+  },
+  "ATGL": {
+   "date": "2027-01-19",
    "purpose": "Financial Results"
   },
   "ATUL": {
@@ -171,6 +175,10 @@
    "date": "2027-02-01",
    "purpose": "Financial Results/Other business matters"
   },
+  "J&KBANK": {
+   "date": "2027-01-22",
+   "purpose": "Financial Results"
+  },
   "JKCEMENT": {
    "date": "2027-01-16",
    "purpose": "Financial Results/Other business matters"
@@ -287,12 +295,20 @@
    "date": "2027-01-07",
    "purpose": "Financial Results"
   },
+  "RAIN": {
+   "date": "2027-02-26",
+   "purpose": "Financial Results"
+  },
   "SBFC": {
    "date": "2027-01-23",
    "purpose": "Financial Results"
   },
   "SHREDIGCEM": {
    "date": "2027-01-27",
+   "purpose": "Financial Results"
+  },
+  "SMLMAH": {
+   "date": "2027-01-19",
    "purpose": "Financial Results"
   },
   "SRGHFL": {
