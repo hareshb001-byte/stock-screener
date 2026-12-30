@@ -1,6 +1,6 @@
 {
  "updated": "30 Dec 2026",
- "source": "NSE event calendar (board meeting intimation)",
+ "source": "NSE event calendar (board meeting intimation, CSV mirror)",
  "note": "Board meeting date jisme financial results consider honge, company ki exchange intimation se. Date badal sakti hai. Jis stock ki pakki date nahi, woh yahan hai hi nahi.",
  "results": {
   "ADANIENSOL": {
@@ -297,6 +297,14 @@
   },
   "RAIN": {
    "date": "2027-02-26",
+   "purpose": "Financial Results"
+  },
+  "RANEHOLDIN": {
+   "date": "2027-02-12",
+   "purpose": "Financial Results"
+  },
+  "RML": {
+   "date": "2027-01-25",
    "purpose": "Financial Results"
   },
   "SBFC": {

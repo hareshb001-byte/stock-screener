@@ -2,7 +2,7 @@
  "coverage": {
   "catalystChecked": 275,
   "catalystFound": 273,
-  "holdingFound": 0,
+  "holdingFound": 275,
   "symbolsTried": 275,
   "totalStocksInFile": 386
  },
@@ -8255,7 +8255,21 @@
     "type": "Results",
     "url": "https://nsearchives.nseindia.in/corporate/SSWL_17122026123444_ReplytoNSESignedreadable.pdf"
    },
-   "catalystChecked": "2026-12-30"
+   "catalystChecked": "2026-12-30",
+   "dii": {
+    "latest": 1.37,
+    "latestQ": "Sep 2026",
+    "prev": 3.15,
+    "prevQ": "Jun 2026"
+   },
+   "fii": {
+    "latest": 8.37,
+    "latestQ": "Sep 2026",
+    "prev": 8.6,
+    "prevQ": "Jun 2026"
+   },
+   "holdingAsOf": "2026-12-30",
+   "holdingSource": "Screener.in (exchange shareholding filing)"
   },
   "STARHEALTH": {
    "catalyst": {
