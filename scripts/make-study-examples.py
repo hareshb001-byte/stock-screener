@@ -35,6 +35,10 @@ last_date = ""
 for path in sorted(glob.glob(os.path.join(ROOT, "data/shards/shard_*.json"))):
     shard = json.load(open(path, encoding="utf-8-sig"))
     for sym, bars in shard.items():
+        if len(bars) > 200:  # aadhi candle hatao, hisaab saaf rahe
+            _v = [b[5] or 0 for b in bars[-51:-1]]
+            if bars[-1][2] == bars[-1][3] and _v and (bars[-1][5] or 0) < 0.05 * (sum(_v) / len(_v)):
+                bars = bars[:-1]
         if len(bars) < 200:
             continue
         closes = [b[4] for b in bars]; highs = [b[2] for b in bars]
@@ -95,28 +99,32 @@ def pick(pool, key, used):
 
 used = set()
 examples = {}
+def pick_gate(pool, key, used, fallback):
+    return pick(pool, key, used) or pick(fallback, key, used)
 examples["top"] = pick([s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70],
                        lambda s: s["score"], used)
-examples["vcp"] = pick([s for s in stocks if s["tight"] and s["tt"] >= 7 and -8 <= s["dist"] <= 2],
+examples["vcp"] = pick([s for s in stocks if s["stage"] == 2 and s["tight"] and s["tt"] >= 7 and s["rs"] >= 70 and -8 <= s["dist"] <= 2],
                        lambda s: (s["rs"] - s["range5"] * 4), used)
 examples["rs"] = pick([s for s in stocks if s["rs"] >= 95 and s["tt"] >= 7],
                       lambda s: s["rs"] * 10 + s["score"], used)
-examples["volume"] = pick([s for s in stocks if s["tt"] >= 7 and s["dry"] is not None and s["dry"] <= 0.7
+examples["volume"] = pick([s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70 and s["dry"] is not None and s["dry"] <= 0.7
                            and -8 <= s["dist"] <= 2], lambda s: s["rs"] - s["dry"] * 30, used)
-examples["linear"] = pick([s for s in stocks if s["tt"] >= 7 and s["range15"] <= 10 and s["dist"] >= -6
+examples["linear"] = pick([s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70 and s["range15"] <= 10 and s["dist"] >= -6
                            and s["upmove"] >= 15], lambda s: s["rs"] - s["range15"] * 3, used)
-examples["ep"] = pick([s for s in stocks if s["gap"] >= 3 and s["p"] >= 4 and (s["vol"] or 0) >= 1.8],
-                      lambda s: s["p"] + (s["vol"] or 0) * 2, used)
+examples["ep"] = pick_gate([s for s in stocks if s["stage"] == 2 and s["tt"] >= 6 and s["gap"] >= 3 and s["p"] >= 4 and (s["vol"] or 0) >= 1.8],
+                      lambda s: s["p"] + (s["vol"] or 0) * 2, used,
+                      [s for s in stocks if s["stage"] == 2 and s["tt"] >= 6 and s["gap"] >= 2 and s["p"] >= 3 and (s["vol"] or 0) >= 1.5])
 examples["leader"] = pick([s for s in stocks if s["rs"] >= 90 and s["tt"] >= 8],
                           lambda s: s["score"], used)
-examples["shakeout"] = pick([s for s in stocks if s["shake"] >= 9 and s["dist"] >= -12 and s["tt"] >= 6 and s["rs"] >= 65],
+examples["shakeout"] = pick([s for s in stocks if s["stage"] == 2 and s["shake"] >= 9 and s["dist"] >= -12 and s["tt"] >= 7 and s["rs"] >= 70],
                             lambda s: s["shake"] + s["rs"] * 0.2, used)
-examples["mother"] = pick([s for s in stocks if s["mother"] >= 5 and s["tt"] >= 7 and -7 <= s["dist"] <= 3],
+examples["mother"] = pick([s for s in stocks if s["stage"] == 2 and s["mother"] >= 5 and s["tt"] >= 7 and s["rs"] >= 70 and s["dry"] is not None and s["dry"] <= 0.8 and -7 <= s["dist"] <= 3],
                           lambda s: s["mother"] * 3 + s["rs"] * 0.2, used)
-examples["supply"] = pick([s for s in stocks if s["tt"] >= 7 and s["rs"] >= 80 and -4 <= s["supply"] <= 1.5],
+examples["supply"] = pick([s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70 and s["rs"] >= 80 and -4 <= s["supply"] <= 1.5],
                           lambda s: s["rs"] - abs(s["supply"]) * 5, used)
-examples["volseq"] = pick([s for s in stocks if s["tt"] >= 7 and s["dry"] is not None and s["dry"] <= 1.1
-                           and (s["vol"] or 0) >= 1.3 and s["p"] > 0], lambda s: s["volseq"] * 10 + s["rs"] * 0.2, used)
+examples["volseq"] = pick_gate([s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70 and s["dry"] is not None and s["dry"] <= 1.1
+                           and (s["vol"] or 0) >= 1.3 and s["p"] > 0], lambda s: s["volseq"] * 10 + s["rs"] * 0.2, used,
+                           [s for s in stocks if s["stage"] == 2 and s["tt"] >= 7 and s["rs"] >= 70 and (s["vol"] or 0) >= 1.3 and s["p"] > 0])
 examples["weak"] = pick([s for s in stocks if s["rs"] <= 40 and s["c"] < s["s50"]],
                         lambda s: -s["rs"], used)
 

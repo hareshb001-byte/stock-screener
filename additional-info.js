@@ -150,7 +150,7 @@
     }
 
     var c = entry.catalyst;
-    if (c && c.title) {
+    if (c && c.title && c.type !== "Results") { // v193 aam result filing catalyst nahi
       var tagCls = /negative/i.test(c.tag || "") ? "addinfo-tag-neg"
         : /neutral/i.test(c.tag || "") ? "addinfo-tag-neu" : "addinfo-tag-pos";
       var cat = '<div class="addinfo-block"><div class="addinfo-head">Main Catalyst' +

@@ -322,15 +322,16 @@ def fetch_catalyst(symbol, today):
             continue
         if when < today - timedelta(days=90) or when > today:
             continue
-        # Order/Deal/Expansion ko Results se upar rakho agar date paas ho:
-        # sabse taaza pakki filing hi main catalyst hai.
+        # v193: asli khabar (Order/Deal/Expansion/Regulatory) hamesha
+        # aam Results filing se upar; Results sirf tab jab aur kuch na ho.
         cand = {"title": cls[2], "date": when.isoformat(),
                 "source": "NSE corporate announcement",
                 "tag": cls[1], "type": cls[0],
                 "url": r.get("attchmntFile") or ""}
-        if best is None or cand["date"] > best["date"]:
-            best = cand
-    return best, True
+        rank = 0 if cand["type"] == "Results" else 1
+        if best is None or (rank, cand["date"]) > (best[0], best[1]["date"]):
+            best = (rank, cand)
+    return (best[1] if best else None), True
 
 
 def main():

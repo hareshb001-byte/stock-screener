@@ -4000,3 +4000,23 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 .bp186-note{color:#8a8f98;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 @media (max-height:760px){.bp186-inner{width:min(100vw,348px)}.bp186-stage{height:96px}}
 @media (prefers-reduced-motion:reduce){.bp186-c,.bp186-pivot,.bp186-pivot-t,.bp186-arrow,.bp186-arrowhead,.bp186-final{opacity:1!important}.bp186-p4{opacity:1!important}}
+
+/* v193 beautiful simple: ek line market bar, hero chhota, row saaf */
+.index-strip{padding:8px 12px!important;margin:8px 0!important}
+.market-gate{padding:8px 12px!important;font-size:13px!important}
+.market-breadth{padding:8px 12px!important}
+.hero{padding:14px 4px 6px!important}
+.hero-headline{font-size:clamp(22px,6vw,34px)!important;line-height:1.15!important}
+.hero-sub{font-size:13px!important;margin-top:4px!important}
+.market-tape{padding:10px 12px!important}
+.bp-stock-row{padding:10px 12px!important;gap:10px!important}
+.elite-sym{font-size:15px!important}
+.elite-sub{font-size:11.5px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bp-conviction{font-size:14px!important}
+.bullopedia-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.bullopedia-tab-btn{white-space:nowrap}
+#stage2Filters{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+#stage2Filters .chip-btn{white-space:nowrap;flex:0 0 auto}
+
+#fivePillarCard,#bullopediaAnalysisCard{max-height:52px;overflow:hidden;cursor:pointer}
+#fivePillarCard.bp-open,#bullopediaAnalysisCard.bp-open{max-height:none;cursor:default}

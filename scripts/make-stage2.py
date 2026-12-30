@@ -29,7 +29,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "stage2.json")
 IST = timezone(timedelta(hours=5, minutes=30))
 
-CARRY = ["vcp", "tight", "buy", "stage", "base", "pocket",
+# v193: buy/stage/base/pocket stale carry nahi — yahi fresh bante hain,
+# phone scan wala hi hisaab. Gehri cheez (VCP/Mother/Weekly) carry rahegi.
+CARRY = ["vcp", "tight",
          "mt", "mtScore", "mtStatus", "mtAge", "mtDist", "mtEntry",
          "mtStop", "mtRisk", "wb", "wbStatus", "wbWeeks", "wbLo",
          "wbHi", "wbDist", "wbRange", "wbScore"]
@@ -93,6 +95,11 @@ def main():
     for path in sorted(glob.glob(os.path.join(ROOT, "data/shards/shard_*.json"))):
         shard = json.load(open(path, encoding="utf-8-sig"))
         for sym, bars in shard.items():
+            # aadhi candle (flat OHLC, volume ~0) hisaab bigaadti hai — hatao
+            if isinstance(bars, list) and len(bars) > 200:
+                _v = [b[5] or 0 for b in bars[-51:-1]]
+                if bars[-1][2] == bars[-1][3] and _v and (bars[-1][5] or 0) < 0.05 * (sum(_v) / len(_v)):
+                    bars = bars[:-1]
             if not isinstance(bars, list) or len(bars) < 200:
                 continue
             closes = [b[4] for b in bars]
@@ -158,13 +165,23 @@ def main():
             "tt": tt,
             "rs": rs,
             "dist": dist,
-            "vol": round(vols[-1] / sma(vols, 50), 2) if sma(vols, 50) else None,
+            # vol 0 wali aakhri candle (no-trade) par pichli traded candle
+            "vol": round((vols[-1] or next((v for v in reversed(vols) if v), 0))
+                         / sma([v for v in vols if v][-50:], 50), 2)
+                   if sma([v for v in vols if v][-50:], 50) else None,
             "range5": round((max(highs[-5:]) - min(lows[-5:])) / close * 100, 1),
             "entry": entry,
             "sl": sl,
         }
         for k in CARRY:
             row[k] = old.get(k, DEFAULTS.get(k))
+        # Stage fresh: TT 7+ aur SMA order sahi = Stage 2, warna watch
+        row["stage"] = 2 if (tt >= 7 and close > s50 > s150 > s200) else (1 if close > s200 else 4)
+        row["base"] = old.get("base")
+        row["pocket"] = old.get("pocket", 0)
+        # Buy fresh, phone wala rule: pivot zone 0..+5%, volume 1.35x+
+        row["buy"] = bool(tt >= 7 and dist is not None and 0 <= dist <= 5
+                          and (row["vol"] or 0) >= 1.35)
         row["score"] = round(tt * 10 + (rs or 0)
                              + (15 if row["vcp"] else 0)
                              + (12 if row["mt"] else 0)

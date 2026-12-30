@@ -469,6 +469,9 @@
         break;
       }
       case 'sector-leaders':
+      case 'rs-leaders':
+      case 'watchlist':
+        // v193: Leaders / RS Leaders / High Conviction ek hi list thi — ab ek naam.
         titleEl.textContent = 'Leaders';
         contentEl.innerHTML = renderTable(state.stocks.filter((s) => !/LAGGING|WEAKENING/i.test(s.entryStatus)));
         break;
@@ -480,10 +483,6 @@
         break;
       case 'institutional':
         titleEl.textContent = 'Institutional Footprint';
-        contentEl.innerHTML = renderTable(state.stocks);
-        break;
-      case 'rs-leaders':
-        titleEl.textContent = 'RS Leaders';
         contentEl.innerHTML = renderTable(state.stocks);
         break;
       case 'tight-consolidation':
@@ -505,9 +504,8 @@
           state.stocks.filter((s) => s.entryStatus === 'BREAKOUT CONFIRMED')
         );
         break;
-      case 'watchlist':
       default:
-        titleEl.textContent = 'High-Conviction Watchlist';
+        titleEl.textContent = 'Leaders';
         contentEl.innerHTML = renderTable(state.stocks);
         break;
     }
