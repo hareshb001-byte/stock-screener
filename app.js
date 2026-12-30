@@ -485,13 +485,27 @@
     } else if (valueEl && bars?.length >= 2) {
       const last = bars[bars.length - 1];
       const prev = bars[bars.length - 2];
-      const diff = last.close - prev.close;
-      const pct = prev.close ? (diff / prev.close) * 100 : 0;
+      // v190: purani cached Nifty file (16 Dec par atki) par aaj ki candle
+      // jud jaye toh change 16 Dec se gin liya jata tha (-195 galat).
+      // Change sirf pichhle trading session se gino; gap ho toh NSE
+      // snapshot ke aakhri close se, woh bhi na mile toh change mat dikhao.
+      const prevSession = tradingSessionDateFor(shiftDateStr(last.time, -1));
+      let prevClose = prev.time === prevSession ? prev.close : null;
+      if (!(prevClose > 0) && nseNifty?.last > 0 && nseLiveSessionDate() === prevSession) {
+        prevClose = nseNifty.last;
+      }
+      const diff = prevClose > 0 ? last.close - prevClose : null;
+      const pct = prevClose > 0 ? (diff / prevClose) * 100 : 0;
       valueEl.textContent = last.close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       if (changeEl) {
-        const arrow = diff >= 0 ? "▲" : "▼";
-        changeEl.textContent = `${arrow} ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} (${diff >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
-        changeEl.className = `index-strip-change ${diff >= 0 ? "up" : "down"}`;
+        if (diff == null) {
+          changeEl.textContent = "--";
+          changeEl.className = "index-strip-change";
+        } else {
+          const arrow = diff >= 0 ? "▲" : "▼";
+          changeEl.textContent = `${arrow} ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} (${diff >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+          changeEl.className = `index-strip-change ${diff >= 0 ? "up" : "down"}`;
+        }
       }
     }
     const pill = document.getElementById("marketRegimePill");
@@ -2848,7 +2862,7 @@
     if (isStatic) {
       if (!refresh && cleanSym === "^NSEI") {
         try {
-          const snapRes = await fetch("./data/NSEI.json");
+          const snapRes = await fetch(`./data/NSEI.json?t=${Date.now()}`, { cache: "no-store" });
           if (snapRes.ok) {
             const snapJson = await snapRes.json();
             if (snapJson?.chart?.result?.[0]) {
@@ -2934,7 +2948,7 @@
       const trySavedChart = async () => {
         if (cleanSym === "^NSEI") {
           try {
-            const snapRes = await fetch("./data/NSEI.json");
+            const snapRes = await fetch(`./data/NSEI.json?t=${Date.now()}`, { cache: "no-store" });
             if (snapRes.ok) {
               const parsed = window.MinerviniEngine.parseYahooChart(await snapRes.json());
               if (parsed.bars.length >= 2) { parsed.dataSource = "GitHub Pages snapshot"; return parsed; }
