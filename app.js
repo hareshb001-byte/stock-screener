@@ -1135,23 +1135,33 @@
       LAURUSLABS: "Pharma", JBCHEPHARM: "Pharma", ABBOTINDIA: "Pharma", PFIZER: "Pharma",
       GLAXO: "Pharma", SANOFI: "Pharma", ERIS: "Pharma", AJANTPHARM: "Pharma",
       NATCOPHARM: "Pharma", GRANULES: "Pharma", WOCKPHARMA: "Pharma", BIOCON: "Pharma", SYNGENE: "Pharma",
-      APOLLOHOSP: "Hospitals", MAXHEALTH: "Hospitals", FORTIS: "Hospitals", NH: "Hospitals",
-      ASTERDM: "Hospitals", KIMS: "Hospitals", RAINBOW: "Hospitals", MEDANTA: "Hospitals",
-      SHALBY: "Hospitals", YATHARTH: "Hospitals", PARKHOSPS: "Hospitals"
+      APOLLOHOSP: "Hospitals & Diagnostics", MAXHEALTH: "Hospitals & Diagnostics", FORTIS: "Hospitals & Diagnostics", NH: "Hospitals & Diagnostics",
+      ASTERDM: "Hospitals & Diagnostics", KIMS: "Hospitals & Diagnostics", RAINBOW: "Hospitals & Diagnostics", MEDANTA: "Hospitals & Diagnostics",
+      SHALBY: "Hospitals & Diagnostics", YATHARTH: "Hospitals & Diagnostics", PARKHOSPS: "Hospitals & Diagnostics", LALPATHLAB: "Hospitals & Diagnostics", VIJAYA: "Hospitals & Diagnostics",
+      ACUTAAS: "Pharma", ANTHEM: "Pharma", CAPLIPOINT: "Pharma", COHANCE: "Pharma", CONCORDBIO: "Pharma",
+      EMCURE: "Pharma", GLAND: "Pharma", NEULANDLAB: "Pharma", ONESOURCE: "Pharma", PPLPHARMA: "Pharma",
+      RUBICON: "Pharma", SAILIFE: "Pharma", POLYMED: "Pharma"
     };
     if (THEME[sym]) return THEME[sym];
     const rawSec = r?.metaExtra?.sector || r?.sector || "";
     const cleaned = String(rawSec).split("·").pop().trim();
     if (cleaned && cleaned.toLowerCase() !== "nse equity" && cleaned.toLowerCase() !== "nse") {
       // NSE ke 22 macro sectors mein map karo
+      // v197: bade mile-jule bucket alag — Process ko Chemicals aur
+      // Manufacturing/Electronics ko Capital Goods me ghusane se garam
+      // sector ka hisaab bigadta tha. Health Tech = Pharma (dawai),
+      // Health Services = Hospitals & Diagnostics.
+      // Note: APOLLO = Apollo Micro Systems (Defence sahi hai),
+      // Apollo Tyres ka symbol APOLLOTYRE hai, woh Auto me hi hai.
       const NSE22 = {
-        "Process Industries": "Chemicals", "Producer Manufacturing": "Capital Goods",
+        "Process Industries": "Chemicals & Process", "Producer Manufacturing": "Manufacturing",
         "Finance": "Financial Services", "Non-Energy Minerals": "Metals & Mining",
         "Technology Services": "Information Technology", "Industrial Services": "Services",
-        "Health Technology": "Healthcare", "Health Services": "Healthcare",
+        "Health Technology": "Pharma", "Health Services": "Hospitals & Diagnostics",
+        "Healthcare": "Pharma",
         "Consumer Non-Durables": "Fast Moving Consumer Goods",
         "Commercial Services": "Services", "Distribution Services": "Services",
-        "Electronic Technology": "Capital Goods", "Transportation": "Services",
+        "Electronic Technology": "Electronics", "Transportation": "Services",
         "Retail Trade": "Consumer Services", "Energy Minerals": "Oil Gas & Consumable Fuels",
         "Communications": "Telecommunication", "Miscellaneous": "Diversified"
       };
@@ -2266,7 +2276,7 @@
     // aur overlap hatane ke liye halka dhakka lagta hai — quadrant ki
     // side kabhi nahi badalti, naam pura padha jata hai.
     const quadShort = (name) => {
-      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Construction": "Constr", "Telecommunication": "Telecom", "Metals & Mining": "Metals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty", "Defence": "Defence", "Pharma": "Pharma", "Hospitals": "Hospitals", "Railways": "Railways", "PSU Banks": "PSU Banks", "Power": "Power", "Chemicals": "Chemicals", "Services": "Services", "Utilities": "Utilities" };
+      const map = { "Fast Moving Consumer Goods": "FMCG", "Information Technology": "IT", "Automobile and Auto Components": "Auto", "Consumer Services": "Cons Svc", "Consumer Durables": "Cons Dur", "Oil Gas & Consumable Fuels": "Oil & Gas", "Media Entertainment & Publication": "Media", "Financial Services": "Finance", "Capital Goods": "Cap Goods", "Construction Materials": "Constr Mat", "Construction": "Constr", "Telecommunication": "Telecom", "Metals & Mining": "Metals", "Healthcare": "Health", "Textiles": "Textiles", "Realty": "Realty", "Defence": "Defence", "Pharma": "Pharma", "Hospitals": "Hospitals & Diagnostics", "Railways": "Railways", "PSU Banks": "PSU Banks", "Power": "Power", "Chemicals": "Chemicals", "Services": "Services", "Utilities": "Utilities" };
       return map[name] || String(name || "").split(/\s+/).slice(0, 2).join(" ").slice(0, 11);
     };
     const maxNeg = Math.max(4, ...quadSectors.map((s) => Math.max(0, -s._rs3mNum)));
