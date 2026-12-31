@@ -5423,13 +5423,34 @@
     if (state.analysis) renderCharts(state.analysis);
   });
 
+
+  // v194 smooth opening: chart library (~bhari) opening ke raaste me nahi.
+  // Pehle head se defer load hota tha aur splash/scan se bandwidth+CPU
+  // ladta tha. Ab page khulne ke baad idle me, ya chart pehle chahiye
+  // toh turant wahi load hoke chart ban jata hai.
+  let _chartLibPromise = null;
+  function ensureChartLib() {
+    if (typeof LightweightCharts !== "undefined") return Promise.resolve();
+    if (_chartLibPromise) return _chartLibPromise;
+    _chartLibPromise = new Promise((resolve) => {
+      const sc = document.createElement("script");
+      sc.src = "https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js";
+      sc.onload = () => resolve();
+      sc.onerror = () => { _chartLibPromise = null; resolve(); };
+      document.head.appendChild(sc);
+    });
+    return _chartLibPromise;
+  }
+  window.__bpEnsureChartLib = ensureChartLib;
+
   function renderCharts(a, studyBox = state.studyBox, patterns = state.patterns) {
     const mainContainer = document.getElementById("mainChart");
     const rsContainer = document.getElementById("rsChart");
     const overlaySvg = document.getElementById("chartOverlaySvg");
     const topTicker = document.getElementById("chartTopTicker");
     const studyBanner = document.getElementById("chartStudyBanner");
-    if (!mainContainer || !rsContainer || typeof LightweightCharts === "undefined") return;
+    if (!mainContainer || !rsContainer) return;
+    if (typeof LightweightCharts === "undefined") { ensureChartLib().then(() => { if (state.analysis) renderCharts(state.analysis); }); return; }
     // v180 chart animation: sirf stock/timeframe badle tab smooth reveal,
     // live refresh par baar-baar nahi (chart atakna/jump nahi chaiya).
     const chartAnimKey = state.symbol + "|" + state.timeframe;
@@ -7374,7 +7395,7 @@
             await persistRadarCheckpoint("running", { results: scanResults });
           }
           await new Promise((r) => setTimeout(r, 0));
-          if (!state._lastScanSync || Date.now() - state._lastScanSync > 20000) {
+          if (document.body.classList.contains("bp-ready") && (!state._lastScanSync || Date.now() - state._lastScanSync > 20000)) {
             state._lastScanSync = Date.now();
             renderRadarTable();
             syncBullopediaIntelligence();
@@ -7845,6 +7866,9 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
   }
   whenIdle(() => ensureNseUniverse(), 6000);
+  // v194: chart library page khulne ke baad idle me taiyaar rakho,
+  // opening/scan ke saath ladai nahi, chart tap par turant milega.
+  whenIdle(() => { if (document.body.classList.contains("bp-ready")) ensureChartLib(); }, 12000);
   // App-smooth v146: kamzor phone / data-saver / slow net par halka mode —
   // infinite animation + blur band, tap/scroll makhan. Data/live waisa hi.
   try {
