@@ -15,7 +15,9 @@
 #   4. Study examples fresh            (scripts/make-study-examples.py)
 #   5. Result dates fresh              (scripts/fetch-result-dates.py)
 #   6. Additional Info catalyst fresh  (scripts/fetch-additional-info.py)
-#   Monday ~19:10 IST extra: FII/DII holding fresh (quarterly data hai)
+#      + FII/DII smart check roz: sirf purane/missing quarter wale stock,
+#        naya filing kuch din me khud aa jaye (kisi ko kuch nahi karna)
+#   Monday ~19:10 IST extra: FII/DII holding full fresh (sab stock)
 #
 # Guard: kisi bhi hisse ka data kharab/kam aaye toh woh hissa purana
 # hi rehta hai, baaki fresh commit ho jata hai. Fake fresh nahi banta.
@@ -99,8 +101,9 @@ jobs:
         env:
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          if [ "$MODE" = "daily" ]; then export ADDINFO_SKIP_HOLDING=1; fi
-          if [ "$MODE" = "holding" ]; then export ADDINFO_SKIP_CATALYST=1; fi
+          if [ "$MODE" = "daily" ]; then export ADDINFO_HOLDING_MODE=smart; fi
+          if [ "$MODE" = "holding" ]; then export ADDINFO_SKIP_CATALYST=1; export ADDINFO_HOLDING_MODE=full; fi
+          if [ "$MODE" = "both" ]; then export ADDINFO_HOLDING_MODE=full; fi
           python3 scripts/fetch-additional-info.py
 
       - name: Guard — coverage ghate toh Additional Info purana rakho
@@ -120,7 +123,10 @@ jobs:
           bad = tried < 50
           if mode in ("daily", "both") and (cov.get("catalystChecked") or 0) < tried * 0.5:
               bad = True
-          if mode in ("holding", "both") and (cov.get("holdingFound") or 0) < tried * 0.5:
+          # Holding guard sirf full run par; daily smart me merge-guard hi
+          # purana pakka data bachata hai, coverage kam hona normal hai.
+          htried = cov.get("holdingTried") or tried
+          if mode in ("holding", "both") and htried >= 50 and (cov.get("holdingFound") or 0) < htried * 0.5:
               bad = True
           print("coverage:", cov, "mode:", mode, "bad:", bad)
           if bad:
