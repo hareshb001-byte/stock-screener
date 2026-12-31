@@ -24172,6 +24172,16 @@
    "ticker": "TITAN"
   },
   {
+   "isIpo": true,
+   "sector": "NSE Equity",
+   "name": "Titan Securities Limited",
+   "capSegment": "Small / Micro Cap",
+   "symbol": "TITANSEC.NS",
+   "series": "EQ",
+   "listingDate": "2027-01-01",
+   "ticker": "TITANSEC"
+  },
+  {
    "isIpo": false,
    "sector": "NSE Equity",
    "name": "Tamilnad Mercantile Bank Limited",
@@ -26722,5 +26732,5 @@
    "ticker": "ZYDUSWELL"
   }
  ],
- "total": 2672
+ "total": 2673
 }

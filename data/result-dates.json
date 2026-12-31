@@ -1,6 +1,6 @@
 {
- "updated": "30 Dec 2026",
- "source": "NSE event calendar (board meeting intimation, CSV mirror)",
+ "updated": "31 Dec 2026",
+ "source": "NSE event calendar (board meeting intimation)",
  "note": "Board meeting date jisme financial results consider honge, company ki exchange intimation se. Date badal sakti hai. Jis stock ki pakki date nahi, woh yahan hai hi nahi.",
  "results": {
   "ADANIENSOL": {
@@ -15,12 +15,20 @@
    "date": "2027-01-07",
    "purpose": "Financial Results"
   },
+  "ANANTRAJ": {
+   "date": "2027-01-28",
+   "purpose": "Financial Results"
+  },
   "ANGELONE": {
    "date": "2027-01-14",
    "purpose": "Financial Results"
   },
   "ARE&M": {
    "date": "2027-02-05",
+   "purpose": "Financial Results"
+  },
+  "ASIANPAINT": {
+   "date": "2027-01-19",
    "purpose": "Financial Results"
   },
   "ATGL": {
@@ -87,6 +95,14 @@
    "date": "2027-01-21",
    "purpose": "Financial Results"
   },
+  "EIMCOELECO": {
+   "date": "2027-01-12",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "ELECON": {
+   "date": "2027-01-13",
+   "purpose": "Financial Results/Other business matters"
+  },
   "ENDURANCE": {
    "date": "2027-02-10",
    "purpose": "Financial Results"
@@ -129,6 +145,10 @@
   },
   "HDFCBANK": {
    "date": "2027-01-16",
+   "purpose": "Financial Results"
+  },
+  "HDFCLIFE": {
+   "date": "2027-01-15",
    "purpose": "Financial Results"
   },
   "HEGAM": {
@@ -243,17 +263,9 @@
    "date": "2027-01-28",
    "purpose": "Financial Results"
   },
-  "MILEGEARS": {
-   "date": "2026-12-30",
-   "purpose": "Financial Results/Other business matters"
-  },
   "MINDTECK": {
    "date": "2027-02-10",
    "purpose": "Financial Results/Other business matters"
-  },
-  "MONOMARK": {
-   "date": "2026-12-30",
-   "purpose": "Financial Results"
   },
   "MPHASIS": {
    "date": "2027-01-21",
@@ -269,6 +281,10 @@
   },
   "NESTLEIND": {
    "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "NUVOCO": {
+   "date": "2027-01-20",
    "purpose": "Financial Results"
   },
   "PAKKA": {
@@ -335,6 +351,14 @@
    "date": "2027-01-12",
    "purpose": "Financial Results/Dividend"
   },
+  "TECHM": {
+   "date": "2027-01-14",
+   "purpose": "Financial Results/Other business matters"
+  },
+  "TIPSFILMS": {
+   "date": "2027-01-06",
+   "purpose": "Financial Results"
+  },
   "TMCINDIA": {
    "date": "2026-12-31",
    "purpose": "Financial Results"
@@ -345,10 +369,6 @@
   },
   "TVTODAY": {
    "date": "2027-02-05",
-   "purpose": "Financial Results"
-  },
-  "UJINPHARMA": {
-   "date": "2026-12-30",
    "purpose": "Financial Results"
   },
   "ULTRACEMCO": {
