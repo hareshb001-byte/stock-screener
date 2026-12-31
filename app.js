@@ -258,14 +258,23 @@
     updateRadarSaveStatus();
   }
 
-  async function restoreSavedRadar() {
+  async function restoreSavedRadar(onMeta) {
     try {
       const db = await openRadarDatabase();
-      const { meta, records } = await new Promise((resolve, reject) => {
-        const transaction = db.transaction(["results", "metadata"], "readonly");
+      // v195: pehle sirf meta — saved complete scan hai toh opening turant
+      // 100% ho, 2600 results ka bhari load peeche chale, gate par nahi.
+      const meta = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(["metadata"], "readonly");
         const metaRequest = transaction.objectStore("metadata").get("latest");
+        transaction.oncomplete = () => resolve(metaRequest.result);
+        transaction.onerror = () => reject(transaction.error || new Error("Could not restore saved scan."));
+        transaction.onabort = () => reject(transaction.error || new Error("Saved scan restore was interrupted."));
+      });
+      if (meta) { state.radarSaveMeta = meta; try { onMeta?.(meta); } catch {} }
+      const records = await new Promise((resolve, reject) => {
+        const transaction = db.transaction(["results"], "readonly");
         const resultsRequest = transaction.objectStore("results").getAll();
-        transaction.oncomplete = () => resolve({ meta: metaRequest.result, records: resultsRequest.result || [] });
+        transaction.oncomplete = () => resolve(resultsRequest.result || []);
         transaction.onerror = () => reject(transaction.error || new Error("Could not restore saved scan."));
         transaction.onabort = () => reject(transaction.error || new Error("Saved scan restore was interrupted."));
       });
@@ -283,10 +292,14 @@
       if (radarSignalFilter && meta.signalFilter) radarSignalFilter.value = meta.signalFilter;
       if (radarPatternFilter && meta.patternFilter) radarPatternFilter.value = meta.patternFilter;
       updateRadarSaveStatus();
-      renderRadarTable();
+      // v195: band radar table ka bhari render opening par nahi; tap par banege.
+      if (!radarSection?.classList.contains("hidden")) renderRadarTable();
       syncBullopediaIntelligence();
       renderQuickChips();
-      if (state.radarScanStatus === "complete") computeStage2FromRadar();
+      if (state.radarScanStatus === "complete") {
+        const go = () => computeStage2FromRadar().catch(() => {});
+        if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else setTimeout(go, 2500);
+      }
       return meta;
     } catch (error) {
       state.radarSaveError = error.message || "Saved scan could not be restored.";
@@ -7520,17 +7533,15 @@
     if (!meta || meta.status !== "complete" || !meta.savedAt) return true;
     const saved = new Date(meta.savedAt);
     const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
-    if (getIstClock().regularHours && istDay(saved) !== istDay(new Date())) return true;
-    if (getIstClock().regularHours && Date.now() - saved.getTime() > 15 * 60 * 1000) return true;
-    // v153: purana saved scan aadhi shard candle par bana tha — ek baar
-    // naya close-candle scan chalao. Close ke baad naya NSE snapshot aaya
-    // ho aur scan usse pehle ka ho toh bhi rescan.
     if ((meta.dataVersion || 0) < 153) return true;
-    // v178 smooth: market band ho toh poora scan mat chalao — saved list +
-    // server ki taaza Stage 2 list dikhegi, app makhan khulega. Scan sirf
-    // market time me, ya saved scan 3 din se purana ho tab ek baar.
-    if (!getIstClock().regularHours) return Date.now() - saved.getTime() > 3 * 24 * 60 * 60 * 1000;
-    return false;
+    // v195 Haresh rule: NSE scan ek baar, dusri baar nahi. Aaj ka complete
+    // saved scan hai toh din bhar wahi chalega — har 15 min / har reopen par
+    // poora scan kabhi nahi. Live price alag se auto update hota rehta hai.
+    if (istDay(saved) === istDay(new Date())) return false;
+    // Naya din + market khula: ek baar naya scan (peeche, saved list dikhti rahegi).
+    if (getIstClock().regularHours) return true;
+    // Market band: saved list hi kaafi, scan sirf 3 din se purana ho tab.
+    return Date.now() - saved.getTime() > 3 * 24 * 60 * 60 * 1000;
   }
 
   function maybeAutoScan() {
@@ -7825,8 +7836,19 @@
   }, 9000);
   // v181: logo tab tak jab tak scanning 100% na ho. Market band / scan
   // fresh ho toh saved data load hote hi 100% karke app khul jaye.
-  restoreSavedRadar().then(() => {
-    if (scanIsStale() && !autoScanBlocked()) {
+  // v195: saved complete scan = opening 100% turant, dusri baar scan gate
+  // nahi. Naya scan sirf naye din market me, woh bhi peeche — saved list
+  // pehle dikhegi. Pehli baar (saved nahi) hi scanning 100% tak rukega.
+  let savedScanGate = false;
+  restoreSavedRadar((meta) => {
+    if (meta?.status === "complete") {
+      savedScanGate = true;
+      bpSplashDone("Saved scan taiyaar · 100%");
+    }
+  }).then(() => {
+    if (savedScanGate) {
+      if (scanIsStale()) setTimeout(scheduleAutoScan, 7000);
+    } else if (scanIsStale() && !autoScanBlocked()) {
       bpSplashSet(1, "Scanning NSE…");
       runMinerviniRadar({ auto: true });
     } else {

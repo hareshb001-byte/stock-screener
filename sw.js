@@ -1,7 +1,7 @@
 // Bullopedia app-shell cache v186 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v37";
+const CACHE = "bullopedia-v38";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=194", "./app.js?v=194",
+const SHELL = ["./", "./index.html", "./styles.css?v=195", "./app.js?v=195",
   "./nse-stocks.js?v=184", "./minervini.js?v=184", "./bullopedia-intelligence.js?v=184",
   "./additional-info.js?v=184", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.mode === "navigate") {
-    // Page: fresh pehle, par slow net par 2.5s mein cache wala khul jaye — atka nahi.
+    // Page: fresh pehle, par slow net par 1.2s mein cache wala khul jaye — atka nahi.
     e.respondWith(caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match("./index.html");
       const network = fetch(e.request).then((res) => { if (res.ok) cache.put("./index.html", res.clone()); return res; });
