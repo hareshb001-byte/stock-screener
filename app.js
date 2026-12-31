@@ -213,6 +213,13 @@
     };
   }
 
+  // v196 Haresh rule pakka: scan ek baar, dusri baar bilkul nahi.
+  // Complete scan ka din localStorage me turant likho — tab band ho jaye
+  // ya IndexedDB save adhoora rahe, dusri baar scan phir bhi nahi hoga.
+  const istDayStr = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+  const scanDoneToday = () => { try { return localStorage.getItem("bp-scan-done-day") === istDayStr(); } catch { return false; } };
+  const markScanDone = (when = new Date()) => { try { localStorage.setItem("bp-scan-done-day", istDayStr(when)); } catch {} };
+
   async function persistRadarCheckpoint(status, { clear = false, results = null } = {}) {
     try {
       const db = await openRadarDatabase();
@@ -221,7 +228,7 @@
         ? sourceResults
         : sourceResults.filter((result) => !state.radarSavedSymbols.has(result.symbol));
       const meta = {
-        key: "latest",
+        key: status === "complete" ? "latest" : "checkpoint",
         status,
         targetTotal: state.radarTargetTotal,
         scannedCount: state.radarScannedCount,
@@ -249,7 +256,10 @@
 
       if (clear) state.radarSavedSymbols = new Set();
       pendingResults.forEach((result) => state.radarSavedSymbols.add(result.symbol));
-      state.radarSaveMeta = meta;
+      // v196: running/paused checkpoint purane complete saved scan ko
+      // kabhi na mitaye — warna dusri baar phir poora scan chalega.
+      if (status === "complete" || state.radarSaveMeta?.status !== "complete") state.radarSaveMeta = meta;
+      if (status === "complete") markScanDone();
       state.radarSaveError = "";
     } catch (error) {
       state.radarSaveError = error.message || "Browser storage is unavailable.";
@@ -270,7 +280,7 @@
         transaction.onerror = () => reject(transaction.error || new Error("Could not restore saved scan."));
         transaction.onabort = () => reject(transaction.error || new Error("Saved scan restore was interrupted."));
       });
-      if (meta) { state.radarSaveMeta = meta; try { onMeta?.(meta); } catch {} }
+      if (meta) { state.radarSaveMeta = meta; if (meta.status === "complete" && meta.savedAt) markScanDone(new Date(meta.savedAt)); try { onMeta?.(meta); } catch {} }
       const records = await new Promise((resolve, reject) => {
         const transaction = db.transaction(["results"], "readonly");
         const resultsRequest = transaction.objectStore("results").getAll();
@@ -7362,8 +7372,10 @@
           const batchShards = shardNames.slice(i, i + shardParallel);
           await Promise.allSettled(
             batchShards.map(async (sn) => {
-              const shard = await fetchShard(sn);
               const items = shardGroups.get(sn) || [];
+              let shard;
+              try { shard = await fetchShard(sn); }
+              catch { state.radarScannedCount += items.length; return; } // v196: ek shard fail = scan paused loop nahi
               let sliceStart = performance.now();
               for (const item of items) {
                 // v151: 10ms kaam, phir saans — tap/scroll kabhi atke nahi.
@@ -7501,9 +7513,10 @@
         }
       }
     } finally {
-      state.radarScanStatus = state.radarAbort || !state.radarTargetTotal || state.radarScannedCount < state.radarTargetTotal
+      state.radarScanStatus = state.radarAbort || !state.radarTargetTotal || state.radarScannedCount < state.radarTargetTotal * 0.98
         ? "paused"
         : "complete";
+      if (state.radarScanStatus === "complete") markScanDone(); // v196: save se pehle flag pakka
       state.radarScanning = false;
       // v178: nayi list taiyaar ho tabhi purani se badlo — beech me khali nahi.
       if (scanResults.length >= 1000 || !state.radarResults?.length) state.radarResults = scanResults;
@@ -7529,19 +7542,20 @@
   }
 
   function scanIsStale() {
+    // v196: aaj ka scan ho gaya = din bhar dusri baar scan kabhi nahi,
+    // meta adhoora/paused ho tab bhi nahi. Live price alag auto chalega.
+    if (scanDoneToday()) return false;
     const meta = state.radarSaveMeta;
-    if (!meta || meta.status !== "complete" || !meta.savedAt) return true;
-    const saved = new Date(meta.savedAt);
-    const istDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
-    if ((meta.dataVersion || 0) < 153) return true;
-    // v195 Haresh rule: NSE scan ek baar, dusri baar nahi. Aaj ka complete
-    // saved scan hai toh din bhar wahi chalega — har 15 min / har reopen par
-    // poora scan kabhi nahi. Live price alag se auto update hota rehta hai.
-    if (istDay(saved) === istDay(new Date())) return false;
-    // Naya din + market khula: ek baar naya scan (peeche, saved list dikhti rahegi).
-    if (getIstClock().regularHours) return true;
-    // Market band: saved list hi kaafi, scan sirf 3 din se purana ho tab.
-    return Date.now() - saved.getTime() > 3 * 24 * 60 * 60 * 1000;
+    if (meta?.status === "complete" && meta.savedAt) {
+      if ((meta.dataVersion || 0) >= 153 && istDayStr(new Date(meta.savedAt)) === istDayStr()) return false;
+      // Naya din + market khula: us din ka ek scan. Market band: saved
+      // list hi chalegi, raat/weekend me dobara scan bilkul nahi.
+      return getIstClock().regularHours;
+    }
+    // Saved scan adhoora hai: market band ho toh dobara scan nahi
+    // (raat me dusri baar scan wali dikkat yahi thi), market khule par ek baar.
+    if (meta) return getIstClock().regularHours;
+    return true; // pehli baar, saved kuch nahi
   }
 
   function maybeAutoScan() {
@@ -7885,7 +7899,23 @@
   window.addEventListener("online", autoRefreshAll);
   window.addEventListener("pageshow", (e) => { if (e.persisted) autoRefreshAll(); });
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
+        .then((reg) => reg.update().catch(() => {})).catch(() => {});
+      // v196: naya code aate hi ek baar khud refresh — purana cached
+      // version dusri baar scan na chalaye. Session me sirf ek baar.
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (swReloaded || !hadController) return;
+        try {
+          if (sessionStorage.getItem("bp-sw-reloaded")) return;
+          sessionStorage.setItem("bp-sw-reloaded", "1");
+        } catch {}
+        swReloaded = true;
+        location.reload();
+      });
+    });
   }
   whenIdle(() => ensureNseUniverse(), 6000);
   // v194: chart library page khulne ke baad idle me taiyaar rakho,

@@ -1,7 +1,7 @@
 // Bullopedia app-shell cache v186 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v38";
+const CACHE = "bullopedia-v39";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=195", "./app.js?v=195",
+const SHELL = ["./", "./index.html", "./styles.css?v=196", "./app.js?v=196",
   "./nse-stocks.js?v=184", "./minervini.js?v=184", "./bullopedia-intelligence.js?v=184",
   "./additional-info.js?v=184", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
@@ -35,7 +35,7 @@ self.addEventListener("fetch", (e) => {
       const hit = await cache.match("./index.html");
       const network = fetch(e.request).then((res) => { if (res.ok) cache.put("./index.html", res.clone()); return res; });
       if (!hit) return network.catch(() => cache.match("./"));
-      const timeout = new Promise((r) => setTimeout(() => r(hit), 2500));
+      const timeout = new Promise((r) => setTimeout(() => r(hit), 6000));
       e.waitUntil(network.catch(() => {}));
       return Promise.race([network.catch(() => hit), timeout]);
     }));
