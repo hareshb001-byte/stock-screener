@@ -218,14 +218,21 @@ def parse_shareholding(html):
 
 
 def fetch_holding_screener(symbol):
-    for suffix in ("/consolidated/", "/"):
-        try:
-            html = fetch(f"https://www.screener.in/company/{urllib.parse.quote(symbol)}{suffix}")
-        except Exception:
-            continue
-        got = parse_shareholding(html)
-        if got:
-            return got
+    # GitHub IP par kabhi-kabhi pehli baar block/403 aata hai — ek retry,
+    # consolidated pehle fir standalone. Fake kuch nahi, jo mile wahi.
+    for attempt in range(2):
+        for suffix in ("/consolidated/", "/"):
+            try:
+                html = fetch(
+                    f"https://www.screener.in/company/{urllib.parse.quote(symbol, safe='')}{suffix}",
+                    headers={"Accept": "text/html,application/xhtml+xml",
+                             "Referer": "https://www.screener.in/"})
+            except Exception:
+                continue
+            got = parse_shareholding(html)
+            if got:
+                return got
+        time.sleep(DELAY * 2)
     return None
 
 
@@ -245,6 +252,70 @@ def fetch_holding(symbol):
     except Exception:
         pass
     return None, None
+
+
+# ---------- 1c. Holding merge guard + smart daily check ----------
+_MONTHS = {m: i + 1 for i, m in enumerate(
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])}
+
+
+def quarter_key(label):
+    """'Sep 2026' -> (2026, 9); samajh na aaye toh None."""
+    m = re.match(r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})$",
+                 str(label or "").strip())
+    return (int(m.group(2)), _MONTHS[m.group(1)]) if m else None
+
+
+def expected_quarter(today):
+    """Sabse naya quarter jiska filing aana shuru ho chuka ho
+    (quarter khatm ke 7 din baad se check shuru)."""
+    cands = []
+    for year in (today.year - 1, today.year):
+        for month, day in ((3, 31), (6, 30), (9, 30), (12, 31)):
+            end = datetime(year, month, day).date()
+            if end + timedelta(days=7) <= today:
+                cands.append((year, month))
+    return max(cands) if cands else None
+
+
+def merge_holding(entry, holding, source, today):
+    """Per-field guard: naya quarter hi purane ko badle. Same quarter me
+    pakka XBRL number Screener ke rounded number se kabhi downgrade na ho.
+    Purana quarter aaye toh purana safe. True = kuch accept hua."""
+    accepted = False
+    kept_xbrl = False
+    old_source = entry.get("holdingSource") or ""
+    for key in ("fii", "dii"):
+        if key not in holding:
+            continue
+        old = entry.get(key) or {}
+        new_q = quarter_key(holding[key].get("latestQ"))
+        old_q = quarter_key(old.get("latestQ"))
+        if old and old_q and new_q and new_q < old_q:
+            kept_xbrl = kept_xbrl or "XBRL" in old_source
+            continue
+        if (old and new_q and old_q and new_q == old_q
+                and "XBRL" in old_source and "XBRL" not in (source or "")):
+            kept_xbrl = True
+            continue
+        entry[key] = holding[key]
+        accepted = True
+    if accepted:
+        entry["holdingAsOf"] = today.isoformat()
+        if not kept_xbrl:
+            entry["holdingSource"] = source
+    return accepted
+
+
+def holding_is_stale(entry, today):
+    exp = expected_quarter(today)
+    for key in ("fii", "dii"):
+        cur = entry.get(key) or {}
+        q = quarter_key(cur.get("latestQ"))
+        if not cur or q is None or (exp and q < exp):
+            return True
+    return False
 
 
 # ---------- 2. Main Catalyst: NSE Corporate Announcements ----------
@@ -353,17 +424,36 @@ def main():
             existing = {}
 
     stocks = dict(existing)
-    holding_ok = catalyst_ok = checked = 0
+    holding_ok = catalyst_ok = checked = holding_tried = 0
+    # Holding mode: full = sab (Monday), smart = sirf purane/missing quarter
+    # wale, roz thode-thode ghumte hue (daily auto, bojh kam, naya filing
+    # kuch din me khud pakda jaye). Muse/user ko kuch nahi karna.
+    holding_mode = os.environ.get("ADDINFO_HOLDING_MODE", "full").strip().lower()
+    smart_pick = None
+    if holding_mode == "smart" and os.environ.get("ADDINFO_SKIP_HOLDING") != "1":
+        stale = [sym for sym, _ in symbols
+                 if holding_is_stale(stocks.get(sym, {}), today)]
+        cap = int(os.environ.get("ADDINFO_HOLDING_LIMIT", "80"))
+        if len(stale) > cap:
+            start = (today.toordinal() * cap) % len(stale)
+            stale = [stale[(start + j) % len(stale)] for j in range(cap)]
+        smart_pick = set(stale)
+        print(f"smart holding: {len(smart_pick)} stale symbols check honge", flush=True)
+    # NSE cookie warmup (bina iske kabhi-kabhi pehli API call 403 deti hai)
+    try:
+        fetch("https://www.nseindia.com/", opener=_opener, timeout=15)
+    except Exception:
+        pass
     for i, (sym, name) in enumerate(symbols):
         entry = dict(stocks.get(sym, {}))
-        if os.environ.get("ADDINFO_SKIP_HOLDING") != "1":
+        if (os.environ.get("ADDINFO_SKIP_HOLDING") != "1"
+                and (smart_pick is None or sym in smart_pick)):
+            holding_tried += 1
             holding, source = fetch_holding(sym)
             time.sleep(DELAY)
             if holding:
-                entry.update(holding)
-                entry["holdingSource"] = source
-                entry["holdingAsOf"] = today.isoformat()
                 holding_ok += 1
+                merge_holding(entry, holding, source, today)
         if os.environ.get("ADDINFO_SKIP_CATALYST") != "1":
             catalyst, was_checked = fetch_catalyst(sym, today)
             time.sleep(DELAY)
@@ -390,6 +480,8 @@ def main():
         "coverage": {
             "symbolsTried": len(symbols),
             "holdingFound": holding_ok,
+            "holdingTried": holding_tried,
+            "holdingMode": holding_mode,
             "catalystChecked": checked,
             "catalystFound": catalyst_ok,
             "totalStocksInFile": len(stocks),
