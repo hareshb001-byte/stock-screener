@@ -1,5 +1,5 @@
 {
- "updated": "31 Dec 2026",
+ "updated": "01 Jan 2027",
  "source": "NSE event calendar (board meeting intimation)",
  "note": "Board meeting date jisme financial results consider honge, company ki exchange intimation se. Date badal sakti hai. Jis stock ki pakki date nahi, woh yahan hai hi nahi.",
  "results": {
@@ -10,6 +10,10 @@
   "ADANIPOWER": {
    "date": "2027-01-20",
    "purpose": "Financial Results"
+  },
+  "AETHER": {
+   "date": "2027-01-18",
+   "purpose": "Financial Results/Other business matters"
   },
   "ANANDRATHI": {
    "date": "2027-01-07",
@@ -89,6 +93,14 @@
   },
   "DABUR": {
    "date": "2027-01-29",
+   "purpose": "Financial Results"
+  },
+  "DIGJAMLMTD": {
+   "date": "2027-01-08",
+   "purpose": "Financial Results"
+  },
+  "DMART": {
+   "date": "2027-01-09",
    "purpose": "Financial Results"
   },
   "DRREDDY": {
@@ -203,6 +215,10 @@
    "date": "2027-01-16",
    "purpose": "Financial Results/Other business matters"
   },
+  "JPPOWER": {
+   "date": "2027-01-18",
+   "purpose": "Financial Results"
+  },
   "JSWSTEEL": {
    "date": "2027-01-29",
    "purpose": "Financial Results"
@@ -271,6 +287,10 @@
    "date": "2027-01-21",
    "purpose": "Financial Results"
   },
+  "MUTHOOTCAP": {
+   "date": "2027-01-25",
+   "purpose": "Financial Results"
+  },
   "NAM-INDIA": {
    "date": "2027-01-19",
    "purpose": "Financial Results"
@@ -335,12 +355,16 @@
    "date": "2027-01-19",
    "purpose": "Financial Results"
   },
-  "SRGHFL": {
-   "date": "2026-12-31",
-   "purpose": "Financial Results"
-  },
   "STARHEALTH": {
    "date": "2027-02-04",
+   "purpose": "Financial Results"
+  },
+  "SURYODAY": {
+   "date": "2027-01-21",
+   "purpose": "Financial Results"
+  },
+  "SWARAJENG": {
+   "date": "2027-01-12",
    "purpose": "Financial Results"
   },
   "TATATECH": {
@@ -357,10 +381,6 @@
   },
   "TIPSFILMS": {
    "date": "2027-01-06",
-   "purpose": "Financial Results"
-  },
-  "TMCINDIA": {
-   "date": "2026-12-31",
    "purpose": "Financial Results"
   },
   "TTKPRESTIG": {
