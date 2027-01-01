@@ -182,6 +182,18 @@ def main():
         # Buy fresh, phone wala rule: pivot zone 0..+5%, volume 1.35x+
         row["buy"] = bool(tt >= 7 and dist is not None and 0 <= dist <= 5
                           and (row["vol"] or 0) >= 1.35)
+        # v199 HARESH BREAK (Haresh ki strategy): Stage 2 stock jo
+        # previous calendar year ke high ko break karke upar hai = active.
+        # Saal IST current year se khud shift hota hai, hardcode nahi.
+        hb_year = datetime.now(IST).year - 1
+        hb_prev = [b[2] for b in bars
+                   if str(b[0]).startswith(str(hb_year)) and b[2]]
+        hb_high = max(hb_prev) if hb_prev else None
+        row["hb"] = bool(row["stage"] == 2 and hb_high and close > hb_high)
+        row["hbPrev"] = round(hb_high, 2) if hb_high else None
+        row["hbPct"] = (round((close / hb_high - 1) * 100, 2)
+                        if row["hb"] else None)
+        row["hbYear"] = hb_year
         row["score"] = round(tt * 10 + (rs or 0)
                              + (15 if row["vcp"] else 0)
                              + (12 if row["mt"] else 0)
