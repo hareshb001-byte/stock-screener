@@ -42,6 +42,9 @@
     border-radius:999px; padding:8px 14px; font-size:14px; font-weight:700; cursor:pointer; white-space:nowrap;
   }
   .chip-btn:active { background:rgba(245,196,81,.20); }
+  .chip-btn:disabled { opacity:.65; cursor:wait; }
+  .bp-refreshing { animation:bpPulse 1s ease-in-out infinite; }
+  @keyframes bpPulse { 50% { opacity:.55; } }
   .bp-news-list{margin-top:4px}
   .bp-news-item{display:flex;gap:12px;padding:13px 2px;border-bottom:1px solid rgba(148,163,184,.14);color:#e2e8f0}
   .bp-news-item:last-child{border-bottom:none}
@@ -81,14 +84,14 @@
 <body>
   <div class="wrap">
     <header>
-      <a class="brand" href="./?v=203">BULLO<span>PEDIA</span></a>
-      <a class="back" href="./?v=203">← Bullopedia</a>
+      <a class="brand" href="./?v=204">BULLO<span>PEDIA</span></a>
+      <a class="back" href="./?v=204">← Bullopedia</a>
     </header>
     <h1>Latest News <span class="bp-news-live">Live</span></h1>
     <p class="tag">Live market updates · Tap a stock chip to view its chart</p>
     <section class="card" aria-label="Latest market news">
       <div class="card-head">
-        <span id="bpNewsStatus">Loading latest news…</span>
+        <span id="bpNewsStatus" aria-live="polite">Loading latest news…</span>
         <button type="button" id="bpNewsRefreshBtn" class="chip-btn">↻ Refresh</button>
       </div>
       <div id="bpNewsList" class="bp-news-list"></div>
@@ -97,11 +100,11 @@
     <p class="note">Tap a headline to read the full story. Stocks mentioned in a headline appear as chips below it — tap a chip to open that stock’s chart in Bullopedia. News is sourced from Google News.</p>
   </div>
   <nav class="bottom-bar" aria-label="Mobile">
-    <a href="./?v=203"><span aria-hidden="true">⌂</span>Home</a>
-    <a href="./?v=203#minerviniBuySection"><span aria-hidden="true">★</span>Elite</a>
-    <a class="active" href="news.html?v=203"><span aria-hidden="true">🗞️</span>News</a>
+    <a href="./?v=204"><span aria-hidden="true">⌂</span>Home</a>
+    <a href="./?v=204#minerviniBuySection"><span aria-hidden="true">★</span>Elite</a>
+    <a class="active" href="news.html?v=204"><span aria-hidden="true">🗞️</span>News</a>
     <a href="learn.html?v=193"><span aria-hidden="true">📚</span>Study</a>
   </nav>
-  <script defer src="news.js?v=203"></script>
+  <script defer src="news.js?v=204"></script>
 </body>
 </html>

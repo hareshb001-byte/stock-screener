@@ -1,4 +1,4 @@
-/* Bullopedia Latest News page (v203) — alag page news.html, Study/learn.html jaisa.
+/* Bullopedia Latest News page (v204) — alag page news.html, Study/learn.html jaisa.
    Google News RSS, free, no key. Google Finance ka direct data nahi milta;
    wahi market khabar Google News RSS se aati hai. Rasta: rss2json pehle,
    fail ho toh AllOrigins/Codetabs se raw RSS XML parse.
@@ -18,6 +18,7 @@
   var shown = PAGE;
   var loading = false;
   var loadedAt = 0;
+  var liveNote = ""; /* refresh fail note, professional English */
   var aliasMap = null; /* normalized alias -> {ticker, name} */
   var tickerSet = {};
 
@@ -164,13 +165,14 @@
   }
 
   function rssUrl(q) {
+    /* Cache-bust: har refresh par nayi request, proxy purani khabar na de. */
     return "https://news.google.com/rss/search?q=" + encodeURIComponent(q) +
-      "&hl=en-IN&gl=IN&ceid=IN:en";
+      "&hl=en-IN&gl=IN&ceid=IN:en&_=" + Date.now();
   }
   function fetchTimeout(url, ms) {
     var ctrl = ("AbortController" in window) ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms) : null;
-    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+    return fetch(url, Object.assign({ cache: "no-store" }, ctrl ? { signal: ctrl.signal } : {})).then(function (r) {
       if (timer) clearTimeout(timer);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r;
@@ -190,7 +192,7 @@
   }
   function viaRss2json(q) {
     var url = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rssUrl(q));
-    return fetchTimeout(url, 12000).then(function (r) { return r.json(); }).then(function (data) {
+    return fetchTimeout(url, 9000).then(function (r) { return r.json(); }).then(function (data) {
       if (!data || data.status !== "ok" || !Array.isArray(data.items)) throw new Error("rss2json empty");
       return data.items.map(function (it) {
         var source = "";
@@ -221,7 +223,7 @@
     var chain = Promise.reject(new Error("start"));
     proxies.forEach(function (p) {
       chain = chain.catch(function () {
-        return fetchTimeout(p, 12000).then(function (r) { return r.text(); }).then(parseRssXml);
+        return fetchTimeout(p, 9000).then(function (r) { return r.text(); }).then(parseRssXml);
       });
     });
     return chain;
@@ -243,7 +245,7 @@
     if (!stocks.length) return "";
     return '<span class="bp-news-chips">' + stocks.map(function (st) {
       return '<a class="bp-news-chip" href="./?symbol=' + encodeURIComponent(st.ticker) +
-        '&v=203" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
+        '&v=204" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
         ' · ' + esc(shortName(st)) + "</a>";
     }).join("") + "</span>";
   }
@@ -268,7 +270,8 @@
     if (status && loadedAt) {
       var d = new Date(loadedAt);
       status.textContent = items.length + " stories · Updated " +
-        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST";
+        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST" +
+        (liveNote ? " · " + liveNote : "");
     }
   }
   function applyItems(merged, updatedMs) {
@@ -299,8 +302,10 @@
     return Promise.allSettled(QUERIES.map(fetchQuery)).then(function (results) {
       var seen = {};
       var merged = [];
+      var anyLive = false;
       results.forEach(function (r) {
-        if (r.status !== "fulfilled") return;
+        if (r.status !== "fulfilled" || !r.value.length) return;
+        anyLive = true;
         r.value.forEach(function (it) {
           var key = it.title.toLowerCase().slice(0, 80);
           if (seen[key]) return;
@@ -308,25 +313,50 @@
           merged.push(it);
         });
       });
+      if (!anyLive || !merged.length) return false;
+      /* Live khabar purani list ke saath jod do — nayi upar, purani gayab nahi. */
+      items.forEach(function (it) {
+        var key = it.title.toLowerCase().slice(0, 80);
+        if (seen[key]) return;
+        seen[key] = true;
+        merged.push(it);
+      });
       merged.sort(function (a, b) { return b.time - a.time; });
-      /* Only replace saved news when live is actually newer. */
-      if (merged.length && (!items.length || merged[0].time >= items[0].time)) {
-        applyItems(merged, Date.now());
-        return true;
-      }
-      return false;
+      liveNote = "";
+      applyItems(merged.slice(0, 80), Date.now());
+      return true;
     });
+  }
+  function setRefreshing(on) {
+    var btn = $("bpNewsRefreshBtn");
+    var status = $("bpNewsStatus");
+    if (btn) {
+      btn.disabled = on;
+      btn.textContent = on ? "Refreshing…" : "↻ Refresh";
+      btn.classList.toggle("bp-refreshing", on);
+    }
+    if (status && on) status.textContent = "Refreshing latest news…";
   }
   function load(force) {
     if (loading) return;
     if (!force && items.length && Date.now() - loadedAt < 5 * 60 * 1000) { render(); return; }
     loading = true;
-    var status = $("bpNewsStatus");
-    if (status && !items.length) status.textContent = "Loading latest news…";
-    loadSaved().then(function () { return loadLive(); }).then(function () {
+    setRefreshing(true);
+    /* Pehle saved khabar turant (makhan), fir peeche live fresh try. */
+    var first = items.length ? Promise.resolve(true) : loadSaved();
+    first.then(function () { return loadLive(); }).then(function (liveOk) {
       loading = false;
+      setRefreshing(false);
+      if (!liveOk && items.length) {
+        liveNote = "Latest update unavailable — showing last saved news";
+      }
       render();
-    }, function () { loading = false; render(); });
+    }, function () {
+      loading = false;
+      setRefreshing(false);
+      if (items.length) liveNote = "Latest update unavailable — showing last saved news";
+      render();
+    });
   }
   function loadUniverse() {
     return fetchTimeout("nse-universe.json", 12000)
