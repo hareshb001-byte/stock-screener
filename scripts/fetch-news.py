@@ -12,6 +12,7 @@ import os
 import sys
 import urllib.parse
 import urllib.request
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -41,6 +42,9 @@ def fetch_query(query):
         source = (node.findtext("source") or "").strip()
         pub = (node.findtext("pubDate") or "").strip()
         if not title or not link or not pub:
+            continue
+        # Faltu SEO khabar asli khabar nahi (v206)
+        if re.search(r"share price today|stock price today|share price target|stock price target", title, re.I):
             continue
         try:
             when = parsedate_to_datetime(pub)

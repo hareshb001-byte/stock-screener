@@ -1,4 +1,4 @@
-/* Bullopedia Latest News page (v205) — alag page news.html, Study/learn.html jaisa.
+/* Bullopedia Latest News page (v206) — alag page news.html, Study/learn.html jaisa.
    Google News RSS, free, no key. Google Finance ka direct data nahi milta;
    wahi market khabar Google News RSS se aati hai. Rasta: rss2json pehle,
    fail ho toh AllOrigins/Codetabs se raw RSS XML parse.
@@ -58,8 +58,20 @@
     "APOLLOHOSP": ["apollo hospitals", "apollo hospital"],
     "MAXHEALTH": ["max healthcare"],
     "TRENT": ["trent"],
-    "TITAN": ["titan company"]
+    "TITAN": ["titan company"],
+    "SBILIFE": ["sbi life"],
+    "HDFCLIFE": ["hdfc life"],
+    "ICICIPRULI": ["icici prudential life", "icici pru life"],
+    "ICICIGI": ["icici lombard"],
+    "HDFCBANK": ["hdfc bank"],
+    "ICICIBANK": ["icici bank"],
+    "AXISBANK": ["axis bank"],
+    "BAJFINANCE": ["bajaj finance"],
+    "BAJAJFINSV": ["bajaj finserv"]
   };
+  /* Exchange ke naam par chip kabhi nahi — "BSE Sensex / NSE-BSE" wali
+     khabar BSE company ki khabar nahi hoti (v206 fix). */
+  var NO_CHIP = { "BSE": true, "NSE": true };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -89,7 +101,10 @@
   function aliasValid(words) {
     if (!words.length) return false;
     if (words.length === 1) return words[0].length >= 5 && !GENERIC[words[0]];
-    return words.some(function (w) { return !GENERIC[w] && w.length >= 4; });
+    /* "sbi life" jaisa naam bhi pakka hai: pehla shabd chhota par
+       khaas (sbi/hdfc/icici) aur dusra aam ho tab bhi alias bane,
+       warna "SBI Life" par galat SBIN chip lagta tha (v206). */
+    return words.some(function (w) { return !GENERIC[w] && w.length >= 3; });
   }
   function buildAliases(stocks) {
     var map = {}; /* alias -> {ticker: {ticker,name}} ambiguity pakadne ke liye */
@@ -150,7 +165,7 @@
     tokens.forEach(function (tok) {
       if (tok.length < 3 || tok !== tok.toUpperCase()) return;
       var st = tickerSet[tok];
-      if (!st || GENERIC[tok.toLowerCase()]) return;
+      if (!st || NO_CHIP[tok] || GENERIC[tok.toLowerCase()]) return;
       if (found.some(function (f) { return f.st.ticker === st.ticker; })) return;
       found.push({ st: st, pos: hay.indexOf(" " + tok.toLowerCase() + " ") });
     });
@@ -185,9 +200,13 @@
     }
     return t;
   }
+  /* Faltu SEO khabar asli khabar nahi — list se bahar (v206). */
+  function isSeoTitle(title) {
+    return /share price today|stock price today|share price target|stock price target/i.test(String(title || ""));
+  }
   function norm(title, link, pubDate, source) {
     var time = Date.parse(pubDate || "");
-    if (!title || !link || isNaN(time)) return null;
+    if (!title || !link || isNaN(time) || isSeoTitle(title)) return null;
     return { title: cleanTitle(title, source), link: link, time: time, source: source || "Google News" };
   }
   function viaRss2json(q) {
@@ -245,7 +264,7 @@
     if (!stocks.length) return "";
     return '<span class="bp-news-chips">' + stocks.map(function (st) {
       return '<a class="bp-news-chip" href="./?symbol=' + encodeURIComponent(st.ticker) +
-        '&v=205" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
+        '&v=206" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
         ' · ' + esc(shortName(st)) + "</a>";
     }).join("") + "</span>";
   }
@@ -373,7 +392,7 @@
     setInterval(function () { load(false); }, 5 * 60 * 1000);
   }
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { buildAliases: buildAliases, matchStocks: matchStocks, coreName: coreName };
+    module.exports = { buildAliases: buildAliases, matchStocks: matchStocks, coreName: coreName, isSeoTitle: isSeoTitle };
   }
   if (typeof document !== "undefined") {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

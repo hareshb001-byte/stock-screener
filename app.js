@@ -944,7 +944,10 @@
   // v193 ek hi RS hisaab: saare scan stock ki tulna, 1-99 percentile.
   // Shaam wala script bhi yahi rsRaw + percentile use karta hai.
   function applyRsPercentile(results) {
-    const rows = (results || []).filter((r) => r && r.rs && Number.isFinite(r.rs.rsRaw));
+    // v206 ek hisaab: RS percentile sirf 200+ bar wale stock me,
+    // shaam wala script (make-stage2.py) bhi yahi universe leta hai.
+    const rows = (results || []).filter((r) => r && r.rs && Number.isFinite(r.rs.rsRaw)
+      && Array.isArray(r._bars) && r._bars.length >= 200);
     if (rows.length < 100) return;
     const ordered = [...rows].sort((a, b) => a.rs.rsRaw - b.rs.rsRaw);
     ordered.forEach((r, i) => {
@@ -1767,8 +1770,41 @@
     };
     requestAnimationFrame(step);
   }
+  // v206: saved list ke purane setup taaza price se jaancho — fail ya
+  // extended setup chip list me jhootha na dikhe. Scan-once rule waisa
+  // hi hai, ye sirf dikhane se pehle ki sach jaanch hai, naya scan nahi.
+  function sanitizeSetupFreshness(list) {
+    for (const s of list || []) {
+      if (!s || !(s.c > 0)) continue;
+      if (s.mt && s.mtEntry > 0) {
+        s.mtDist = Math.round(((s.c / s.mtEntry) - 1) * 1000) / 10;
+        if (s.mtStatus === "Breakout" && s.c < s.mtEntry) {
+          s.mt = false; s.mtStatus = "Fail";
+        } else if (s.c > s.mtEntry * 1.05) {
+          s.mt = false; s.mtStatus = "Extended";
+        } else if (s.mtStatus === "Ready" && s.c >= s.mtEntry) {
+          s.mtStatus = "Breakout"; s.mtAge = 0;
+        }
+      }
+      if (s.wb && s.wbHi > 0) {
+        s.wbDist = Math.round(((s.c / s.wbHi) - 1) * 1000) / 10;
+        // Weekly Base breakout 5% se upar jaana fail nahi hai (age
+        // rule scan me hai) — sirf distance/status taaza karo.
+        if (s.wbStatus === "Breakout" && s.c < s.wbHi) {
+          s.wbStatus = "Ready";
+        } else if (s.wbStatus === "Ready" && s.c >= s.wbHi) {
+          s.wbStatus = "Breakout";
+        }
+      }
+      if (s.hb && s.hbPrev > 0) {
+        if (s.c <= s.hbPrev) { s.hb = false; s.hbPct = null; }
+        else s.hbPct = Math.round(((s.c / s.hbPrev) - 1) * 10000) / 100;
+      }
+    }
+    return list;
+  }
   function paintStage2(stocks, label, opts = {}) {
-    const baseStocks = (stocks || []).filter((s) => s && !s.ipoOnly);
+    const baseStocks = sanitizeSetupFreshness((stocks || []).filter((s) => s && !s.ipoOnly));
     if (baseStocks.length) {
       stage2BaseStocks = baseStocks;
       if (label) stage2BaseLabel = label;
@@ -1952,7 +1988,7 @@
         : key === "weeklybase"
         ? "Weekly lamba tight base · breakout ke paas wale upar · tap = Weekly chart khulega"
         : key === "fiibadha"
-        ? "FII holding sabse zyada badha · latest quarter vs pichla quarter · tap = chart khulega"
+        ? "FII holding sabse zyada badha · har row me quarter likha hai (sab stock ka quarter ek nahi hota) · tap = chart khulega"
         : key === "hareshbreak"
         ? "HARESH BREAK · Stage 2 stock previous year high ke upar active · fresh break pehle · tap = chart khulega"
         : (label || stage2BaseLabel || note.textContent);
