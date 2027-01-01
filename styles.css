@@ -4026,3 +4026,17 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* v200 stock news + broker target */
 .addinfo-title{line-height:1.35;overflow-wrap:break-word}
+
+/* v201 Latest News tab */
+.bp-news-live{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 9px;border-radius:999px;background:rgba(249,115,22,.18);border:1px solid rgba(249,115,22,.55);color:#fb923c;font-size:11px;font-weight:800}
+.bp-news-list{margin-top:6px}
+.bp-news-item{display:flex;gap:12px;padding:13px 2px;border-bottom:1px solid rgba(148,163,184,.14);text-decoration:none;color:#e2e8f0}
+.bp-news-item:last-child{border-bottom:none}
+.bp-news-time{flex:0 0 74px;display:flex;align-items:flex-start;gap:6px;padding-top:3px;font-size:12px;color:#94a3b8;white-space:nowrap}
+.bp-news-time i{flex:0 0 auto;width:6px;height:6px;margin-top:5px;border-radius:50%;background:#f97316}
+.bp-news-body{display:block;min-width:0}
+.bp-news-source{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#f5c451;margin-bottom:3px}
+.bp-news-headline{display:block;font-size:15px;line-height:1.45;font-weight:600;overflow-wrap:break-word}
+.bp-news-item:active .bp-news-headline{color:#fb923c}
+.bp-news-empty{color:#94a3b8;font-size:14px;line-height:1.5;padding:10px 2px}
+.bp-news-more{display:block;margin:12px auto 2px;min-width:160px}
