@@ -1,4 +1,4 @@
-/* Bullopedia Latest News page (v204) — alag page news.html, Study/learn.html jaisa.
+/* Bullopedia Latest News page (v205) — alag page news.html, Study/learn.html jaisa.
    Google News RSS, free, no key. Google Finance ka direct data nahi milta;
    wahi market khabar Google News RSS se aati hai. Rasta: rss2json pehle,
    fail ho toh AllOrigins/Codetabs se raw RSS XML parse.
@@ -245,7 +245,7 @@
     if (!stocks.length) return "";
     return '<span class="bp-news-chips">' + stocks.map(function (st) {
       return '<a class="bp-news-chip" href="./?symbol=' + encodeURIComponent(st.ticker) +
-        '&v=204" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
+        '&v=205" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
         ' · ' + esc(shortName(st)) + "</a>";
     }).join("") + "</span>";
   }
