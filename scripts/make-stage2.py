@@ -72,7 +72,53 @@ def fetch_mcap(symbols):
     return mcap
 
 
+def repair_flat_candles():
+    """v206: subah wala snapshot kabhi-kabhi sirf open wali flat candle
+    likh deta hai. Usi din ke asli NSE OHLC (data/nse-live.json) se
+    aakhri flat candle theek karo. Asli data na mile toh haath mat
+    lagao — fake candle kabhi nahi. Purane din ki flat candle isse
+    nahi banti (us din ka OHLC is file me nahi hota)."""
+    try:
+        live = json.load(open(os.path.join(ROOT, "data/nse-live.json"),
+                              encoding="utf-8-sig"))
+        quotes = live.get("quotes", {})
+        mt = live.get("marketTime") or live.get("updatedAt") or ""
+        when = datetime.fromisoformat(mt.replace("Z", "+00:00"))
+        live_day = when.astimezone(IST).strftime("%Y-%m-%d")
+    except Exception as e:
+        print(f"flat repair skip: {e}")
+        return
+    fixed = 0
+    for path in sorted(glob.glob(os.path.join(ROOT, "data/shards/shard_*.json"))):
+        shard = json.load(open(path, encoding="utf-8-sig"))
+        changed = False
+        for sym, bars in shard.items():
+            if not bars or bars[-1][0] != live_day:
+                continue
+            b = bars[-1]
+            if not (b[1] == b[2] == b[3] == b[4]):
+                continue
+            q = quotes.get(sym.replace(".NS", ""))
+            if not q or len(q) < 7:
+                continue
+            ltp, open_, high, low, _prev, _chg, vol = q[:7]
+            if not all(isinstance(x, (int, float)) and x > 0
+                       for x in (ltp, open_, high, low)):
+                continue
+            if high == low or not vol:
+                continue  # asli trade hi nahi, flat hi sach hai
+            bars[-1] = [live_day, round(open_, 2), round(max(high, open_, ltp), 2),
+                        round(min(low, open_, ltp), 2), round(ltp, 2), int(vol)]
+            changed = True
+            fixed += 1
+        if changed:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(shard, f, separators=(",", ":"))
+    print(f"flat candle repair: {fixed} stock ka {live_day} candle asli OHLC se theek")
+
+
 def main():
+    repair_flat_candles()
     names = {}
     try:
         uni = json.load(open(os.path.join(ROOT, "nse-universe.json"),
@@ -107,7 +153,10 @@ def main():
                 continue
 
             def ret(k):
-                return closes[-1] / closes[-1 - k] - 1 if len(closes) > k else 0
+                # phone (minervini.js) jaisa: history kam ho toh sabse
+                # purani close se hisaab, 0 nahi (v206 ek hisaab)
+                idx = max(0, len(closes) - 1 - k)
+                return closes[-1] / closes[idx] - 1 if closes[idx] else 0
             rs_raw = 0.4 * ret(63) + 0.2 * ret(126) + 0.2 * ret(189) + 0.2 * ret(252)
             scanned.append((sym, bars, rs_raw))
 
@@ -144,10 +193,17 @@ def main():
         s50, s150, s200 = sma(closes, 50), sma(closes, 150), sma(closes, 200)
         hi52, lo52 = max(highs[-252:]), min(lows[-252:])
         rs = rs_rank.get(sym)
-        tt = sum([close > s50, close > s150, close > s200,
-                  s50 > s150 > s200,
-                  n > 220 and s200 > sma(closes[:-20], 200),
-                  close >= 0.75 * hi52, close >= 1.3 * lo52,
+        # v206 ek hisaab: TT ke 8 point hu-ba-hu phone (minervini.js)
+        # wale — pehle shaam wala alag gin raha tha, 36 stock farak tha.
+        s200_1m = sma(closes[:-21], 200) if n > 221 else None
+        sma200_up = bool(s200_1m and s200 > s200_1m)
+        tt = sum([close > s150 and close > s200,
+                  s150 > s200,
+                  sma200_up,
+                  s50 > s150 and s50 > s200,
+                  close > s50,
+                  close >= 1.3 * lo52,
+                  close >= 0.75 * hi52,
                   (rs or 0) >= 70])
         pivot = max(highs[-21:-1])
         dist = round((close / pivot - 1) * 100, 1) if pivot else None
@@ -175,8 +231,32 @@ def main():
         }
         for k in CARRY:
             row[k] = old.get(k, DEFAULTS.get(k))
-        # Stage fresh: TT 7+ aur SMA order sahi = Stage 2, warna watch
-        row["stage"] = 2 if (tt >= 7 and close > s50 > s150 > s200) else (1 if close > s200 else 4)
+        # v206: carry setup taaza close se jaancho — fail/extended
+        # setup saved list me jhootha na rahe (GALAPREC/TIMETECHNO).
+        if row.get("mt") and row.get("mtEntry"):
+            row["mtDist"] = round((close / row["mtEntry"] - 1) * 100, 1)
+            if row.get("mtStatus") == "Breakout" and close < row["mtEntry"]:
+                row["mt"], row["mtStatus"] = False, "Fail"
+            elif close > row["mtEntry"] * 1.05:
+                row["mt"], row["mtStatus"] = False, "Extended"
+            elif row.get("mtStatus") == "Ready" and close >= row["mtEntry"]:
+                row["mtStatus"], row["mtAge"] = "Breakout", 0
+        if row.get("wb") and row.get("wbHi"):
+            row["wbDist"] = round((close / row["wbHi"] - 1) * 100, 1)
+            if row.get("wbStatus") == "Breakout" and close < row["wbHi"]:
+                row["wbStatus"] = "Ready"
+            elif row.get("wbStatus") == "Ready" and close >= row["wbHi"]:
+                row["wbStatus"] = "Breakout"
+        # Stage fresh, phone wala hi rule (v206): 8/8, ya 200 ke upar +
+        # 150>200 + 200 rising + TT 6+ = Stage 2.
+        if tt == 8 or (close > s200 and s150 > s200 and sma200_up and tt >= 6):
+            row["stage"] = 2
+        elif close < s200 and not sma200_up and s50 < s150:
+            row["stage"] = 4
+        elif close < s50 and s50 < s150 and close < 0.85 * hi52 and not sma200_up:
+            row["stage"] = 3
+        else:
+            row["stage"] = 1
         row["base"] = old.get("base")
         row["pocket"] = old.get("pocket", 0)
         # Buy fresh, phone wala rule: pivot zone 0..+5%, volume 1.35x+
