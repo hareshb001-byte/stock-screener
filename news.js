@@ -1,8 +1,11 @@
-/* Bullopedia Latest News tab (v201) — Google News RSS, free, no key.
-   Google Finance ka direct data nahi milta; wahi market khabar Google News
-   RSS se aati hai. Rasta: rss2json (CORS-free JSON) pehle, fail ho toh
-   AllOrigins/Codetabs se raw RSS XML parse. Kuch na mile toh sach message,
-   fake khabar kabhi nahi. */
+/* Bullopedia Latest News page (v202) — alag page news.html, Study/learn.html jaisa.
+   Google News RSS, free, no key. Google Finance ka direct data nahi milta;
+   wahi market khabar Google News RSS se aati hai. Rasta: rss2json pehle,
+   fail ho toh AllOrigins/Codetabs se raw RSS XML parse.
+   Khabar me stock ka naam/symbol pakka mile toh neeche chip lagega —
+   chip tap = Bullopedia chart (./?symbol=TICKER), headline tap = khabar.
+   Galat chip kabhi nahi: aam shabd (Power, India) par chip nahi, ek naam
+   do stock ka ho toh woh naam hi hata diya jata hai. Fake khabar kabhi nahi. */
 (function () {
   "use strict";
   var QUERIES = [
@@ -15,7 +18,47 @@
   var shown = PAGE;
   var loading = false;
   var loadedAt = 0;
-  var savedVisibility = null;
+  var aliasMap = null; /* normalized alias -> {ticker, name} */
+  var tickerSet = {};
+
+  /* Aam shabd — in par akela chip kabhi nahi. */
+  var GENERIC = {};
+  ("india indian power energy bank banks finance financial industries industry " +
+   "limited ltd private company corporation corp services service technologies " +
+   "technology systems solutions holdings group international global national " +
+   "general first united new modern royal prime capital markets market securities " +
+   "investments investment pharmaceuticals pharma healthcare health life care " +
+   "eternal future premier supreme classic electronics electrical engineering " +
+   "motors motor auto automobiles steel cement chemicals chemical foods food " +
+   "textiles textile garments infra infrastructure constructions construction " +
+   "projects project ventures enterprise enterprises associates brothers sons " +
+   "state central northern southern eastern western metro city urban rural " +
+   "sun moon star golden silver diamond crystal imperial crown and of the for").split(" ")
+    .forEach(function (w) { GENERIC[w] = true; });
+
+  /* Mashhoor chhota naam jo company name se seedha nahi banta.
+     Sirf tab lagega jab ticker universe me sach me ho. */
+  var CURATED = {
+    "SBIN": ["sbi", "state bank"],
+    "LT": ["l&t", "larsen and toubro", "larsen"],
+    "HINDUNILVR": ["hul", "hindustan unilever"],
+    "M&M": ["m&m", "mahindra and mahindra"],
+    "KOTAKBANK": ["kotak bank", "kotak mahindra"],
+    "ETERNAL": ["zomato"],
+    "BHARTIARTL": ["airtel", "bharti airtel"],
+    "MARUTI": ["maruti suzuki", "maruti"],
+    "IOC": ["indian oil"],
+    "ULTRACEMCO": ["ultratech cement", "ultratech"],
+    "ASIANPAINT": ["asian paints"],
+    "NESTLEIND": ["nestle india", "nestle"],
+    "SUNPHARMA": ["sun pharma"],
+    "DRREDDY": ["dr reddy", "dr reddys", "reddy labs"],
+    "DIVISLAB": ["divis labs", "divi labs"],
+    "APOLLOHOSP": ["apollo hospitals", "apollo hospital"],
+    "MAXHEALTH": ["max healthcare"],
+    "TRENT": ["trent"],
+    "TITAN": ["titan company"]
+  };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -23,6 +66,103 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  function normText(s) {
+    return " " + String(s || "").toLowerCase()
+      .replace(/&/g, " and ").replace(/['’]/g, "")
+      .replace(/[^a-z0-9]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+  }
+  function coreName(name) {
+    var words = normText(name).trim().split(" ").filter(Boolean);
+    if (words[0] === "the") words.shift();
+    var suffix = { limited: 1, ltd: 1, private: 1, pvt: 1, company: 1, co: 1, corporation: 1, corp: 1 };
+    while (words.length > 1 && suffix[words[words.length - 1]]) words.pop();
+    if (words.length > 2 && words[words.length - 2] === "and") words.splice(words.length - 2, 2);
+    /* "Polycab India" -> polycab, par "Coal India" -> coal india hi rahe
+       (akela "coal" aam shabd hai, galat chip lagega). */
+    if (words.length > 1 && words[words.length - 1] === "india") {
+      var rest = words.slice(0, -1);
+      if (rest.length >= 2 || (rest[0].length >= 5 && !GENERIC[rest[0]])) words = rest;
+    }
+    return words;
+  }
+  function aliasValid(words) {
+    if (!words.length) return false;
+    if (words.length === 1) return words[0].length >= 5 && !GENERIC[words[0]];
+    return words.some(function (w) { return !GENERIC[w] && w.length >= 4; });
+  }
+  function buildAliases(stocks) {
+    var map = {}; /* alias -> {ticker: {ticker,name}} ambiguity pakadne ke liye */
+    function add(alias, stock) {
+      alias = alias.trim();
+      if (!alias) return;
+      if (!map[alias]) map[alias] = {};
+      map[alias][stock.ticker] = stock;
+    }
+    stocks.forEach(function (st) {
+      if (!st || !st.ticker || !st.name) return;
+      tickerSet[st.ticker] = st;
+      var core = coreName(st.name);
+      if (aliasValid(core)) add(core.join(" "), st);
+      if (core.length >= 3) {
+        var first2 = core.slice(0, 2);
+        if (aliasValid(first2)) add(first2.join(" "), st);
+      }
+      var initials = 0;
+      while (initials < core.length && core[initials].length === 1) initials++;
+      if (initials >= 2 && core.length > initials) {
+        add(core.slice(0, initials).join("") + " " + core.slice(initials).join(" "), st);
+      }
+    });
+    Object.keys(CURATED).forEach(function (ticker) {
+      var st = tickerSet[ticker];
+      if (!st) return;
+      CURATED[ticker].forEach(function (a) { add(normText(a).trim(), st); });
+    });
+    aliasMap = {};
+    Object.keys(map).forEach(function (alias) {
+      var tickers = Object.keys(map[alias]);
+      if (tickers.length === 1) aliasMap[alias] = map[alias][tickers[0]];
+      /* ek naam, do stock = pakka nahi, chip nahi */
+    });
+    return aliasMap;
+  }
+  function matchStocks(title) {
+    if (!aliasMap) return [];
+    var hay = normText(title);
+    var found = []; /* {st, pos} — chip headline ke order me */
+    var claimed = [];
+    var aliases = Object.keys(aliasMap).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < aliases.length; i++) {
+      var alias = aliases[i];
+      var at = hay.indexOf(" " + alias + " ");
+      if (at < 0) continue;
+      var start = at + 1, end = start + alias.length;
+      if (claimed.some(function (c) { return start < c[1] && end > c[0]; })) continue;
+      var st = aliasMap[alias];
+      if (found.some(function (f) { return f.st.ticker === st.ticker; })) continue;
+      claimed.push([start, end]);
+      found.push({ st: st, pos: start });
+    }
+    /* Symbol wala rasta: headline me BADA akshar me ticker (TCS, KEI, SBIN).
+       Aam shabd wala ticker nahi, chhota ticker nahi. */
+    var tokens = String(title || "").split(/[^A-Za-z0-9&-]+/).filter(Boolean);
+    tokens.forEach(function (tok) {
+      if (tok.length < 3 || tok !== tok.toUpperCase()) return;
+      var st = tickerSet[tok];
+      if (!st || GENERIC[tok.toLowerCase()]) return;
+      if (found.some(function (f) { return f.st.ticker === st.ticker; })) return;
+      found.push({ st: st, pos: hay.indexOf(" " + tok.toLowerCase() + " ") });
+    });
+    found.sort(function (a, b) { return a.pos - b.pos; });
+    return found.slice(0, 3).map(function (f) { return f.st; });
+  }
+  function shortName(st) {
+    var core = coreName(st.name);
+    return core.map(function (w) {
+      return w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(" ");
+  }
+
   function rssUrl(q) {
     return "https://news.google.com/rss/search?q=" + encodeURIComponent(q) +
       "&hl=en-IN&gl=IN&ceid=IN:en";
@@ -98,6 +238,15 @@
     var days = Math.floor(hrs / 24);
     return days + (days === 1 ? " day ago" : " days ago");
   }
+  function chipsHtml(title) {
+    var stocks = matchStocks(title);
+    if (!stocks.length) return "";
+    return '<span class="bp-news-chips">' + stocks.map(function (st) {
+      return '<a class="bp-news-chip" href="./?symbol=' + encodeURIComponent(st.ticker) +
+        '&v=202" aria-label="' + esc(st.ticker) + ' chart kholo">📈 ' + esc(st.ticker) +
+        ' · ' + esc(shortName(st)) + "</a>";
+    }).join("") + "</span>";
+  }
   function render() {
     var list = $("bpNewsList");
     var more = $("bpNewsMoreBtn");
@@ -109,16 +258,17 @@
       return;
     }
     list.innerHTML = items.slice(0, shown).map(function (it) {
-      return '<a class="bp-news-item" href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
+      return '<div class="bp-news-item">' +
         '<span class="bp-news-time"><i></i>' + esc(timeAgo(it.time)) + "</span>" +
         '<span class="bp-news-body"><span class="bp-news-source">' + esc(it.source) + "</span>" +
-        '<span class="bp-news-headline">' + esc(it.title) + "</span></span></a>";
+        '<a class="bp-news-headline" href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
+        esc(it.title) + "</a>" + chipsHtml(it.title) + "</span></div>";
     }).join("");
     if (more) more.hidden = shown >= items.length;
     if (status && loadedAt) {
       var d = new Date(loadedAt);
       status.textContent = items.length + " khabar · fresh " +
-        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST";
+        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST · chip tap = chart";
     }
   }
   function load(force) {
@@ -149,57 +299,25 @@
       render();
     });
   }
-  function viewNodes() {
-    return [
-      $("minerviniBuySection"), $("bullopediaIntelligencePanel"),
-      document.querySelector(".quick-bar"), $("radarSection"),
-      $("alertBanner"), $("heroStrip"), document.querySelector(".workspace"),
-      $("personalWatchlistPanel")
-    ].filter(Boolean);
-  }
-  function openNews() {
-    var panel = $("bpNewsPanel");
-    var tab = $("bpNewsTab");
-    if (!panel || !panel.classList.contains("hidden")) { load(false); return; }
-    var nodes = viewNodes();
-    savedVisibility = nodes.map(function (n) { return [n, n.classList.contains("hidden")]; });
-    nodes.forEach(function (n) { n.classList.add("hidden"); });
-    document.querySelectorAll(".bullopedia-tab-btn").forEach(function (b) {
-      b.classList.toggle("active", b === tab);
-    });
-    panel.classList.remove("hidden");
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-    load(false);
-  }
-  function closeNews() {
-    var panel = $("bpNewsPanel");
-    if (!panel || panel.classList.contains("hidden")) return;
-    panel.classList.add("hidden");
-    $("bpNewsTab")?.classList.remove("active");
-    if (savedVisibility) {
-      savedVisibility.forEach(function (pair) { pair[0].classList.toggle("hidden", pair[1]); });
-      savedVisibility = null;
-    }
+  function loadUniverse() {
+    return fetchTimeout("nse-universe.json", 12000)
+      .then(function (r) { return r.json(); })
+      .then(function (data) { buildAliases((data && data.stocks) || []); })
+      .catch(function () { aliasMap = {}; });
   }
   function init() {
-    var tab = $("bpNewsTab");
-    if (!tab) return;
-    tab.addEventListener("click", openNews);
+    if (!$("bpNewsList")) return;
     $("bpNewsMoreBtn")?.addEventListener("click", function () { shown += PAGE; render(); });
     $("bpNewsRefreshBtn")?.addEventListener("click", function () { load(true); });
-    document.getElementById("bullopediaTabs")?.addEventListener("click", function (event) {
-      if (event.target.closest("[data-bp-tab]") || event.target.closest("#personalWatchlistTab")) closeNews();
-    });
-    document.querySelector(".bottom-tab-bar")?.addEventListener("click", function (event) {
-      if (event.target.closest("#bpNewsBottomBtn")) return;
-      closeNews();
-    });
-    $("bpNewsBottomBtn")?.addEventListener("click", openNews);
-    setInterval(function () {
-      var panel = $("bpNewsPanel");
-      if (panel && !panel.classList.contains("hidden")) load(false);
-    }, 5 * 60 * 1000);
+    loadUniverse().then(function () { if (items.length) render(); });
+    load(false);
+    setInterval(function () { load(false); }, 5 * 60 * 1000);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
-  else init();
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { buildAliases: buildAliases, matchStocks: matchStocks, coreName: coreName };
+  }
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+    else init();
+  }
 })();
