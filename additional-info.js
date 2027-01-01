@@ -10,10 +10,13 @@
   "use strict";
   var DATA_URL = "./data/additional-info.json";
   var RESULT_URL = "./data/result-dates.json";
+  var NEWS_URL = "./data/stock-news.json"; // v200: Breakout Global sheet STOCK NEWS
   var cache = null;
   var loading = null;
   var resultCache = null;
   var resultLoading = null;
+  var newsCache = null;
+  var newsLoading = null;
   var detailSymbol = null;
 
   function esc(v) {
@@ -42,6 +45,16 @@
       .then(function (j) { resultCache = j || { results: {} }; return resultCache; })
       .catch(function () { resultCache = { results: {} }; return resultCache; });
     return resultLoading;
+  }
+
+  function loadNews() {
+    if (newsCache) return Promise.resolve(newsCache);
+    if (newsLoading) return newsLoading;
+    newsLoading = fetch(NEWS_URL, { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { newsCache = j || { stocks: {} }; return newsCache; })
+      .catch(function () { newsCache = { stocks: {} }; return newsCache; });
+    return newsLoading;
   }
 
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -128,13 +141,13 @@
   }
 
   // Jo hissa asli data ke saath hai sirf wahi banta hai; kuch na ho toh "".
-  function panelBodyHtml(symbol, data, resultData) {
+  function panelBodyHtml(symbol, data, resultData, newsData) {
     var sym = cleanSymbol(symbol);
     var entry = data && data.stocks ? data.stocks[sym] : null;
     var blocks = [];
     var resultBlock = resultBlockHtml(sym, resultData);
     if (resultBlock) blocks.push(resultBlock);
-    if (!entry) return blocks.join("");
+    entry = entry || {};
 
     var fii = holdingRow("FII", entry.fii);
     var dii = holdingRow("DII", entry.dii);
@@ -168,6 +181,39 @@
       blocks.push(cat + "</div></div>");
     }
 
+    // v200: stock news + broker target (Breakout Global sheet se).
+    var ne = newsData && newsData.stocks ? newsData.stocks[sym] : null;
+    if (ne && ne.news && ne.news.headline) {
+      var n = ne.news;
+      var nCls = /negative/i.test(n.impact || "") ? "addinfo-tag-neg"
+        : /neutral/i.test(n.impact || "") ? "addinfo-tag-neu" : "addinfo-tag-pos";
+      var nb = '<div class="addinfo-block"><div class="addinfo-head">Stock News' +
+        '<span class="addinfo-src">' + esc(n.date || "") + '</span></div>' +
+        '<div class="addinfo-catalyst"><span class="addinfo-tag ' + nCls + '">' +
+        esc(n.impact || "Neutral") + '</span>' +
+        '<div class="addinfo-title">' + esc(n.headline) + '</div>';
+      var nmeta = [n.source].filter(Boolean).map(esc).join(" \u00b7 ");
+      if (nmeta || n.url) {
+        nb += '<div class="addinfo-note">' + nmeta +
+          (n.url ? (nmeta ? " \u00b7 " : "") + '<a href="' + esc(n.url) +
+            '" target="_blank" rel="noopener">khabar kholo \u2192</a>' : "") + '</div>';
+      }
+      blocks.push(nb + '</div></div>');
+    }
+    if (ne && ne.broker && hasNum(ne.broker.target)) {
+      var b = ne.broker;
+      var up = hasNum(b.upside)
+        ? ' <span class="addinfo-change ' + (Number(b.upside) >= 0 ? 'addinfo-up' : 'addinfo-down') + '">' +
+          (Number(b.upside) >= 0 ? '\u25b2 +' : '\u25bc ') + Number(b.upside).toFixed(1) + '%</span>' : '';
+      var bb = '<div class="addinfo-block"><div class="addinfo-head">Broker Target' +
+        '<span class="addinfo-src">' + esc(b.reportDate || "") + '</span></div>' +
+        '<div class="addinfo-line"><span class="addinfo-val">\u20b9' +
+        Number(b.target).toLocaleString('en-IN') + '</span>' + up +
+        (b.rating ? '<span class="addinfo-type">' + esc(b.rating) + '</span>' : '') + '</div>' +
+        '<div class="addinfo-note">' + esc(b.house || '') + '</div></div>';
+      blocks.push(bb);
+    }
+
     if (!blocks.length) return "";
     var html = blocks.join("");
     if (data.updated) {
@@ -190,9 +236,9 @@
     card.hidden = true;
     panel.innerHTML = "";
     var wanted = detailSymbol;
-    Promise.all([load(), loadResults()]).then(function (both) {
+    Promise.all([load(), loadResults(), loadNews()]).then(function (both) {
       if (wanted !== detailSymbol) return; // stock badal gaya, purana jawab chhodo
-      var body = panelBodyHtml(wanted, both[0], both[1]);
+      var body = panelBodyHtml(wanted, both[0], both[1], both[2]);
       if (!body) { card.hidden = true; panel.innerHTML = ""; return; }
       panel.innerHTML = body;
       panel.hidden = false;
