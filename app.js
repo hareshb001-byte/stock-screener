@@ -1782,7 +1782,7 @@
     // v176: purana phone cache Weekly Base (wb) field ke bina save tha —
     // chip count 0 aur list khali dikhti thi. Aisi list aaye toh fresh
     // stage2.json (wb ke saath) laakar dobara paint karo, ek hi baar.
-    if (!baseStocks.some((s) => "wb" in s) && !state._wbFallbackTried) {
+    if ((!baseStocks.some((s) => "wb" in s) || !baseStocks.some((s) => "hb" in s)) && !state._wbFallbackTried) {
       state._wbFallbackTried = true;
       fetch("./stage2.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((data) => {
         if (data?.stocks?.some((s) => "wb" in s)) paintStage2(data.stocks, "Chartink scanner ke stocks · " + (data.updated || "") + " · tap = chart khulega");
@@ -1811,20 +1811,22 @@
       const inIpoFilter = state.stage2Filter === "ipobase";
       const inFiiFilter = state.stage2Filter === "fiibadha";
       const inWbFilter = state.stage2Filter === "weeklybase";
+      const inHbFilter = state.stage2Filter === "hareshbreak";
       const fh = inFiiFilter ? fiiOf(st) : null;
       const fiiText = fh ? ` · FII ▲ +${fh.fiiChg.toFixed(2)} pts${fh.latestQ && fh.prevQ ? ` (${fh.latestQ} vs ${fh.prevQ})` : ""}${fh.diiChg != null ? ` · DII ${fh.diiChg > 0 ? "▲ +" : fh.diiChg < 0 ? "▼ " : "■ "}${fh.diiChg.toFixed(2)} pts` : ""}` : "";
-      const status = inWbFilter && st.wb ? ("WEEKLY BASE · " + String(st.wbStatus || "").toUpperCase())
+      const status = inHbFilter && st.hb ? ("HARESH BREAK +" + st.hbPct + "%")
+        : inWbFilter && st.wb ? ("WEEKLY BASE · " + String(st.wbStatus || "").toUpperCase())
         : fh ? ("FII ▲ +" + fh.fiiChg.toFixed(2))
         : inIpoFilter && st.ipo ? ("IPO BASE · " + String(st.ipoStatus || "").toUpperCase())
         : st.mt ? ("MOTHER TIGHT" + (st.mtStatus ? " · " + st.mtStatus.toUpperCase() : "")) : st.tight ? "VCP TIGHT" : st.buy ? "BREAKOUT" : st.vcp ? "VCP" : (st.p >= 0 ? "+" : "") + Number(st.p || 0).toFixed(2) + "%";
-      const tone = (inWbFilter && st.wb && st.wbStatus !== "Ban raha hai") || fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
+      const tone = (inHbFilter && st.hb) || (inWbFilter && st.wb && st.wbStatus !== "Ban raha hai") || fh || st.mt || st.tight || st.buy || (inIpoFilter && st.ipo && st.ipoStatus !== "Ban raha hai") ? "bp-status-good" : st.vcp || (inIpoFilter && st.ipo) ? "bp-status-mid" : "";
       return `
       <div class="bp-stock-wrap">
       <button type="button" class="bp-stock-row${st.buy ? " bp-breakout-row" : ""}" data-stage2-symbol="${escapeHtml(st.s)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
           <span class="elite-sym">${escapeHtml(st.s)}</span>
-          <span class="elite-sub">${escapeHtml(st.n || "")}${inWbFilter && st.wb ? ` · ${st.wbWeeks} hafte base ₹${Number(st.wbLo).toLocaleString("en-IN")}–₹${Number(st.wbHi).toLocaleString("en-IN")} · ${st.wbDist >= 0 ? "+" : ""}${st.wbDist}% · RS ${st.rs ?? "--"}` : inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · ${st.stage === 2 ? "Stage 2" : st.stage ? "Stage " + st.stage + " (watch)" : "Stage --"} · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
+          <span class="elite-sub">${escapeHtml(st.n || "")}${inHbFilter && st.hb ? ` · ${st.hbYear} high ₹${Number(st.hbPrev).toLocaleString("en-IN")} · +${st.hbPct}% upar · Stage 2 · RS ${st.rs ?? "--"}` : inWbFilter && st.wb ? ` · ${st.wbWeeks} hafte base ₹${Number(st.wbLo).toLocaleString("en-IN")}–₹${Number(st.wbHi).toLocaleString("en-IN")} · ${st.wbDist >= 0 ? "+" : ""}${st.wbDist}% · RS ${st.rs ?? "--"}` : inIpoFilter && st.ipo ? ` · IPO ${st.ipoDays} din pehle list · RS ${st.rs ?? "--"} · Entry ₹${Number(st.ipoEntry).toLocaleString("en-IN")} · Risk ${st.ipoRisk}% · Base ${st.ipoRange10}% tight` : st.tt != null ? ` · ${st.stage === 2 ? "Stage 2" : st.stage ? "Stage " + st.stage + " (watch)" : "Stage --"} · RS ${st.rs ?? "--"} · TT ${st.tt}/8${st.mt && st.mtEntry != null ? ` · Entry ₹${Number(st.mtEntry).toLocaleString("en-IN")} · Risk ${st.mtRisk}%` : st.dist != null ? ` · Pivot ${st.dist >= 0 ? "+" : ""}${st.dist}%` : ""}` : ""}${escapeHtml(fiiText)}</span>
         </span>
         <span class="bp-row-right">
           <span class="bp-conviction">₹${Number(st.c).toLocaleString("en-IN")}</span>
@@ -1900,6 +1902,9 @@
       ["vcptight", "VCP Tight", (s) => s.tight && s.tt >= 7],
       ["weeklybase", "Weekly Base", (s) => s.wb && !s.ipoOnly],
       ["mothertight", "Mother Tight", (s) => s.mt && !s.ipoOnly],
+      // v199 HARESH BREAK (Haresh ki strategy): Stage 2 stock jo previous
+      // calendar year ke high ko break karke upar hai, woh active.
+      ["hareshbreak", "HARESH BREAK", (s) => s.hb && s.stage === 2 && !s.ipoOnly],
       ["ipobase", "IPO Base", (s) => s.ipo],
       ["fiibadha", "FII Badha ▲", (s) => { const h = fiiOf(s); return !s.ipoOnly && !!h && h.fiiChg > 0; }],
       ["stalk", "Pivot Stalk", (s) => s.tt >= 7 && s.dist != null && s.dist >= -8 && s.dist < 0],
@@ -1937,12 +1942,19 @@
         // Sabse zyada FII badha sabse upar.
         list = [...list].sort((a, b) => (fiiOf(b)?.fiiChg ?? -99) - (fiiOf(a)?.fiiChg ?? -99) || (b.rs ?? 0) - (a.rs ?? 0));
       }
+      if (key === "hareshbreak") {
+        // Fresh break pehle: break % sabse kam = abhi-abhi previous year
+        // high ke upar gaya, woh sabse upar.
+        list = [...list].sort((a, b) => (a.hbPct ?? 99) - (b.hbPct ?? 99) || (b.rs ?? 0) - (a.rs ?? 0));
+      }
       if (note) note.textContent = key === "ipobase"
         ? "Recent IPO · primary base · Stage 2 structure · tap = chart khulega"
         : key === "weeklybase"
         ? "Weekly lamba tight base · breakout ke paas wale upar · tap = Weekly chart khulega"
         : key === "fiibadha"
         ? "FII holding sabse zyada badha · latest quarter vs pichla quarter · tap = chart khulega"
+        : key === "hareshbreak"
+        ? "HARESH BREAK · Stage 2 stock previous year high ke upar active · fresh break pehle · tap = chart khulega"
         : (label || stage2BaseLabel || note.textContent);
       if (key === "mothertight") {
         // Fresh-first: aaj ka breakout, phir Ready (trigger ke sabse paas),
@@ -1971,10 +1983,10 @@
         moreBtn.textContent = "Saare " + list.length + " stocks dekho";
         moreBtn.onclick = () => { paint(list); moreBtn.hidden = true; };
       }
-      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "weeklybase" ? "Abhi koi Weekly Base setup criteria par nahi hai — scan pura hone par yahan asli weekly base wale stock aayenge." : key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
+      if (!list.length) wrap.innerHTML = `<p class="muted-note">${key === "hareshbreak" ? "Abhi koi Stage 2 stock previous year high ke upar nahi hai — scan pura hone par yahan HARESH BREAK active stock aayenge." : key === "weeklybase" ? "Abhi koi Weekly Base setup criteria par nahi hai — scan pura hone par yahan asli weekly base wale stock aayenge." : key === "ipobase" ? "Abhi koi IPO base setup criteria par nahi hai — scan pura hone par yahan sahi IPO stocks aayenge." : key === "fiibadha" ? "FII data load ho raha hai — thodi der mein yahan FII badhe stocks aayenge." : "Is filter mein abhi koi stock nahi hai."}</p>`;
     };
     // v193 simple: main 6 chip, baki "Aur" ke andar.
-    const MAIN_CHIPS = ["all", "top20", "vcptight", "weeklybase", "mothertight", "fiibadha"];
+    const MAIN_CHIPS = ["all", "top20", "vcptight", "weeklybase", "mothertight", "hareshbreak", "fiibadha"];
     const chipHtml = ([k, label, fn]) =>
       `<button type="button" data-filter="${k}" class="chip-btn" ${!hasMinervini && k !== "all" && k !== "ipobase" && k !== "fiibadha" ? "disabled style=\"opacity:.45;\"" : ""}>${label} · ${k === "top20" ? Math.min(20, stocks.filter(fn).length) : stocks.filter(fn).length}</button>`;
     const showAllChips = state._stage2AllChips || MAIN_CHIPS.includes(state.stage2Filter || "all") === false;
@@ -2097,6 +2109,13 @@
       // v175 Weekly Base scanner: asli weekly bars se lamba tight base.
       const wbFound = window.MinerviniEngine?.toWeeklyBars
         ? detectLatestWeeklyBase(window.MinerviniEngine.toWeeklyBars(bars)) : null;
+      // v199 HARESH BREAK: previous calendar year (IST current year - 1)
+      // ka high asli bars se; Stage 2 + price uske upar = active.
+      // Saal badle toh rule khud shift, koi hardcode saal nahi.
+      const hbYear = Number(new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", year: "numeric" }).format(new Date())) - 1;
+      const hbPrevHighs = bars.filter((b) => String(b.time || "").startsWith(String(hbYear))).map((b) => b.high).filter((h) => h > 0);
+      const hbPrev = hbPrevHighs.length ? Math.max(...hbPrevHighs) : null;
+      const hbActive = r.stage?.code === 2 && hbPrev != null && close > hbPrev;
       out.push({
         s: String(sym).replace(/\.NS$/, ""),
         n: r.metaExtra?.name || "",
@@ -2128,6 +2147,10 @@
         wbDist: wbFound ? Math.round(wbFound.distPct * 10) / 10 : null,
         wbRange: wbFound ? Math.round(wbFound.rangePct * 10) / 10 : null,
         wbScore: wbFound ? Math.round(wbFound.score) : null,
+        hb: hbActive,
+        hbPrev: hbPrev != null ? Math.round(hbPrev * 100) / 100 : null,
+        hbPct: hbActive ? Math.round(((close / hbPrev) - 1) * 10000) / 100 : null,
+        hbYear,
         range5: r.vcp?.last5RangePct != null ? Math.round(r.vcp.last5RangePct * 10) / 10 : null,
         entry: r.vcp?.pivotPrice ? Math.round(r.vcp.pivotPrice * 100) / 100 : null,
         sl: r.vcp?.stopLoss ? Math.round(r.vcp.stopLoss * 100) / 100 : null,
