@@ -1172,7 +1172,7 @@
     return "NSE Equity Universe";
   }
 
-  function buildSectorsFromRadar(results, niftyBars) {
+  function buildSectorsFromRadar(results, niftyBars, dayOffset = 0) {
     const list = Array.isArray(results) && results.length
       ? results
       : (state.analysis && state.dailyBars.length ? [{ ...state.analysis, _bars: state.dailyBars }] : []);
@@ -1182,8 +1182,12 @@
     // tha aur stocks 28 Dec ke the — isi mismatch se saare sector left
     // (IMPROVING/LAGGING) gir gaye aur LEADING khali dikha. Ab hisaab
     // Nifty ki aakhri date tak ke bars par hota hai, date label me dikhti hai.
-    const asOf = Array.isArray(niftyBars) && niftyBars.length
-      ? niftyBars[niftyBars.length - 1].time : null;
+    // v198: dayOffset 1 = pichhla trading day (sector badla nishan ke
+    // liye kal ka score wahi formula, ek bar peeche ke asli bars par).
+    const niftyUpTo = Array.isArray(niftyBars) && niftyBars.length > dayOffset
+      ? niftyBars.slice(0, niftyBars.length - dayOffset) : null;
+    const asOf = niftyUpTo && niftyUpTo.length
+      ? niftyUpTo[niftyUpTo.length - 1].time : null;
     const aligned = (bars) => {
       if (!Array.isArray(bars)) return [];
       if (!asOf) return bars;
@@ -1191,9 +1195,9 @@
       while (end > 0 && bars[end - 1].time > asOf) end--;
       return end === bars.length ? bars : bars.slice(0, end);
     };
-    const n1m = calcReturnPct(niftyBars, 21) ?? 0;
-    const n3m = calcReturnPct(niftyBars, 63) ?? 0;
-    const n6m = calcReturnPct(niftyBars, 126) ?? 0;
+    const n1m = calcReturnPct(niftyUpTo, 21) ?? 0;
+    const n3m = calcReturnPct(niftyUpTo, 63) ?? 0;
+    const n6m = calcReturnPct(niftyUpTo, 126) ?? 0;
     // Ek stock ka 5995% wala data-jump (MELSTAR) poore sector ko kheench
     // raha tha — return ko ±60% par cap karo, sector ka sach bachega.
     const capRet = (v) => (v == null ? null : Math.max(-60, Math.min(60, v)));
@@ -1306,6 +1310,24 @@
         _accel: accel,
         _asOf: asOf
       });
+    }
+
+    // v198 sector badla nishan: kal thanda (<45) + aaj garam (>=55) +
+    // jump >=8. Qualified/tight flag dono din ek jaise rehte hain, isliye
+    // jump sirf bars wale hisse (breadth/RS/breakout) se aata hai.
+    // Kal ka data na ho toh nishan bilkul nahi — fake nahi.
+    if (!dayOffset) {
+      const prevList = buildSectorsFromRadar(results, niftyBars, 1);
+      const prevMap = new Map(prevList.map((x) => [x._baseName, x]));
+      for (const sec of sectorList) {
+        const prev = prevMap.get(sec._baseName);
+        if (prev && prev._asOf && sec._asOf && prev._asOf !== sec._asOf) {
+          sec._prevScore = prev._scoreNum;
+          sec._prevAsOf = prev._asOf;
+          sec._badla = prev._scoreNum < 45 && sec._scoreNum >= 55 &&
+            (sec._scoreNum - prev._scoreNum) >= 8;
+        }
+      }
     }
 
     sectorList.sort((a, b) => b._scoreNum - a._scoreNum);
@@ -2324,7 +2346,7 @@
     const dot = (p) => {
       const s = p.s;
       const color = s.quadrant === "LEADING" ? "#34d399" : s.quadrant === "IMPROVING" ? "#38bdf8" : s.quadrant === "WEAKENING" ? "#fb923c" : "#f87171";
-      return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}" style="left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%;background:${color};">${p.label}</button>`;
+      return `<button type="button" class="quad-dot" data-strong-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}${s._badla ? ` · kal ${s._prevScore} → aaj ${s._scoreNum}` : ""}" style="left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%;background:${color};">${p.label}</button>`;
     };
     const asOfText = quadSectors[0]?._asOf
       ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(quadSectors[0]._asOf + "T00:00:00Z"))
@@ -2342,7 +2364,7 @@
       <button type="button" class="sector-row" data-strong-sector="${escapeHtml(s._baseName)}">
         <span class="elite-rank">${i + 1}</span>
         <span class="elite-main">
-          <span class="elite-sym">${escapeHtml(s._baseName)}</span>
+          <span class="elite-sym">${escapeHtml(s._baseName)}${s._badla ? " 🔥▲" : ""}</span>
           <span class="elite-sub">${s._count} stocks · ${s._pct20 ?? "--"}% above 20 EMA · ${s._pctNear52 ?? "--"}% near 52W high · Breakouts ${s._breakouts} vs breakdowns ${s._breakdowns}</span>
           <span class="sector-bar"><span style="width:${s._scoreNum}%"></span></span>
         </span>
@@ -2370,10 +2392,13 @@
     };
     const heat = (score) => score >= 55 ? "hot" : score >= 45 ? "warm" : score >= 35 ? "cool" : "cold";
     grid.innerHTML = list.map((s) => `
-      <button type="button" class="heat-tile heat-${heat(s._scoreNum)}" data-heat-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}">
-        <span class="heat-name">${escapeHtml(short(s._baseName))}</span>
-        <span class="heat-meta">${s._scoreNum}${s.rs3m ? " · RS " + s.rs3m : ""}</span>
-      </button>`).join("");
+      <button type="button" class="heat-tile heat-${heat(s._scoreNum)}" data-heat-sector="${escapeHtml(s._baseName)}" title="${escapeHtml(s._baseName)} · ${s.quadrant} · Score ${s._scoreNum}${s._badla ? ` · kal ${s._prevScore} → aaj ${s._scoreNum}` : ""}">
+        <span class="heat-name">${escapeHtml(short(s._baseName))}${s._badla ? " 🔥▲" : ""}</span>
+        <span class="heat-meta">${s._badla ? `kal ${s._prevScore} → aaj ${s._scoreNum}` : `${s._scoreNum}${s.rs3m ? " · RS " + s.rs3m : ""}`}</span>
+      </button>`).join("") +
+      (list.some((s) => s._badla)
+        ? `<p class="muted-note" style="grid-column:1/-1;margin:4px 0 0;">🔥▲ = kal thanda, aaj garam</p>`
+        : "");
     wrap.hidden = false;
     if (typeof updateHeatmapSourceLabel === "function") updateHeatmapSourceLabel();
     if (list[0]) state._topSector = { name: list[0]._baseName, score: list[0]._scoreNum, rs: list[0].rs3m || "" };
@@ -4918,7 +4943,7 @@
       localStorage.setItem(STORAGE_WATCHLISTS_KEY, JSON.stringify({
         version: 1,
         activeWatchlistId: state.activeWatchlistId,
-        lists: state.watchlists.map(({ id, name, symbols }) => ({ id, name, symbols }))
+        lists: state.watchlists.map(({ id, name, symbols, notes }) => ({ id, name, symbols, notes: notes || {} }))
       }));
       state.watchlistStorageError = "";
       return true;
@@ -4941,7 +4966,12 @@
           name: list.name.trim().slice(0, 32) || "Watchlist",
           symbols: [...new Set(list.symbols
             .filter((symbol) => typeof symbol === "string" && symbol.trim())
-            .map((symbol) => symbol.trim().toUpperCase()))]
+            .map((symbol) => symbol.trim().toUpperCase()))],
+          notes: (list.notes && typeof list.notes === "object" && !Array.isArray(list.notes))
+            ? Object.fromEntries(Object.entries(list.notes)
+                .filter(([k, v]) => typeof k === "string" && typeof v === "string" && v.trim())
+                .map(([k, v]) => [k.trim().toUpperCase(), v.trim().slice(0, 140)]))
+            : {}
         }));
       state.watchlists = lists.length ? lists : [{ id: "main", name: "Main Watchlist", symbols: [] }];
       state.activeWatchlistId = state.watchlists.some((list) => list.id === parsed.activeWatchlistId)
@@ -5037,7 +5067,7 @@
       const reorderDisabled = state.watchlistSort !== "order";
       return `<tr class="watchlist-click-row" data-open-symbol="${escapeHtml(symbol)}">
         <td data-label="Symbol"><button type="button" class="watchlist-symbol" data-open-symbol="${escapeHtml(symbol)}" title="Open ${escapeHtml(symbol)} in the analyzer">${escapeHtml(symbol.replace(/\.NS$/, ""))}</button><span class="watchlist-asof">${escapeHtml(asOf)}</span></td>
-        <td data-label="Company Name">${escapeHtml(meta.name || meta.longName || symbol.replace(/\.NS$/, ""))}</td>
+        <td data-label="Company Name">${escapeHtml(meta.name || meta.longName || symbol.replace(/\.NS$/, ""))}${list.notes?.[symbol] ? `<span class="watchlist-note">📝 ${escapeHtml(list.notes[symbol])}</span>` : ""}</td>
         <td data-label="LTP" class="watchlist-number">${quote?.price == null ? "--" : fmtInr(quote.price)}</td>
         <td data-label="Change %" class="${changeClass}">${changeText}</td>
         <td data-label="Volume" class="watchlist-number">${quote ? formatWatchlistVolume(quote.volume) : "--"}</td>
@@ -5047,6 +5077,7 @@
         <td data-label="Order / Remove" class="watchlist-row-actions">
           <button type="button" class="watchlist-icon-btn" data-move-symbol="${escapeHtml(symbol)}" data-move-by="-1" aria-label="Move ${escapeHtml(symbol)} up" title="Move up" ${orderIndex <= 0 || reorderDisabled ? "disabled" : ""}>↑</button>
           <button type="button" class="watchlist-icon-btn" data-move-symbol="${escapeHtml(symbol)}" data-move-by="1" aria-label="Move ${escapeHtml(symbol)} down" title="Move down" ${orderIndex >= list.symbols.length - 1 || reorderDisabled ? "disabled" : ""}>↓</button>
+          <button type="button" class="watchlist-remove-btn" data-note-symbol="${escapeHtml(symbol)}" aria-label="Apna note ${escapeHtml(symbol)}">✎ Note</button>
           <button type="button" class="watchlist-remove-btn" data-remove-symbol="${escapeHtml(symbol)}" aria-label="Remove ${escapeHtml(symbol)}">Remove</button>
         </td>
       </tr>`;
@@ -5193,12 +5224,33 @@
     addToWatchlistBtn.title = included ? "This stock is already in the selected watchlist." : `Add ${state.symbol} to ${list?.name || "the selected watchlist"}`;
   }
 
+  // v198 Apna note: stock kyun dala, chhota note watchlist ke saath
+  // phone par save. Khali chhodo toh note delete, stock rehta hai.
+  function editWatchlistNote(symbol) {
+    const list = getActiveWatchlist();
+    if (!list || !symbol) return;
+    if (!list.notes) list.notes = {};
+    const current = list.notes[symbol] || "";
+    const entered = window.prompt(
+      `${symbol.replace(/\.NS$/, "")} — Apna note (kyun dala?)\nKhali chhod ke OK = note delete`,
+      current
+    );
+    if (entered == null) return;
+    const clean = entered.trim().slice(0, 140);
+    if (clean) list.notes[symbol] = clean;
+    else delete list.notes[symbol];
+    saveWatchlists();
+    renderWatchlistPanel();
+  }
+
   function addCurrentStockToWatchlist() {
     const list = getActiveWatchlist();
     if (!list || !state.analysis) return;
     if (!list.symbols.includes(state.analysis.symbol)) {
       list.symbols.push(state.analysis.symbol);
       saveWatchlists();
+      renderWatchlistPanel();
+      editWatchlistNote(state.analysis.symbol);
     }
     renderWatchlistPanel();
     if (!personalWatchlistPanel?.classList.contains("hidden")) refreshWatchlistQuotes();
@@ -5254,10 +5306,16 @@
   }
 
   function handleWatchlistPanelClick(event) {
+    const noteButton = event.target.closest("[data-note-symbol]");
+    if (noteButton) {
+      editWatchlistNote(noteButton.dataset.noteSymbol);
+      return;
+    }
     const removeButton = event.target.closest("[data-remove-symbol]");
     if (removeButton) {
       const list = getActiveWatchlist();
       list.symbols = list.symbols.filter((symbol) => symbol !== removeButton.dataset.removeSymbol);
+      if (list.notes) delete list.notes[removeButton.dataset.removeSymbol];
       saveWatchlists();
       renderWatchlistPanel();
       return;
