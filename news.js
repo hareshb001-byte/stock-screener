@@ -1,4 +1,4 @@
-/* Bullopedia Latest News page (v202) — alag page news.html, Study/learn.html jaisa.
+/* Bullopedia Latest News page (v203) — alag page news.html, Study/learn.html jaisa.
    Google News RSS, free, no key. Google Finance ka direct data nahi milta;
    wahi market khabar Google News RSS se aati hai. Rasta: rss2json pehle,
    fail ho toh AllOrigins/Codetabs se raw RSS XML parse.
@@ -231,7 +231,7 @@
   }
   function timeAgo(time) {
     var mins = Math.max(0, Math.round((Date.now() - time) / 60000));
-    if (mins < 1) return "abhi";
+    if (mins < 1) return "just now";
     if (mins < 60) return mins + " min ago";
     var hrs = Math.floor(mins / 60);
     if (hrs < 24) return hrs + (hrs === 1 ? " hour ago" : " hours ago");
@@ -243,7 +243,7 @@
     if (!stocks.length) return "";
     return '<span class="bp-news-chips">' + stocks.map(function (st) {
       return '<a class="bp-news-chip" href="./?symbol=' + encodeURIComponent(st.ticker) +
-        '&v=202" aria-label="' + esc(st.ticker) + ' chart kholo">📈 ' + esc(st.ticker) +
+        '&v=203" aria-label="View ' + esc(st.ticker) + ' chart">📈 ' + esc(st.ticker) +
         ' · ' + esc(shortName(st)) + "</a>";
     }).join("") + "</span>";
   }
@@ -253,7 +253,7 @@
     var status = $("bpNewsStatus");
     if (!list) return;
     if (!items.length) {
-      list.innerHTML = '<p class="bp-news-empty">Abhi khabar nahi aa rahi bhai. Internet check karke Refresh dabao — fake khabar nahi dikhayenge.</p>';
+      list.innerHTML = '<p class="bp-news-empty">News is unavailable right now. Please check your connection and tap Refresh.</p>';
       if (more) more.hidden = true;
       return;
     }
@@ -267,18 +267,36 @@
     if (more) more.hidden = shown >= items.length;
     if (status && loadedAt) {
       var d = new Date(loadedAt);
-      status.textContent = items.length + " khabar · fresh " +
-        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST · chip tap = chart";
+      status.textContent = items.length + " stories · Updated " +
+        d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) + " IST";
     }
   }
-  function load(force) {
-    if (loading) return;
-    if (!force && items.length && Date.now() - loadedAt < 5 * 60 * 1000) { render(); return; }
-    loading = true;
-    var status = $("bpNewsStatus");
-    if (status) status.textContent = "Khabar aa rahi hai…";
-    Promise.allSettled(QUERIES.map(fetchQuery)).then(function (results) {
-      loading = false;
+  function applyItems(merged, updatedMs) {
+    if (!merged.length) return false;
+    merged.sort(function (a, b) { return b.time - a.time; });
+    items = merged;
+    shown = PAGE;
+    loadedAt = updatedMs || Date.now();
+    render();
+    return true;
+  }
+  function loadSaved() {
+    /* Same-origin data/news.json, refreshed hourly by GitHub Actions.
+       This is the reliable path; browser CORS proxies are only a bonus. */
+    return fetchTimeout("data/news.json?t=" + Date.now(), 12000)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var list = (data && data.items) || [];
+        var merged = list.map(function (it) {
+          return norm(it.title, it.link, new Date(it.time).toISOString(), it.source);
+        }).filter(Boolean);
+        var updatedMs = data && data.updatedAt ? Date.parse(data.updatedAt) : 0;
+        return applyItems(merged, updatedMs || Date.now());
+      })
+      .catch(function () { return false; });
+  }
+  function loadLive() {
+    return Promise.allSettled(QUERIES.map(fetchQuery)).then(function (results) {
       var seen = {};
       var merged = [];
       results.forEach(function (r) {
@@ -291,13 +309,24 @@
         });
       });
       merged.sort(function (a, b) { return b.time - a.time; });
-      if (merged.length) {
-        items = merged;
-        shown = PAGE;
-        loadedAt = Date.now();
+      /* Only replace saved news when live is actually newer. */
+      if (merged.length && (!items.length || merged[0].time >= items[0].time)) {
+        applyItems(merged, Date.now());
+        return true;
       }
-      render();
+      return false;
     });
+  }
+  function load(force) {
+    if (loading) return;
+    if (!force && items.length && Date.now() - loadedAt < 5 * 60 * 1000) { render(); return; }
+    loading = true;
+    var status = $("bpNewsStatus");
+    if (status && !items.length) status.textContent = "Loading latest news…";
+    loadSaved().then(function () { return loadLive(); }).then(function () {
+      loading = false;
+      render();
+    }, function () { loading = false; render(); });
   }
   function loadUniverse() {
     return fetchTimeout("nse-universe.json", 12000)
