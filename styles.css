@@ -4020,3 +4020,6 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 
 #fivePillarCard,#bullopediaAnalysisCard{max-height:52px;overflow:hidden;cursor:pointer}
 #fivePillarCard.bp-open,#bullopediaAnalysisCard.bp-open{max-height:none;cursor:default}
+
+/* v198 Apna note (watchlist) */
+.watchlist-note{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:#f5c451;word-break:break-word}
