@@ -1,16 +1,10 @@
 {
- "updatedAt": "2027-01-01T21:36:46.792215Z",
+ "updatedAt": "2027-01-01T22:37:56.746937Z",
  "source": "Google News RSS",
  "items": [
   {
    "title": "Cupid Limited falls 53% in three sessions despite Q3 forecast",
    "link": "https://news.google.com/rss/articles/CBMigAFBVV95cUxNNDg0a3JzZzY5Z3oxNy1GdUR5UjJZeVllQkNJai1IMEVGOGwzSWpKVmpSSXIwWU15Q3VKTzFwUWZ2anF1eEt6aHFpcHpYNnFucGszOFhWdkNVN1VKUE5yMUN6cmFJWVBuWlh5cjB0aVNWYkNLdW1JUHZ2SlFSQ0lhNg?oc=5",
-   "source": "Multibagg AI",
-   "time": 1798835818000
-  },
-  {
-   "title": "Cupid Limited rebounds 18% on ₹281 crore Q3 revenue estimate",
-   "link": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9LcVNLV0trNFpKM0VqLTVPamVabVpRMTJ4c29ZVHNWZ2tpcmNLeGhJNjJoaS03NVhIQURkand3S1NRN2RHeTRwd1FpY3FKVEZwWUMwcVpoNFN2YXNGbjhMWXhtN0t6dG5wdDVRVUJxWWpsbGo0ZXc?oc=5",
    "source": "Multibagg AI",
    "time": 1798835818000
   },
@@ -30,7 +24,7 @@
    "title": "BSE SENSEX Slips 0.12% to 82,154.55 on First Trading Day of 2027 as Brent Tops $90 and PSU Banks Fall Amid US-Cuba Tensions",
    "link": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxQQkpXS3hVOG5oN09wSlZnTHB2X0FPNDQxMWR5bC1weVBOMFhzY3d5ZXFPb1ZrTEd3bGlkRDEtOWdydmR3ZjBnejhFS2poVUpTYWVGYzB4TkMtaU41Znd3VzE1RXk1N1haSEJzTHFidVVEWGFnb2JxRTJjckVVM21sTDZzNEF1T0ltTDdNMGd3TTVSamYwYTVmelVrSXBtN1g0MW8zQ0QxMzZOVWNaZV81cTBuN0ZOci1CVnJrNW1kSXJ3d1VtQjlZc2hfa0loZXY1Y0luTzBFWmhIdEEzVkR2YW5RaWcyd25PWkJuNA?oc=5",
    "source": "BBN Times",
-   "time": 1798830466000
+   "time": 1798830444000
   },
   {
    "title": "India’s Nifty 50 is running out of time to save its 10-year winning streak",
@@ -105,6 +99,12 @@
    "time": 1798816828000
   },
   {
+   "title": "MIRAE ASSET MSCI INDIA CAPITAL MARKETS SELECT ETF Share Price",
+   "link": "https://news.google.com/rss/articles/CBMixgFBVV95cUxNLUI2WTVsZVVBalVkYk5BWTROdUNyLUdrb20yWnduNWpRT25kUHZhNFZGNFg4NVcxMk1yNm9PamRDbXJ4ZG9sS3dXb3otazZqX0pZdGZ4bl9QWDhtckRmWnk0S0JORTZSaUxocmxTMm9DMy1aLUV6SXRhZm1IYVNWWG5FQi14bVRxVW9FM1M0ZUNMb0xwX2lzbmp5YkJORjN2eVMwNVRBdF83elJJcEVJXzZXNHBiekI4elYtazNtc3hZdmVKRWc?oc=5",
+   "source": "Equitymaster",
+   "time": 1798814681000
+  },
+  {
    "title": "No stock market high for over 2 years: Will Sensex finally break the bear grip to hit 1 lakh in 2027?",
    "link": "https://news.google.com/rss/articles/CBMikwJBVV95cUxOWkZOcFEyVkhTMUlCYmdaejBfMlZPeVVUcnNqblo1SU1NNHpJRERJZmJuX1NtZTlKLUVVd1NLTF9NWVBUS3Nlc1Q5bnVibHNsLTk3Ym05VDBNcEdDR2x2ZWoyRFpGQmNuN0NpLWpEXzBGckh0eDZzVV9kSm8wNlNuZlNwTnBzUTFmSF95NVRlYjlQU0ZqVGxrdXNfUUNaaGdOQW9uQmU0YkVXRGZHR1pxeHVoX2xMNlFOVmxlWmlnaGZ1ZWpRLWlCWjd5SjJKREdsaTQzM3duY2RuME9RT0dmaTF4c2Nkb3ZUcUFiVjBZV1BBQk1nUnkwTnFDYmFPU3JtN2thWkx2LUlGaEt1YVhCRlpMTQ?oc=5",
    "source": "The Times of India",
@@ -121,12 +121,6 @@
    "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxOXzZab0t4ZVRzU2IxZmFhMFM5ZUZkQ3dQQkc2bEhIbUVSc1BSS2stRGdMQ1BTWEVKbE1YUU84U2JDNV9iWnNvb0doeWdMdGVCQkhXRVNqVXJkaDNqMTN5dHk0czliTWU1SE5jeHdZczBid1lXSGJXQWFHakRUdUUzQzRBejI3NTRlU2pOZEExSW5iRlRVM19sT09hNjFUcTNaZW1ieXI4TzYxeVBRMU9QTTJWaHVKN19LUnFlMkZubDVxNkxmM0VSbmowVEx0ejVtVnNMS1hPaw?oc=5",
    "source": "The Economic Times",
    "time": 1798812265000
-  },
-  {
-   "title": "BSE's options market share rises as NSE sees sharper decline | Industry options premium turnover fell 13% | Inshorts",
-   "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxPMHZKN1FJTmhHNzJGRGRhV2I2RHJZRVpBRlJDT0hSbmU5Q0RGb3hWdVdKbWF3ZzBIVThSbDNKc3I2ZHdmUWhyZFoxZHc2eTI4TGJ6eVdHaUFsQ21KeVJYUzMtd0liZ0FEajBCUnIyNjFWR0wyUzRWLWxTQUoxX0ktcTY1bnhyQkJyQ1M0UTFLclVaV2w2d0RjLXpWX1IxVnh5d0tSSThB0gGrAUFVX3lxTE0wTXNNRDRmNmt4cHQwQTR6OUFIUHlvUng3UURiRDg4LUlNb2pMbGhJczg5cXlsWXIxTFBxXy1KNE54bnRsOWRxSHFRVDdPczNqZ1NrdnB4MzFzOEs0R0dENjBsOWdSUGN0Njl0UF9rNXFLVW00eko0UGROeGZSVlVtTi1BNmdoV2diaHRpYUNSUVZPRmV1c1dhX01VUHNfOGJUeFlweEluLWthbw?oc=5",
-   "source": "Inshorts",
-   "time": 1798810696000
   },
   {
    "title": "Sensex, Nifty Begin 2027 on Cautious Note as Crude Oil Surge, Weak Rupee Weigh on Markets",
@@ -193,6 +187,12 @@
    "link": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQanBSNEEwLUtjUk4xZ3ZUak5OME1FTG5wQzFLRnhzLWU5M05ZQnAzamI4c1RwTzVXMVlXanhZSXd2aUV6ak1aMVlaaXJlc1V6NU1hRTVRckp5ck5aa290dDhZUS1RUmttSjhnb1c0djFCbllhOGJ6S3pGaG4wbzA1bE4yd2poUklLcGc1czU5ejFTSFVSZnVlamJ3?oc=5",
    "source": "IBTimes India",
    "time": 1798801707000
+  },
+  {
+   "title": "Top Traded by Volume Today 01 Jan 2027: PC Jeweller Leads",
+   "link": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNR3dxYjkxS1IzWC1ZOWJoaFFfYzZKbzZWakVWZ29JcVVqVHc4UW5oTE1zQW10eFBVMmJpZkZkTVFLMENlRzFaMnlWQkVnbmVEMEFXQWE3VWNkUjhQUjFzWjFnNXZDMl95SExhWmNLWmptOFJMOHpySEpMWXo3VjJQNUVqcXVOWWc?oc=5",
+   "source": "Multibagg AI",
+   "time": 1798801400000
   },
   {
    "title": "Top Traded by Value Today 01 Jan 2027: Ujin Pharma up 16%",
@@ -303,6 +303,18 @@
    "time": 1798799340000
   },
   {
+   "title": "Monomark Engineering (India) Ltd. Share Price Live Today",
+   "link": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNYVd6bFZkNExYVFFUYThZU2plZ1pIeFhkSkFzRFB1RFk5WFJkRFR6SDJJVjdYUXhDaUFndXNUSkZWN2taX3NDcHpRQ19PQ3pxam1SQzNfeEhuNXFoeEktMHZCdTFpRnNlOHVkTmt5MjU5Y0pQVE1SVW1adWRZaUtoTUdUaUJ0UjFHaHdHeTd4OWxGWWM?oc=5",
+   "source": "CNBC TV18",
+   "time": 1798799280000
+  },
+  {
+   "title": "Aptus Value Housing Finance India Ltd. Share Price Live Today",
+   "link": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQbnFuN2IxcVhJdGNqSDU1TURFVHN1TzBFcVV1cUJ0TkhCWENKVXJlaUZscXpScUducWNBZ0RBc3ZqWTQ5eGs1Y2lvOFFhV2lyTGZzMjJkVHJUYUdwSERBazlWRUZsWTk2VmtFRWl5WTM5YklqaGtnejF4MmF2czJkOTFuRU1HQVBkMzB6d1ZMaVlRblJESEtjd2xkc0M?oc=5",
+   "source": "CNBC TV18",
+   "time": 1798799280000
+  },
+  {
    "title": "Sensex, Nifty fall for third straight week as markets begin 2027 on a weak note",
    "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxPNnRPaDZOaEhSbGhvNEpSdjlYQXVIek9yQW8tZnd2UXIxWjYtcWQyY19lWkJTNWtEV09iWFNhZk5rTUNuNUlWMVN0UGlibG4zUU9YMGZJa3d6bmloaTFKYi0tb2kyYy1ONTN5NEpSU0UtWVJsTG4yYXBDTVQ0V1I1VFE2OUl2STFocFlnVmdnUU1VVDdWMkdHNDlHa0tjMmlGWU9PQ2VKZmdwb3FHTmE0dVZiQXQ0Vy05Q2hLRjJWT1TSAcYBQVVfeXFMTnQtc2dBdXdlb1FScmxkbVBGTTNabW44MjBRX3BoX0V6UzhXV0cwcEYzYWlxTkJadTlRMFczaE0yQktJMFVOelVlZHVyUWNURlR5VTByOFItUzZTcHVETExJOEVLLW9FeXpjRFRpWnpMZFZXdkVhZGl4S0c3dTdCMFF4a2NRVm9yczM4eE5zX0hSbDJ2aFBvLVlzM0Jua29TT2JzLU8telVwWTJNeEt6Wk4ydkxEUkY0b1ZReGxCTHNaT0hiZGdB?oc=5",
    "source": "CNBC TV18",
@@ -339,28 +351,16 @@
    "time": 1798798070000
   },
   {
+   "title": "Leapfrog Engineering Target Share Price, Leapfrog Engineering Share Price Forecast",
+   "link": "https://news.google.com/rss/articles/CBMilAFBVV95cUxNS0U4alRsanlhVGtJcUUtdGs5aGluUklmeGlRbDV2T29nM2E0OXBYcFVpTzZmeVpycXJvZG9tbTdfVkNsMERURmhtMXNmQVFFYlE0MmlobUkweXA1aHdNWm1tbU5SdXpFQjVWVGhidlZvSjNBQjExTjhLS3p3SXUxUkhhbTlHVWNHUXl4amRzT05jVU5s?oc=5",
+   "source": "The Economic Times",
+   "time": 1798797931000
+  },
+  {
    "title": "PTC India Financial Services FY26 Results: Net profit up 47% YoY to ₹319.36 crore",
    "link": "https://news.google.com/rss/articles/CBMixAFBVV95cUxOdjlmMW1kblFENk45WFo3SlNkOHI4S2p2a2pHamcwOVZnYmpic1l1WFJoYzNuVEEzZmVzUnNYZXBhaG9rbUd6TzR5a1lTX1FRU0hFSzRpeG00RVVfSEpoT1lVcUczNTZMaFhxTV9HZkhvclMzSFE4ek5lcGF4M0RuQWFxajJBRXFxTFU4eHdiTGFxQ1Zqa0d5ZEdIcVJ3bFJ4NXZ5Mjd3WEZoQzFYeEI1RC03eW5zS1d3b0pyUEtIUm10NHdV?oc=5",
    "source": "scanx.trade",
    "time": 1798797212000
-  },
-  {
-   "title": "Jubilant FoodWorks Limited's Dunkin' reported Rs 19.12 crore loss",
-   "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNUTZSNGZOT1ZDLVozMnNLQldmN2ltUlVQSHBDOG1Fc3BkVFRJOVliQTRLMU9VWkxRNkR3dm9FTE1QMlBrMHFtRnFUcDBIN0xTTUt2QVduOHotWkNkOHdIUnNTR2pERDJVVWNGOUkwYjJIcDkwUF9xRUJTQWl1U0lFdldrclJ2U2Z1NkhmVW9nSWFLUFdBdm5reklnSm9XWFk?oc=5",
-   "source": "Multibagg AI",
-   "time": 1798796130000
-  },
-  {
-   "title": "Jubilant FoodWorks Limited closes all Dunkin' stores in India",
-   "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxOM0hTejl0Rl9tR1c0YmFmNGdkX2lyYUdsWGh6dEJCUVEwMUx0eW9hYmtVUXlrd3RvQkpSYU5PSC1wUm9mVGx1MFF1aXAzR0NsRGtiTUhXQ0RSaGk2WGJvR1J2cURFT3lVSmREY2o0ZXlKMjY0bXN4SVJCOFFDNDRSZ29TZHRNdEx0MDNZMXhGQ2FVUUNaTHpaSmhxUUV2UzQ?oc=5",
-   "source": "Multibagg AI",
-   "time": 1798796127000
-  },
-  {
-   "title": "Eternal, Urban Company, Honasa shares rally up to 5%, scale fresh highs",
-   "link": "https://news.google.com/rss/articles/CBMizAFBVV95cUxPN3VVcHlFZUFiQlhQYmV0SHNERjNfZUdvbVpFUks3TTZBblR5Xy1YdDlMVDR2OF81N3BMbHdSNTFqeFBJN3E0U2U3Y1dTazFCZUdLYjhoYUNiTkI4UGtodGZVY0hhUFZTMjNyY2ZkVVRCMk14VGlsRENGUEN3N3pJQzRzaVFCcXJNQzNZaXRNU0JJNXdEZldTejlXNnVWZk9ldmd3RXBER3pjREVsb3RaTFhLWW5aZk9RaW5hRUliamJURFBpSjdScHJNNUbSAdIBQVVfeXFMTjJ5ZDJDQjMxVm51c1pkNG5HWHI5bTFDanhvWlhya0hubHBhYkxYY0NULWdSSjluMk5BbkFHQmJ6Y2VqbnRpYzNjb0VPWm5QTE9ud1lkT1BKR3I1TzdLdDd6dEtWY1dacnlNVkhsVlFZYWxSUWhkbm9naFFlbkJwOElBdDN1ejVvaFZsNmFSUEtwQWpUUW1RTzVmbWZUTXYzbHlobHk5VlI3U2RqaVdZdEhiTEdLQ2NpSk5ZemV3cVRacGR2bFA0MVpUQlk2aEh1TF93?oc=5",
-   "source": "Business Standard",
-   "time": 1798795705000
   }
  ]
 }
