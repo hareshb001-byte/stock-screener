@@ -4040,3 +4040,34 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 .bp-news-item:active .bp-news-headline{color:#fb923c}
 .bp-news-empty{color:#94a3b8;font-size:14px;line-height:1.5;padding:10px 2px}
 .bp-news-more{display:block;margin:12px auto 2px;min-width:160px}
+
+/* v204 professional buttons: bottom nav ek line (6 tab), chart toolbar saaf grid */
+@media (max-width: 860px) {
+  body { padding-bottom: 104px !important; }
+  .bottom-tab-bar {
+    display: grid !important; grid-template-columns: repeat(6, 1fr) !important;
+    gap: 2px !important; padding: 7px 6px !important;
+    left: 8px !important; right: 8px !important;
+  }
+  .bottom-tab {
+    min-height: 52px !important; min-width: 0 !important; padding: 5px 1px !important;
+    font-size: 10.5px !important; font-weight: 700; line-height: 1.1 !important;
+    white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+    background: transparent; border: none; color: inherit; font-family: inherit; cursor: pointer;
+  }
+  .bottom-tab span { font-size: 17px !important; line-height: 1 !important; }
+  .chart-toolbar {
+    flex-wrap: wrap !important; overflow-x: visible !important; gap: 8px !important;
+  }
+  #tfRangeGroup {
+    display: grid !important; grid-template-columns: repeat(4, 1fr) !important;
+    width: 100% !important; gap: 6px !important; flex: 1 1 100% !important;
+  }
+  #tfRangeGroup .tf-btn { width: 100%; padding: 8px 2px !important; font-size: 12.5px !important; }
+  #bullopediaTechBtn, #minerviniTechBtn, #cleanTvBtn, #fullscreenChartBtn {
+    grid-column: span 2; width: 100%; padding: 8px 4px !important; font-size: 12.5px !important;
+    white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chart-toolbar .toolbar-group { flex-wrap: wrap !important; flex: 1 1 100% !important; }
+  #chartToolsToggle { width: 100%; }
+}

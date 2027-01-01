@@ -4157,12 +4157,17 @@
       state.studyIndex = stockRes.bars.length - 1;
 
       const localMatch = (window.NSE_STOCKS || []).find((s) => s.symbol === symbol);
+      /* v204: purane stock ka naam/sector naye symbol par kabhi na lage
+         (AGL.NS par Trent Ltd dikha tha). Sirf wahi meta use ho jiska
+         symbol match kare; warna saaf symbol hi naam rahe. */
+      const prevMeta = state.stockMeta?.symbol === symbol ? state.stockMeta : null;
+      const metaSymOk = !stockRes.meta.symbol || stockRes.meta.symbol === symbol;
       const mergedMeta = {
         symbol,
-        shortName: stockRes.meta.symbol || symbol,
-        longName: localMatch?.name || stockRes.meta.longName || stockRes.meta.shortName || state.stockMeta.name,
-        sector: localMatch?.sector || state.stockMeta.sector || "NSE Equity",
-        capSegment: localMatch?.capSegment || state.stockMeta.capSegment || ""
+        shortName: symbol,
+        longName: localMatch?.name || (metaSymOk ? (stockRes.meta.longName || stockRes.meta.shortName) : null) || prevMeta?.longName || prevMeta?.name || symbol.replace(/\.NS$/, ""),
+        sector: localMatch?.sector || prevMeta?.sector || "NSE Equity",
+        capSegment: localMatch?.capSegment || prevMeta?.capSegment || ""
       };
       state.stockMeta = mergedMeta;
 
@@ -7872,6 +7877,19 @@
   if (initParams.get("symbol")) document.body.classList.add("stock-mode");
   const bootSym = urlSym.endsWith(".NS") ? urlSym : `${urlSym}.NS`;
   state.symbol = bootSym;
+  /* v204: boot symbol default Trent se alag ho toh naam bhi turant badlo,
+     warna AGL.NS ke neeche Trent Ltd + purani price dikhti hai. */
+  if (state.stockMeta.symbol !== bootSym) {
+    state.stockMeta = { symbol: bootSym, name: bootSym.replace(/\.NS$/, ""), sector: "NSE Equity" };
+    const hs = document.getElementById("heroSymbol");
+    const hn = document.getElementById("heroName");
+    const hp = document.getElementById("heroPrice");
+    const hsec = document.getElementById("heroSector");
+    if (hs) hs.textContent = bootSym;
+    if (hn) hn.textContent = bootSym.replace(/\.NS$/, "");
+    if (hp) hp.textContent = "--";
+    if (hsec) hsec.textContent = "NSE Equity";
+  }
   renderQuickChips();
   if (searchInput) searchInput.value = "";
   initializeWatchlistEvents();
@@ -8046,7 +8064,7 @@
   try {
     const ch = instantSnap?.chart;
     if (ch?.symbol === bootSym && ch.bars?.length > 60) {
-      state.stockMeta = ch.meta || state.stockMeta;
+      state.stockMeta = (ch.meta && ch.meta.symbol === bootSym) ? ch.meta : state.stockMeta;
       state.fullDailyBars = expandBars(ch.bars);
       if (ch.nifty?.length > 60) state.niftyDailyBars = expandBars(ch.nifty);
       state.studyIndex = state.fullDailyBars.length - 1;
