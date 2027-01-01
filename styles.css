@@ -4023,3 +4023,6 @@ body.bp-lite .bottom-tab-bar{backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* v198 Apna note (watchlist) */
 .watchlist-note{display:block;margin-top:3px;font-size:12px;line-height:1.35;color:#f5c451;word-break:break-word}
+
+/* v200 stock news + broker target */
+.addinfo-title{line-height:1.35;overflow-wrap:break-word}

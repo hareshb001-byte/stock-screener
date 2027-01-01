@@ -1,0 +1,937 @@
+{
+ "updated": "2027-01-01",
+ "source": "Breakout Global sheet STOCK NEWS",
+ "stocks": {
+  "COFORGE": {
+   "broker": {
+    "house": "Bernstein",
+    "rating": "BUY",
+    "target": 2750.0,
+    "upside": 21.08,
+    "reportDate": "2026-11-26"
+   }
+  },
+  "ICICIBANK": {
+   "broker": {
+    "house": "Trendlyne Consensus (9 Brokers)",
+    "rating": "BUY",
+    "target": 1790.0,
+    "upside": 9.99,
+    "reportDate": "2026-10-21"
+   }
+  },
+  "KOTAKBANK": {
+   "news": {
+    "headline": "Kotak Mahindra Bank Gets RBI Approval To Acquire Up To 9.99% Stake In Indusind Bank Within One Year",
+    "date": "2026-12-19",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxPWU82TXo0dnEyYUdIRkJQbmhUWU1aazdBYWU0ZFJ5V1hrU3JONUlUdnpjMlZ0Yk12TFBTeEg2X0pTTGVlUXM4QVZwWjRfdjNlaWxhR0VjX3FONUkyN3pIZWs5RHVLWmxzOFFNTGF0RUJIUldSOHBCVmZlWXUweDVXc2lWQzBpOXlWc3U5S05IVEs0RlNsYzdZeVBtaDRTdDIwRzVOek5OeVJnY0pyd2FkTVRIYndFWHRjdEFtN0dpbkFFX01KRkdOMkhVTjdVZjdnRFNBLWFIVU9SdG1k?oc=5"
+   },
+   "broker": {
+    "house": "Trendlyne Consensus (9 Brokers)",
+    "rating": "HOLD",
+    "target": 498.12,
+    "upside": -4.04,
+    "reportDate": "2026-11-28"
+   }
+  },
+  "UNIONBANK": {
+   "news": {
+    "headline": "Union Bank Of India Allots ₹7,000 Crore Bonds At 7.94% Coupon",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPWEszX1lqd2c4R3Z0QWpqMzZsalJRZjJCOXZzbkc0S2RhMFpWZ2RmQjlWbzlDZ0FiN3YwcWpmMXRwQWJLbERZVjQwWXUzQi1lZEJUUnozUFl0Y0xZaUNacmJ3VmhpY3FFbzc4RmN1ZVQzdDVpVDdPVUJweHNFZVUwclZjcmQzVkVMd1laV0FHUDFaZFpwVERfS0xPc2xSek51N1Fpa0FFcjhIUnVObDJaeWxzWQ?oc=5"
+   }
+  },
+  "BAJAJ-AUTO": {
+   "broker": {
+    "house": "Nomura",
+    "rating": "BUY",
+    "target": 12220.0,
+    "upside": 12.68,
+    "reportDate": "2026-10-27"
+   }
+  },
+  "TVSMOTOR": {
+   "news": {
+    "headline": "TVS Motor Company Stock: Price, Balance Sheet, Valuation And Momentum",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi-AFBVV95cUxNcVVuNEhIUElsY2dVMTdwN1llWUhFcVZPU1hNU3N0UXFNbXJUUGJEbzhXN3M5TU52aDlzN0xNTl9fM2VHQmhXNVE2ZTJkNHczc0pxQ1R5X2VON3NDUGdyMHl4bVNLR3o3TVN6U1NSeG92ZjhvM0JtYzVfNmltaWJuVEhyRTBKNGk3Y0xGU01ST1d5WFF2MG9iVk9KbUVpTk0yay1uY1pqc2hyMlZXaTZxOWNaY3lXQ2REYkpDSHhDRW9Uc3QxZFRRS1c1eUZlbEpRTWFmZzJFQmdQVEE0dThTQXdaODB2UThqZThodDRtdTZNS2pDTDRFUQ?oc=5"
+   },
+   "broker": {
+    "house": "Trendlyne Consensus (9 Brokers)",
+    "rating": "HOLD",
+    "target": 4461.0,
+    "upside": 1.41,
+    "reportDate": "2026-11-17"
+   }
+  },
+  "BHARATFORG": {
+   "broker": {
+    "house": "Trendlyne Consensus (5 Brokers)",
+    "rating": "BUY",
+    "target": 2054.0,
+    "upside": 12.04,
+    "reportDate": "2026-11-05"
+   }
+  },
+  "JSWSTEEL": {
+   "broker": {
+    "house": "Nomura",
+    "rating": "BUY",
+    "target": 1340.0,
+    "upside": 3.34,
+    "reportDate": "2026-03-10"
+   }
+  },
+  "JINDALSTEL": {
+   "news": {
+    "headline": "Jindal Steel Stock: Price Action, Debt And Cash Readings",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi-wFBVV95cUxNVXdtVlJhZ2VuczVJTUJWaEZGYTYwTGRpTlJHUVozZ1pBUnFvMmxGNGl5U0wzaFZ5cUlJd1VGeUIwcHdVZnpvaC16YnZiXzFrc1BUenA5ZDQ5VExrVDg5U0dnSTAzZW5ZSmtpVGN1QkJxT0lxY1piQ0xSQVJhUmtfTmZ5dlRVU1hUTGJSNGFnWlVUbE1Ca3czZTIteWpvY1pjLVVpVVNKOGlNeUp4X0hES0tKRjRsWmprbDlQS1ZnWHhmeHU1emRyX0t2NFB4QVQzSVVpRUpUbnNCMXg0aFF3S0dKakFTbnpjcXpPOUJJYWVjRlBzNHdqYi14QQ?oc=5"
+   },
+   "broker": {
+    "house": "Nomura",
+    "rating": "BUY",
+    "target": 1280.0,
+    "upside": 18.08,
+    "reportDate": "2026-03-10"
+   }
+  },
+  "FEDERALBNK": {
+   "news": {
+    "headline": "Indian Bank Stocks Show Widest Exchange Price Gap In Decades",
+    "date": "2026-08-28",
+    "impact": "Neutral",
+    "source": "Bloomberg.com",
+    "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxONXNtbU8yYXdjOE9tZHprNmZCbUdMQTNDSy1OX05sQmR5emNuLTVYejVmN2U1WlVteThnWHNlcmdSTy1ya1I3TkZIbVVTb2tKMkZaWHNKVHI4ZUlIT3NzbnpPNmxvTERDTERDNmVpMzFTZHByR1hsOGhnSXVZVTlPV3hxRDUyRWwwdmVuTzVRblRMOUNMSDVVYlQybHJyQU5zM2Ixd25SSW9tNm1PZUp5dg?oc=5"
+   },
+   "broker": {
+    "house": "Trendlyne Consensus (11 Brokers)",
+    "rating": "BUY",
+    "target": 372.18,
+    "upside": 9.08,
+    "reportDate": "2026-11-25"
+   }
+  },
+  "NESTLEIND": {
+   "broker": {
+    "house": "Trendlyne Consensus (7 Brokers)",
+    "rating": "BUY",
+    "target": 1540.0,
+    "upside": 17.56,
+    "reportDate": "2026-11-22"
+   }
+  },
+  "INDHOTEL": {
+   "broker": {
+    "house": "Trendlyne Consensus (7 Brokers)",
+    "rating": "HOLD",
+    "target": 772.0,
+    "upside": -15.26,
+    "reportDate": "2026-11-29"
+   }
+  },
+  "NYKAA": {
+   "news": {
+    "headline": "FSN E-Commerce Ventures Stock: Price Action, Debt And Cash Readings",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxOd0F6Sl9TYmxlZXIwQjJJbnhGYVFTdmxHVEVKcU5WQWJQMU80MzQzTzlEcmpJUzdOdWtxTndybTJWbHRBLWVCaHNVRXEzd0JOWE5SWnk4bjRLR0oxUFV5Tk1FN3FNVkZEejlvbmFrQXMyRFhaU0RhVklZcWZuLUUtX01RR2NEYXR2TE9KRzhNanM4VWxON1ZYdC1odUp5S0Z3d1VsaDlBdnJWczhZRG1BMkdaMU9lbFJUQV94bnRxTUZyUWdpNmxyQkxuYl83TUdnZnM3S29LQmRCamt5amNDVGdsMWp0dS1JVVlHd1RrNA?oc=5"
+   }
+  },
+  "GLENMARK": {
+   "news": {
+    "headline": "Nifty Pharma Index Slips 3%; Wockhardt, Biocon, Sun, Glenmark Fall Up To 5%",
+    "date": "2026-12-31",
+    "impact": "Negative",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxOTzNTM3Z1U01vOXdWZndxbUx0VEkwaVF4OG5pN3BXUFE2Y0xRSmZPZ29tcU5BQzdwM1ItOHNSTUJGVktGSEotUTlGektHZFBUeFlTd1N1bnY0bC1yaC02d2lENzRlMlJqS3hOZ19oak9qWG9yOS1EaWRBWEYyNGlzblg5SmtRanpFQm9LTW90S0xCMnJYdHlBN01xVlM5MDNRNkxZX19FUVAwVTZIM3F4UU5CRldud1dQdmJrWVRzbEpKRmRxQXlnbzNpRF9hRWgxSHfSAdcBQVVfeXFMT0paR0RadGRvbldmNnVQQVU4VmZDSXZHUnZPdi1UUm05WkNrMGtFLWtJRThmRUJLRWIzWXZoeTBfYTlNNkpUNWdOb21tbGZfOFRDNzlqWWRTTTByNnk4YTUyQmVNN2xaLWpjSExXT1FDMVNzVDJLNnZsNzRoSW13Zl9iLUdxUmFSOUtoY1lwNEpvUndycjdiQVZTVEpLVDMwXzY2YjdYU1VvcS0wNjd3dU56UGp1MUV6YmNoaWV0UXVJcFVnSV80NC1JUXVSTmJyNDR6UjlOaUU?oc=5"
+   }
+  },
+  "HINDALCO": {
+   "news": {
+    "headline": "Hindalco Industries Ltd Rises For Third Consecutive Session",
+    "date": "2026-07-06",
+    "impact": "Negative",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxPaVpSWG1nTk9kY3B5c0VKdUJlRjBnQkdtSkNzb0hyc0FTUlNKTThTLS0yZndKTU1sQ2VWcHp3emZXNDJKUHZpbl9PZk9faHpLN0c1RVdjeDQ4YUNfcXhJVVlhWmJDUnRleUk2aVZiU0pjTzlUSHpIU3BFNGNwS1RHTm5iXzVNSjlHd3l0aVVUVHEtYnljN3BJeVpDR3hlbzU4MzVyXzhyYU5XekJiS0RYUnltMHNLTEw5WG4tdm1LY2VwT3pSeUp6cVJoTXlDU0NjdHdvWnNUanPSAd4BQVVfeXFMT2MwQXNNM2lzZ19LR29hamxza24zTTloQXg1OERrd2JzZWZ5ZDk2MUk4cFJJRDhxM1E3UGFNdU1vUFQ3QTVxT2NHUlhucGhDTnJiV2pkczM3SkVLSVd6NUlSLVpCcndpZUs4WWNtRENNeHJ6b0VKczRvU0pIUVlHeGFLX2JoSEd6SGJaMmdrS3JnaGU1UmdhTzYwa2U4NVpUQ3VwMVZxMUJBcDdJM2NJTk9BZGx2OHlLODM0b0g0SGdmWTZ6eHNhdFg4MjZOSk1CSWNqQ1laYlJ1a2lNWjln?oc=5"
+   }
+  },
+  "ADANIPOWER": {
+   "broker": {
+    "house": "Investing.com Consensus (11 Analysts)",
+    "rating": "BUY",
+    "target": 250.0,
+    "upside": 33.63,
+    "reportDate": "2026-11-22"
+   }
+  },
+  "#REF!": {
+   "news": {
+    "headline": "Vaswani Industries gets BSE, NSE listing nod for 16.45 lakh shares",
+    "date": "2027-01-01",
+    "impact": "Negative",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQS25GbnlIa1VZZk9tenJLaVExTzNRVE1GRDM3U2hYTmFoNWtMWXZ3UlkyX1VfRy1LU1lfWHdzUFFEZGNvM1ZsbkRMc3BPX1lLUnhMWXdoaWNraS1oZUdYN3A5bEw3UVB0d29IS2tGYkp1d21TUDZkNHJuZWwxTXBsbWY3ZFZPQjl0bGpRU2JOVEs0b21QbVF3RGR5NThmZ1BMemljMV9OUGlqNE9GblpGRFZCdkcxYkZnNlE?oc=5"
+   },
+   "broker": {
+    "house": "Simply Wall St Consensus (18 Analysts)",
+    "rating": "HOLD",
+    "target": 83.28,
+    "upside": null,
+    "reportDate": "2026-11-26"
+   }
+  },
+  "UNOMINDA": {
+   "news": {
+    "headline": "Uno Minda Zooms 26% In November, Stock Nears Record High; Here's Why",
+    "date": "2026-11-09",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxNYVFVa1pIZm5vMGhSSnVLdVNpQzlINVpKSFR6cFItcGIzWHd5SFJSZy1MMHB0VlpEMWhiaVlkRmk0LW5oUTJvVVNjNTNqYmxEdXVNMklNT3Y4UWVwTVM5VTd5TUxyWWNvWEthMWM3NzZLOVI4Tlhxc0c0YlZXMXNxWWphRTdWNHVrcHV3RE5FMF9BNVhrVmxyazJldVh0M0QxVGFWN1ZzOXVYOVJpRkxxaVpIWW9mQ2szZF9DZTd6V2pIOGRMMkRoZm9OUErSAdIBQVVfeXFMT2F2aUk2LVhwa3pQUlYwY2tkOHFhVGFQNkpfYmdZTlEtZEM0OS13VnFZZlBaZUJDeWlUN2ZXVmtjTjRNMjJSd0tpQmkzbE9CTW96eHhRTXg5RTI4dWxQckRYclZSXzdHMkxMUG1oZWtLa2k2SjY4UzVxdFdNc1BUWGpjRWxXNVdrMF9nQ3lOVmNlZ0pINEhaaFBnUkpJWkFZdkpRV1k3aWxfMFNMaFh0OC1xVGNvc2VjNlByaGVGU3lVTHJCVVU3TWU0NFdaaVE3eWxR?oc=5"
+   }
+  },
+  "TI": {
+   "news": {
+    "headline": "Tilaknagar Industries NSE:TI Trading Window Closure Jan 2027",
+    "date": "2026-12-29",
+    "impact": "Positive",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPa0VKeGt2UWFPQTNpUGQ3R2NtWjJYVHlhLUExVGt3VjFqN19kUlh6YmZ2NUR3WURZaUM4elVyMkRCRkgtN2x1MDhEb2xKbXlGYnVnOUdwckVPYlM5MGdjMWtnVXhRNWlFUnFhR2Njbi0wQlM1MEZYVjJlZVpxMXlkTXA4SjZRSGNXWmpfV1p4eVZ6NXB2cEN5ZElTTUJPRU56Vm1KOXJUUElxNUxBX21HNjJOSXA1cDRQZ28zdHdkRVJURFRUUHR6YXNn?oc=5"
+   }
+  },
+  "ANURAS": {
+   "news": {
+    "headline": "Anupam Rasayan India Ltd. Market Cap – NSE:ANURAS",
+    "date": "2026-12-25",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTFAtb2dkcFlZSDVLbHRoVXdWX210bWhVci1TclE3eGp6cVhJcDJLekZRNjA0RDE5YmVkRFQ2dG15ZEtISjZTX1Rubl9wLXQzaE5NQml4aFljVGJjaWJ3WlpMZ0hYeGZGUmJ4ZENpNEJnOUZoR0xjdmxRXw?oc=5"
+   }
+  },
+  "TIPSMUSIC": {
+   "news": {
+    "headline": "Tips Music Shares Surge 8% After Rs 723-Crore Block Deal, 7.9% Stake Changes Hands",
+    "date": "2026-12-14",
+    "impact": "Positive",
+    "source": "Moneycontrol.com",
+    "url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxNRWVQY2U0ajFBOWhfMUNRcU1uZ0tLRzB1T19WOFE1ekhvR1hnOWIzTDVwV0NwazBNRkh0WmlKY3YxbF9qZFpWRWRHWWlTSXNHLUVWQzdVWE1CWXQ5S1dDQTZsTjY1OFBWYjNST2tGMGFnQnhSblU0dDVOZlpsbUtZVTFDQzdMY3RnNkpJcDh2cmVlMEZxbG8xNUVMV0VzOTBnemtleHVZMmw1amVIVmh1eVRCc2pvaHY3NjZrbWl6RWlaSFkzdkQwTjNkNkZZR19DM2RqSG9IUEoyM1R20gHiAUFVX3lxTE5MTm9nei0xSmF4RVR1aGQ4R1E5YnJyQ3N1Z24yTzFtb1h5STh0MnVVM3NhQkI0Z0JGUUx6RnZvV1RTTE1PRGlJMTg5QXoyaXI1V3E1SDk2MkN5RTg1RkJuU0djeTlaNndYeHZTTVJxbnRpbnQ3SUhNXzA3cDV6MmtTSktIZXI2bzM1QzNUal8zSlNsWnRQaEFmWTYwVjJkUUJhSEFHWTJiVkRIMjlNdmQ5Zm1ZVXQ5SDBhbFpKdnJORUpFdTFQNEVnVkNOYm9ua2xHSmRtai15ZkE3ZVJ6cm1KUWc?oc=5"
+   }
+  },
+  "FINCABLES": {
+   "news": {
+    "headline": "Finolex Cables Shares Hit 20% Upper Circuit On Muhurat Trading After Strong Q2 FY27 Results; Check All Numbers",
+    "date": "2026-11-08",
+    "impact": "Neutral",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi_AFBVV95cUxPNWI1REgtb3dUSkJUQkxwY2VDMEpNbjdfNG55SUx3a3RsVDRIY1VqVnA3T0k4aXVPNGM3MHp3V0JvaTdseUJXSVRYNmRMMFlCSzFSam9qUWFZR2hzbVBoQXRHVHMwcnJMcVI4UVVka0M2MWYtdzd1TExNR0xtRXpLZ0dYaEd4aDRfSC11Yl8zT29GOU9zZmJKMEJaUkVLTTNWb0c5d2lsN0pCbi1xMUoxQW92Tmk2cnJUVmNka2dKSWo3bTFUMi1pVmdRZlhPZHpCeU9yekN2YUwtd3dYeC1fTThudDNPMUhTV2NLdTI2MVFqMHZnQmZPVDZvdFY?oc=5"
+   }
+  },
+  "ROLEXRINGS": {
+   "news": {
+    "headline": "Vodafone Idea, JP Power, Groww, Rolex Rings Among The Most Traded Stocks Today, 22 April 2026",
+    "date": "2026-04-22",
+    "impact": "Neutral",
+    "source": "Livemint",
+    "url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxPNlpRa0ZCUEcyUTZ6REhtaFgwdG1oZmxUU3Z3a2NQbUQwVXlqN3pFQV9tQ2hTYTRsd1E3c0hQVl93eFl5MGd3ZWkyRE1tVkdaWjJZR1pKcm44a0lNYTlQbnlsZ3pRRUx6ekdLTTNiVWpmN1kxdmYwbnZvNXh3RWlGOFZYOWdEelRydkIzSGlLTE15eVE4X1lFdUVrdE91VWcxWGtPbUY2OEpvXzdtSzZ0ZUZoVk81U0FEN1RZaUFWTWlCVmVFRFJxSnVmcUhtdm1MdkEyZE02TC1HWEpOeUl1Sm9lQUkzakFSNGI5a3RXZkfSAfYBQVVfeXFMTnJHTWoweVM4VUFoRWhER2ZiTGVPZEU2SzZLZTZGSXpQS0tQeVc3bjdVTE1yRkxZX2ZNS1pMZWxMTUgtcHpJUkZlOXd1NUpqVjRvNk90MVZLUlVLczV2dWh3TjByRWZBTXpNWXd5NjRFc29UWjNGTDNFeElFRlBLV0V2TGRhc3FfNmt1dWNublIteEJ1UGEzUlo1ejZQUzUyRnU0Uk9NbndKUTEtNExWX0sxaHBKV3BPbk1WVE8tdHNMRnJzcm9uWWlsdFZQc0xfLW1kU2U0ZUd1b01tRHpES29nLWdZYmVMUnRNNzFRNGlMTEllWUJB?oc=5"
+   }
+  },
+  "LT": {
+   "news": {
+    "headline": "Larsen & Toubro Stock: Price Action, Debt And Momentum Readings",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi5gFBVV95cUxON3o2ZVgyOTg2bmRfTXh6YndfTG54dVpXY0VWWG1Bb0NWQ0RTbE9SY1R1SFEzLVhzbUxfYjNWOEVBNTBvRk1BT0wxaWVSelZYSlN6SjhVMmIwckFabzR0Q0tmNEZ6XzEtcmZlSGF5QUxCX1pLOTJSYm9aWnVSekJtNWlKdU9OQ2ZfcS0tQ2JJOTJHT2hsMTN2SEducE9XQms3LWpCcHFWWVZocTJQQWhMdGZrTFJSenBtX00yTzFkR2xySUlNZ3hoNUFld2Z4TnRCcFdJNHdZMWZiVUZZU1huMGpIOU5GUQ?oc=5"
+   }
+  },
+  "AUBANK": {
+   "news": {
+    "headline": "AU Small Finance Bank QIP Opens To Raise ₹6,000 Crore With ₹4,000 Crore Base Issue And ₹992.25 Floor Price",
+    "date": "2026-12-08",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxNdEpFODdscGZTSEh5VVBDdi1CNVhhTHo4MDNuemdGMGNYeVcxcTlFMEc2SU9HVy13ZG5JeUljUk50cUZwdzcwWm1YX0FNSTZQZFBLNlROQ0hUS3RKLUJJODNGMTUtV2FQeFFUVjZKTURaY0RZTHBCcmNRY1AwanpuTnRBTEFORm43cVFFcXpUSXJ2OEVFU1pWOG5XLXk4OXpzZ3VPbmlFb0p4MFRRa3FXc0J5emZQNTFKdkR6Y2pnZEZBdjA2X29RMTNtUHdpbUhPNHNuX1BB?oc=5"
+   }
+  },
+  "CUB": {
+   "news": {
+    "headline": "City Union Bank Shares Crash 10% As RBI Tightens Gold Loan Rules, Triggering Biggest Fall In Over Three Years",
+    "date": "2026-12-21",
+    "impact": "Negative",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi3gFBVV95cUxPREREa3AzZngwbTR4RHNnS1lRUU5wQmRYZVZCajU5U3JpemRrUXphV2VsZEg4bkduSWRib2hSd2tuMUx6QzY1RDBxM1lIZ2UwUWYzMTlJYk1pRUVrdlUwWVFPbHFhZEVQaFRjZllJMERpYTBkeVE5UXQ5el9VWnRmem9HMXpRWDZrVk4zQlZzRGRraWNrbWRaYjFkcDZJUkVTOTlTWVg3dUdyMDdSWE5TdVZWMWtBWmRwb01CanR6TEE0d040ZUxUQTZuQlhlb1pRSEVhTTYzd09sWUlWakE?oc=5"
+   }
+  },
+  "MOREPENLAB": {
+   "news": {
+    "headline": "Morepen Laboratories Ltd. Stock News",
+    "date": "2026-08-28",
+    "impact": "Neutral",
+    "source": "Value Research",
+    "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxNSnpqbWhzSGhpUUg2eDU3d2hSYW0wLVJZczBhM0VUWGo0bS1udnZtQjB1UWtjbWR1X3Utdm5pT0hOdEE5OGMtTkxTX052SVc0VlJvYjJnUV8zOFdtSDNZcThuOFFETWJKQUwtR3NpSnVCOTRRRlRPdFhQVmNsYTBZRVJIYk1EZw?oc=5"
+   }
+  },
+  "PNBHOUSING": {
+   "news": {
+    "headline": "PNB Housing Finance (NSEI:PNBHOUSING) Stock Forecast & Analyst Predictions",
+    "date": "2026-12-29",
+    "impact": "Neutral",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxQandiUDJGaXFzU05lVnVKdGViUHZWSERGY2JfSE5aS3VwbnJmU2o4Q3diTDhsbUNiMC03WTVGTTRrNXhPUV84aXFuWVRjY2NTbkpUUm1RNmNSbUxmQVp3dEM3N192WXQ0RzVGdU9EZ05YenNQZnVlSTZyeG9aV0RITXltMUJ4M0xTUVR3RVhON2c5U2E3ZHUzWDdSTU9RS1FhbU9XZkl3?oc=5"
+   }
+  },
+  "SPAL": {
+   "news": {
+    "headline": "S.P. Apparels Ltd. Market Cap – NSE:SPAL",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE9UZHVzdW5vakVIbGFPQnNBdHllTGNLZGdYZlRGaDFJY3pjZlhOTEc1aU15WnRRODBQcE83bmNtNGZJR0w5XzFacURxNWFUbW9Na3NHS3N2WElBbUc0TWdvQ2JYUWVjRVpjRVNWSF9SR0xrSjlLdlE?oc=5"
+   }
+  },
+  "JSWINFRA": {
+   "news": {
+    "headline": "JSW Infrastructure (NSEI:JSWINFRA) Stock Forecast & Analyst Predictions",
+    "date": "2026-12-17",
+    "impact": "Positive",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPNFZxS3pScjdEbVk4MjhQcXhNZzhGbzduQkgtdVFQNERuc25vUzJxcUlqUklFUF9wSDM4R3lmTmhUV2dBWi1aNzNwRGtkWENJdkpoUDNmM2dRLWwtcnlqdlg3eHE3SVA0QkIxcEZCUmdMQzVoYVpfVXJNVy1yT09USGlnMnZLeDdhcmZjMXE0YW5jdldhQjhV?oc=5"
+   }
+  },
+  "GAEL": {
+   "news": {
+    "headline": "Gujarat Ambuja Exports GAEL Q3 FY27 Demat Compliance Certificate",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxNaUhuOTEzNnZ0ZUk0VE9EaGp1MHdZcWtJVDdPdzZ0T2g2N3NmMGRnMWRkLTRVMkZZYnhKaWRDOEVNMzNqenlGWnZhT1lSaUJnSFdpMmRrbTU0ZTNzMTZJM3FrWm9RVlJXMmFYNFBqRXpnQ2prZ2ttZkpJbmJMQjFRdV8zTHJEd3V4YTRxY2FqdWU5Q2VmeWVRRXVyZGNkcDZwYlhud0piby1Zb0hfVkNtUXJRMjBUMm84bzByYXVNTTU?oc=5"
+   }
+  },
+  "MGEL": {
+   "news": {
+    "headline": "Mangalam Global Enterprise MGEL ESOP 2026 Grant Details",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxNU21zel9nTFI2ckhYQ0NVOHdNT2FBU1psbFI4SkduMERsODEwZEdtaVlCYUxGWlFubUFrQmxCRzVMU2tzOFBFTHAxUFljdi1EdktoeDVfTFY0alcwcXVKbUVtLXQ5QWhxVGViaU52NlFGa25HalBTOXMycEE3X1V1S01fLVJQcjVTcEhmRUZlQ1Izb19zRVhOeXhENVY2SWhqSnJZZ2J2REZoVjNmSXdjbmhvd1ZDaXZ5?oc=5"
+   }
+  },
+  "HMAAGRO": {
+   "news": {
+    "headline": "Here's Why We Think HMA Agro Industries (NSE:HMAAGRO) Might Deserve Your Attention Today",
+    "date": "2026-11-21",
+    "impact": "Neutral",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxQVkZmLTM1dVN3TTlOYnNIUEJPWjRLLVBrRF9ENUFoY1dvOHlsa2lrbDZpRnpaMDBKTEFlZGRJWlE3TFBLd2FSTHg0TEJMVERYUkJtX19fUEV3cEFDeUh1MDhVLU5wR2E5UzRFSEZidHdZaHZNcFN6bnlsLTNCMGE2VXJkNEp0dVlOekxFWnE5cjZ5QzZjNGZBcERYM21OeTJRcnk2RkVsQ0R5VHAzTU1RR2hNdUotUGpjWUZMMjFBNVBsQnlBS2tobURYQkFUSnkxUE9idjJMYkJaY2NzTkZMRUdFN2NCaFRxb09CYlBVa9IB9AFBVV95cUxQNnZsa1NnNVdwVG5GTTBtaWZaUW9JRlo1UHRFdTF1RGlhdWRPcDBHTHh6TGc1V1VSYWJNaUFRcXY5bDF6T3l0MHNxNkFlYndGVkZrSE4xdXUyV2RGQXlJTFR5eWcyekR4Skc0VGNZRVRmR1BfbW5OVVl4b0ZxUGV3TUJ1ekNUcUswZG5PQXpZb0tleVFRbVM3dWtTcEdHRlBtQ1NjNTVrb3REVFd6WXhIS0VURXF3eHBaZTZOMzE4aXF2c2tzdUdOZnlOTkJLa3RzU0dXamhib3RxRzhxLVhJeklULWRYWDhTczVMMXQ4QzlJOVhq?oc=5"
+   }
+  },
+  "SCHNEIDER": {
+   "news": {
+    "headline": "Schneider Electric FY26 Profit Falls 20.7% To ₹213 Crore",
+    "date": "2026-12-30",
+    "impact": "Positive",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNOGNKWlFwNU5UcDBvZEFSNFFodnJQUnc2NDk2aU10Ti0wQ05hcnhzb0RmOWo4WnlmSFh3OGJlRExIeEZWaDU1X0dzSU9hRnItbzgxQXh2cGFqN1NmVWpHTHhMYUJoeGlRb1oyMzhDM2VqRjhpMXRFa3Z5OWdaamU0NnpGWTVLYUR6Zi1OR0FHS3lJakFRYy1fMVRFMHVLODhVZmZObF83SWlKRFh1dlVuVlpua2hIVjZCSzlF?oc=5"
+   }
+  },
+  "IDFCFIRSTB": {
+   "news": {
+    "headline": "IDFC FIRST Bank Q2 Results: Net Profit Nearly Triples To ₹1,045 Crore",
+    "date": "2026-10-26",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQLVhBVUktWVpiVHFHLVJkR0hrLUF1a2RWRHJxNlN5QnBWY2VjRmFmYlExQnlKYkF4TGtXSXR5SDgwenZhV21xNmRqZTlNSWFxZkQxeHg1WUhBeTBnRTc2aG9fVVF1RXJ5dkNaWWNJSUY3QmpBdXpxSDE5TldtMnVfX0Qzd3IyanRyWWJJVjdSRUhmZ25xZG9LSmFZYlk?oc=5"
+   }
+  },
+  "SYNCOMF": {
+   "news": {
+    "headline": "Syncom Formulations (India)'s (NSE:SYNCOMF) Solid Profits Have Weak Fundamentals",
+    "date": "2026-11-21",
+    "impact": "Positive",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxNVDdtS1I1cktoVEtxSGY3d25sdHdtMTliSkpNSG9GUnZWWlFLbThBZ2ZNRWZRQUN0V0hmOTd3dmgzWUM0RHN2bkZLNmJRRGhXMnAxUERBZ1ZFdUxHLTJweE1IajJiQTdHLUo4dDZQN1MyVGs2VDZURkt5bmxyak16c2UwYnVOREdDMnlMTDJRNnl3RVBHZXlWRy00U0ZhRDVTaVNaSkhxVWtmLV91enZhdnB6eDI2UmNtRTNwUUdxUExLQUdKaGJoSzVHelBSZDNwWFdZOUZsV1hlbHh0SlZ6SmdQSF9GX2VOQklYa202ZjFScFpyQW1MMTNn0gH_AUFVX3lxTFBXd21xOWE4V2dWclhER1d1WWVXWEtqR3VWOXRwYk1pdEQ2MHIwRW0tTVZiMmNfdkdLVlppeVdyXzk4bm4xVXlqMWtMTWtXckxUQXdfX0t5dGFKLVZBbGFsekpGQlBmT1E2dDNSWV92LVROSXVDREtiSGZFN3VpbmkybVE3OEtaWGxDNWp5UVZfRDJqNWY3dmVlNHpBaEozNGxfNVlmVzhtdGpaX1hIai1hb0VfeVUzcVN2anZSeTd0SmNuNmg0a0NOR2FmYzN5YXNpd0lZblhsT0JRLWZqOWZzclNIN2JJQV9GZjhVV0ZlNXhoSHd3LVFKVUk5eGgxWQ?oc=5"
+   }
+  },
+  "MUFIN": {
+   "news": {
+    "headline": "Mufin Green Finance SEBI Warning Letter: Key Details",
+    "date": "2026-12-31",
+    "impact": "Negative",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiywFBVV95cUxPQ1Ayb01kTU8zV1pNcXFJSUJoS1dvNDRfOUdQOEpxUnVMcEJucWpJaTdFT2hLbmRYaHlHRXlUYTNYdFF3bGJWLTEzRXF0SlV2T3JXYW9WUG1XWmRMM3J5NDFaOHNLSWhkV0o1NkRENjhZYnV2SkRRb1lhREN3dGFENUJaZm9VVUREb0ZPeXQ5UUMtUTY3UWktWnROTU11TG8xbWhwNTd3dUZlWEl0Z0hDQzJUT2Z4cFhlbG1oVGZGWkdZX01RZDRFTGctTQ?oc=5"
+   }
+  },
+  "PRESTIGE": {
+   "news": {
+    "headline": "Prestige Estates Projects Launches ₹2,500 Crore Thane Project Phase 1 As Part Of Its ₹6,000 Crore Residential Development",
+    "date": "2026-12-13",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxPeVhaNlZNcURCN0ZBc3U4XzBxc2hQcXdVSG5DS04teDQ5NXRfS0U0bG83TGtZQVU4U25xYzlhdkkweVRPQ2hKREFHT2JtRktRSHJWYl8wRC01TkhYNW5OdEM2c3FuQWtwcjZ2T05yOV9fSnNLUWZjd2VJaEFHMGg0WmZFR2R2TEo4LVFPVHhzSjlWVjNEMG9QOTN4QkZ4U0NUd3VIYm9HOGxnNldVa1E1VWJyUFNvM3plNndBOEIyT0hEblhiaU1GVHJYb21rcHN2NzNJTks3M1JJNFlvX2dMOHBNeTI2LWRzUzJNUzJFVWZQZw?oc=5"
+   }
+  },
+  "METROPOLIS": {
+   "news": {
+    "headline": "Metropolis Healthcare METROPOLIS Trading Window Closure Dec 2026",
+    "date": "2026-12-29",
+    "impact": "Positive",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxNYWFGVWM2TmZ4Mk9iMWdDaUxLNkZLZXlsZ2o2LW04cDN0aUs4ZDZvckNNSGx6WXQ3SGNOVkJSUGRHcHdOR1FiY1NPMXRuUm96ZzMwNkh6Tml5dm1vbXpMRUlGU1ZaZS14R1FBbmdsajZHa1Z3T3ZDRldZdW94SVppVWZ0bF9PZ0hPUk1WMXNXVTRXMUZPbzVKRmp2TENqdzNkYmk0aXFXMnZGdUxWT2FXY1hhU2RsalczU19YdE02MEFJdTVnblN2cW1iUVB0S0ZVZEp3bU5RcDB1Zw?oc=5"
+   }
+  },
+  "ABB": {
+   "news": {
+    "headline": "Stock Picks Today: NSE, ABB India, Lupin, Syrma And More On Brokerages' Radar",
+    "date": "2026-11-18",
+    "impact": "Neutral",
+    "source": "NDTV Profit",
+    "url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxOLWtJY0FwVUZZYmxvWnhwc013T3M0NDhXbHk2ZUVPeTJLNVI3R1VzRUN5VnF6SHdQRlhFODJfSnRxMVdDQjl6TlFGMFE5ckRlSy1LVXI3ajNyc2wzVHRjRjROSVpKSkxlbjhUSlVwTzhpbWREazY4TEs4d05lVXZIb3U1VXNuRHF3STdfOHBJckxwdXRwak5UMUhHM3VDb0VtWXp5N25jR0NaM3RkX25EUGJfRl9SQkRGTE8zclpBcklSelJvMUtqMFVjS0N3RkJB0gHYAUFVX3lxTE1UUF9BdmItUk5yY2xmUUM1TmktZi1UTC1SdmdGMDItckQ0MVlqY0hidDZOU2N5YjB6YWNkOTJibTF3Y0N6cVhzWGd6Q2g1Umstd28wNWNfU3lIbm5vNkVuZFdyUVdVR3V5NGx4SHN0LVV0c04yTTF4clBhV18waDlfQ2hwZVRCTDROT2t3N2JwZzdqYWs0TzRfdHpqNlZrbS1OYjktTmdTRGdGcXY3M3FjQkFvQmJXbGRvaV9XR3l2MVJDYnBUYUxpTkdORkcxNHVIcThPcTIybg?oc=5"
+   }
+  },
+  "WABAG": {
+   "news": {
+    "headline": "VA Tech Wabag Shares Fall 10% On Monday After Saudi Authority Cancels ₹2,400 Crore Desalination Order",
+    "date": "2026-11-16",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9EN3p3cmdwNWdBSTJtNDJxaEtmYUxsaUVEbnBjYV9vRDczeHRFWGJEdVJmZ3Zyb2N1NTllbF8zRGJkakdETHpLZ3ZGVmlGcVM2c1pteHdUWFA1RkFwWnpVLVNMQi1LZmlzS1Nwa2I5Y1ZZTUQ0bnF0alRn?oc=5"
+   }
+  },
+  "NUVAMA": {
+   "news": {
+    "headline": "BSE, NSE, Nuvama Wealth: Capital Market Stocks Trade Mixed After SEBI Revises CAS Framework",
+    "date": "2026-10-15",
+    "impact": "Neutral",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxNTE1RU18zYXlSZk1vanJ2UTB0SndTeGZJdURjSmR4VDVsWWNhYUNpbmhVRUNybmJ3b2hYeVNTclJwa0w2dTZPc0x4cjRGaGtaTUFyTFl0eXhGZmFnTXFPLUdHN2lJRmp5TnRrMWJRTDJ0RmdZY3NNZzhLdzFQUTROdThPamw4dmZLcFdaM0NZUktxVGZGNkNyNVRrWUswb3R6UFY5VmhwcTlXMllwMmNYWlF3R1JoSUFjbVdJaVFTQmswWTQ3YlByU0l3ZHVjYlBBX2FfMHo5WkM?oc=5"
+   }
+  },
+  "INDORAMA": {
+   "news": {
+    "headline": "PNB Gilts, JK Paper, Munjal Showa Notify RTA Name Change To MCS STAP",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxNc3dlU1ItNUhUczBXQW1EMzRIWENUbFZXMTA4VDZSR2N5VUsybUFHdlhlYlprb0Z4UXBsU1UyNDJKNVJpcC0wZFhMZWpHbU01LW9qWW16Z3pCQXF5M3RYaHh2V2Z2VHhsQ2dQMlk2QVZvLXV6VF9UVzIzV01XS3JfSVVzZGRZQUVrNEFpaUNnRGx4eTFxVXpFU0ZmM3IwV29kXzdIc1BmZnZCeEtkVTlQTDB0UHNONFJKYm9XeFN3R3Q0UQ?oc=5"
+   }
+  },
+  "RSWM": {
+   "news": {
+    "headline": "PNB Gilts, JK Paper, Munjal Showa Notify RTA Name Change To MCS STAP",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxNc3dlU1ItNUhUczBXQW1EMzRIWENUbFZXMTA4VDZSR2N5VUsybUFHdlhlYlprb0Z4UXBsU1UyNDJKNVJpcC0wZFhMZWpHbU01LW9qWW16Z3pCQXF5M3RYaHh2V2Z2VHhsQ2dQMlk2QVZvLXV6VF9UVzIzV01XS3JfSVVzZGRZQUVrNEFpaUNnRGx4eTFxVXpFU0ZmM3IwV29kXzdIc1BmZnZCeEtkVTlQTDB0UHNONFJKYm9XeFN3R3Q0UQ?oc=5"
+   }
+  },
+  "SIEMENS": {
+   "news": {
+    "headline": "Siemens Energy Surges 8%, Up 5th Straight Day; Brokerages Remain Upbeat",
+    "date": "2026-11-30",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxPV3hjUGNJVURYblNkYWVwNjBNOERxZFZyN2dHdHFvV25DcXp2Vk1pRGVfX0w5QmRwWTJBRTB3ZE9BTUxBbXNrdGZya0tXSFJMQnU4bko3RVVtWmE3Uk5KZ2p1RFJjWlhmYzQwMmNKQi1GSVBjNGJqT0hwVDV3TjM3SHE0ZGgwczVOelR6U0tseGd0d2V1dW1aUGRmTGhpd2w0LTIzUVVVLXpzSGtBbGl0Ty1vVEdjUkc1aEFfRFh2bUJZOWRFN0IyWGlXU0FCT3pw0gHWAUFVX3lxTE1VRXMzNlpDRVU5NzVsc2RsNFNZYkoxa0JoblpuSFZWWkNaVzJ5UDViUno4d2RFQUFVRG5TSHVIZk9sUTB6NXdlbkdKQWZkVjdzdWQ3aHZka2hob0k5UGFDSnBOQWl3Q2N5bWRKOUVPdEZsRHViamdpOHE1UVc4d2o4UzNSdjJhUFIybkg5YnlZZjNQeFYwUXEzeHF3YklLbGdOaHJHYy1aa21LNzhfRV9GY1VMZndCRElad1U2UjNBV3JoTElNRlhNeWtFaTNUSlFEZlFVc2c?oc=5"
+   }
+  },
+  "MANOMAY": {
+   "news": {
+    "headline": "Manomay Tex India Ltd. Market Cap – NSE:MANOMAY",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE1WcnBvcE5DVjBzdnoyZUxqdk9RYWF1dm16d2pjSDZGUW1wYkFQODlaSDRJZzBhaWUtZHQzblByWnB3SEtHM2w5OTZ3N0FDZDVSZUZsaFVIYm52bVJKdFZyZkhzaFhWd3l1WndzLWFEMS01cm5IenR3M0Rn?oc=5"
+   }
+  },
+  "GANDHAR": {
+   "news": {
+    "headline": "Gandhar Oil Refinery Shares Rally 20% To Hit Upper Circuit Following Strong Earnings; Check All Q1 Numbers",
+    "date": "2026-07-22",
+    "impact": "Positive",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxOZGJ5WTNXUkVzOVo2ekJLdl9QVlhCN3V0enlhZE5kcVJFQWFLd2lwNHRzNExLejB4OGxGX0dqaXJzaURfWmRqZ1pZMGhPbk4wNkhXcVBteUU5dEJ0UVdPbTA2NHdnTmUtWms3Z1h0SGJ4Y0lsdy1qRktLWnlOSDFfVlVUUHlaYVh4Rm1ac2w2N3pkc3ptcndEOXF0RE4zektfRktVTzROcHFfV0EtZDg2RTRfVm1KeGhBV0pNbnJTUk5aYzd5cU1Mb0dVeDk5SVF3ZDROeUxNbzFPYXlXTE8wN3ItcDByWU9DRm1oQ2RFaGxRbGpOMnc?oc=5"
+   }
+  },
+  "SAIL": {
+   "news": {
+    "headline": "SAIL Shares Fall 5% as ₹4,279 Crore Offer For Sale Opens at a Discounted Floor Price of ₹148 on 10 December 2026 For Non-Retail Investors",
+    "date": "2026-12-10",
+    "impact": "Negative",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxPYmVoOEV5VHk0R1RZQU5KRmxiOVExNDFJNGZPSWhtelFNaDBIVHl0aHdXT0JkWFNYeU9UUm5YZXhpSGRHdDBSa0E2UjM3d1JYdWpPdTczRkc2X0lmX1U1WDNLekpaWDk4Wk5wVnlsMFU2S3F2ekltb2pua3ZrcWNGS1AyZmtaa05NN0FFTXpfbFZvN2xkaUVfQXQxNk5ka21aLXNFd1ZiMHZRYTJoM3NWQ1RBN2pfbGpDVTNPWkpYM0lpbDl2Z3NicGhvbGpRWnh1Q2hrc2NBUTQ?oc=5"
+   }
+  },
+  "WELENT": {
+   "news": {
+    "headline": "Welspun Enterprises Ltd. Market Cap – NSE:WELENT",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTE9Edlh0Y0tRSTB0ZTl5VS1LeTM0YTRzc21qVW9LcXFDeWZaMURwUF96MG5CZkY2ZkN2SmZ0eWRyRmprUFlxTVBiMnlGMlV4Vzg5UEdhVmFaVzRJVjRtdTdkbm5kcEk0RU1xa2lRWTZlVXU4S2VTc0hmUA?oc=5"
+   }
+  },
+  "MOTILALOFS": {
+   "news": {
+    "headline": "Motilal Oswal Shares Hit 52-Week High, Rise Over 3%",
+    "date": "2027-01-01",
+    "impact": "Positive",
+    "source": "Equitypandit",
+    "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxOVVlnV2hob2JHSWFISFl1TlhQWEtlcDczQUNfODhET2dQVTV1Y0VlN1hscFVzRDVINkFjUzZCOGZWZjNxNWFHY2FtRG51OXBCOFFYM1EyNnh5clBibklxeEduRG42UEtpRS1NazBnVnlHN21oY3VuYUVvUk1xbUFhbjRlRUlFQQ?oc=5"
+   }
+  },
+  "SILVERTUC": {
+   "news": {
+    "headline": "Silver Touch Technologies Ltd. Market Cap – NSE:SILVERTUC",
+    "date": "2026-12-26",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE45eHhVaWhJeVdfVmZTazF6ODZfWFI5TTg5VGlibXFKTThXYm81cHhmNXJvUjJYemtJNVViWFAwUjcyVWxXNzlrUjVXZklYZkxJdXlWU3hXdE5ENW1LOEVDaHhWOEd0YjNuNndHVzJncDJIcVdGWHBRSlcweGI?oc=5"
+   }
+  },
+  "DHAMPURSUG": {
+   "news": {
+    "headline": "Dhampur Sugar Mills DHAMPURSUG Commercial Paper Utilisation Q3",
+    "date": "2027-01-01",
+    "impact": "Neutral",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMi3wFBVV95cUxNeXdoaE90Tm55R0IwR1psZVBEbGFHSHBCLTFOWGZKQUE1R2lWTkF4S0I3ZjBhcm12VEMyNmJkbV9jcUhlcF9ZVHN3OHlENzFnMm5BSl9WbzRqRWpHbmo1STA0VVJCeUdmVWpLUEhCX0h0LW9BZDRjNzF2ajB1ZGRjdGc5OVR0UGJ6dksxaGNKeFpORzZHVGVBNU5kd2xQdXhiRnZoSEF5U3VHS1RPV3dPZDVMZnZzbHZMV0x5aUhJUWExcVFXd28zZDhVd2lPMVlOVGNnWkhvNVdNZ29QSUhn?oc=5"
+   }
+  },
+  "SUNFLAG": {
+   "news": {
+    "headline": "Sunflag Iron And Steel Company Limited Discloses Shareholding Free From Encumbrance For FY26",
+    "date": "2026-04-29",
+    "impact": "Neutral",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxNS2ZtclVPSHVTbXlQcVZoWXp0aHJqYmV2LXp2eWloMWVqcXBjNGttbHY3ak9zbG90TEg4MUs5TU1jUnB1bkVXRkpQN3RFMTVjR08zcENrcVBUS2V1VkRyczdnZ0JPUTlNaFVmZWhJT3VkSDJzQkF1RmxtNHJueko2aG01S2M3MlR0UzMyTFNlOGVEVVdhOUdndzBMMFpJNVE0MVpSLTdhRzlaR1p2bHBDOUQtRVB0TkpnaFJKYnozWkg1RkFxWklQZUpJLU9aSEpvajBuRU51em12V0JQOHBuZFdVSWRlUVUwaHc?oc=5"
+   }
+  },
+  "SOLARINDS": {
+   "news": {
+    "headline": "Solar Industries Secures ₹3,400 Crore Defence Export Orders For Delivery To International Clients Over Five Years",
+    "date": "2026-12-29",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxOa3R4aG15Ny1TSzhuaTk3NjZDR2hCeW5Wak1KRE9mRTJjS1NVTUVEUlI0Z3NqTmxWNUU0N1NIWXpfQXN1OXZTcTk2WE5KNGJOTUUyT1VJdEstNkJvNUJRNHhRcDk4Z1c0LVg0emtJRHQ0VVhycVM1N25Tc3hHcEMyUjlKSVdaTGlKeXpKOGl6bDV1TEU2cTBsMDlJc1RvdkNZR2lDSTZRV09BSGNFU21oUWdEMlhLYm9PUWV3bDZhRE14b1BUVjlzakJMdy1xcXd0eFowY0w2dHdkTndiOVlqSzZZN1hpLXM?oc=5"
+   }
+  },
+  "LALPATHLAB": {
+   "news": {
+    "headline": "Dr Lal Pathlabs Q2 Results: Profit Rises 27.5% To ₹194 Crore, Revenue Hits ₹874 Crore; ₹5 Dividend",
+    "date": "2026-11-04",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxPQ0tfNDhUamFqRUZqeEpMcGpXbC0wMVZtM3NkUDZHbEFkcUczcXZfbjFPUk9aSEROLU1DMnVtQ09hbkttbXc0THhLOUdKZEllQ3A4ajlNaVl2d2ZuZ1Q2UFJlNjBRVEdlY2pJeHVhajIySmdZUXF0ZUhLQTJZcnhUUzltZU5fRXNNc1BzSjFvUElxLVV5U1Z2X3ZxOWFxdjhGb05ISlFsU0hyOFE0aTI4dDA0Z1Zjb2MwUFd2cjZtWF9yRTZtNndjV3JrYXRjdTRIaTZfR3hxN0UwV3Vvc2x0Y0R3?oc=5"
+   }
+  },
+  "DHANBANK": {
+   "news": {
+    "headline": "Dhanlaxmi Bank Ltd Market Cap – NSE:DHANBANK",
+    "date": "2026-12-25",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTE9SemdKZUFkS2JXQjVSTV9wa0o0R3ZGUkF1MDFnVUZfcnpNYVhaUGptQ1JLWllhcTdqaFc3a1hoRG9MVUlnNU5PMGVrRlNxRnVoM1pJRFlQeEltSHp0UVpZQURPUXdaRnBZU2VyeUJUcEo0dm9HbVZOSkpoTQ?oc=5"
+   }
+  },
+  "RRKABEL": {
+   "news": {
+    "headline": "R R Kabel (NSEI:RRKABEL) Stock Forecast & Analyst Predictions",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQNGxTOExuMUFDS0lWOXFkeEJtX1FrY24wT0hJQVFNbjlvT2hiRTltb2Fad1VCWV8wZTBvNE56VDdqOEpRbzcwejNkQVYwTHFfMm1HY1FXN0NsNUJCczVqVEd6b3lhMzBpLThjZG1GV3dnc2MyVUFSY0JXeVdrV1QxZlp2OExZX2pB?oc=5"
+   }
+  },
+  "TIRUPATIFL": {
+   "news": {
+    "headline": "Tirupati Forge Ltd. Market Cap – NSE:TIRUPATIFL",
+    "date": "2026-12-24",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE0yckNyMExIMGl1WFo1djFTcXNjZGM3Zm1JdUZQT0lubk8wTnJLZE5UUU9JOUtjalRoMkN6QXpiOTZNSGhvTGxNVDd3WHlQWkdkTURvN0o1N0RpdGtyVlUwMlBtcjhJVkxucDVRNklQSllENGtQcGxLTU1LYzktdw?oc=5"
+   }
+  },
+  "DCBBANK": {
+   "news": {
+    "headline": "Stocks To Watch Today December 11: SAIL, Adani Green Energy, AU Small Finance Bank, DCB Bank, NLC India And More",
+    "date": "2026-12-11",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi5AFBVV95cUxQTUJ4N2pCUGNYb0o5N19NNmJlNHZvOXVaYXB5bUFrUVpTNHJoVXk1Unh4MVdvSkZvaHJDRkdFemxsYWRZR3ZSMnRuQno4dFhCZHRxYi1IRFlERmt5MFMxSl9tMENaLWpBV3liZE5FaVBwZFY4RERvTlJjMF9DYzFaeXU1QXFBa3Z1VUVBYUNvV3pIVHpldmwzbVI4OW1ka2J6MmRWalM2MFZhekFZLWNvRXBRQ1UtMkJoR2I0cjBBN05UR00zaEtELTQ3Z2JwSGxSbEZzbFpPWloySXR1Z2ZkXy1FTmI?oc=5"
+   }
+  },
+  "GOODLUCK": {
+   "news": {
+    "headline": "Goodluck India Shares Fall Over 5% After Board Approves Merger Of Defence, Green Energy Arms",
+    "date": "2026-12-30",
+    "impact": "Negative",
+    "source": "The Economic Times",
+    "url": "https://news.google.com/rss/articles/CBMi9wFBVV95cUxOTkVwVXk4VjdNQ1lHcnZ4NEQtdWpDMFF3ZU0wYVNRZEdLMjNHaks4LS1CS2dablNhZFJMSm40M0tDVWZpYVJSZ3lqcFEtSGRycktlQVdvQVdtVWZHQUdVYWRCa2c4WmFnTHhpUFJiVEljSk9qdFBLM3A1dUgtVFY2UzhlbFVldHRmU3Y1eXBRYmRUR3RJc1FJXzlId2o2dG5jcy1xbXJZVUpGM3JzeXp6ZEhlMnZqWmkxNnh2U3dCZlg4bWpkOXVFM0lac0ZZNXpxanN1OWo4X3dxdWtNNlBJMlhkdG82cmw3WWNDT1NvRU1UWUo4cjRV0gH8AUFVX3lxTE1aNHMwNWFRWFRiLU9YSEJQSXd0SHE0dHJHWGxncG1lalZxbVlpdElzZmdwa2ZZYlQzRHZLRGVDNk51blFjZEhTWVA2VVlqS0t3dVRqZlM0NExkQ2RFQzVIeWlKX08xNERVcU41RmNjYURxdmIyMFllTTZNZVFabGpNRDVLMDNhallYZVVlMVJhQlNOMWVfSEdYZWNXWXhtSmJSZmpxS0pxTnZVLTQtUXVFRkFoYnFYejFpaGhDNmJmSWxlTVl3a0M1R0docVh5UkdaNnpHSzRLMGVEQ2hDWEdLazg2WndWVHFuR0dNWkVzV2FnNTNHdzdFNkZ4bw?oc=5"
+   }
+  },
+  "MINDACORP": {
+   "news": {
+    "headline": "Minda Corporation Approves ₹97 Crore Investment In Two New Plants, Expands Toyo Denso JV Funding",
+    "date": "2026-12-10",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMizAFBVV95cUxQbjczeEtiWUQ5Nzh6Q1F3OW0ySHlmUklwWGdfQVM0VUhOaUt3b25BVzQxdE1rMkdIMEg4TUpxbjFnQkVfZUJBZmdyTDY3SkkyWFZnZXFVdmxnNDJPR0xabDF3bGZiYjM3UzdNU3ZwbWN0ZnFBVGN1d1JMdEg5cEZ4T3lnQ0VOSkRDSzY0UWNsX1Y5SzdwSW56cnRWX1dLXzdyZ3p3ckFNOEVKTDBXWl83VTdsb0EwcERFaGNWTDlhSkR0clBSRU1welpTay0?oc=5"
+   },
+   "broker": {
+    "house": "Motilal Oswal / Consensus (15 Brokers)",
+    "rating": "BUY",
+    "target": 460.0,
+    "upside": -42.01,
+    "reportDate": "2026-10-13"
+   }
+  },
+  "CYIENTDLM": {
+   "news": {
+    "headline": "Cyient DLM (NSEI:CYIENTDLM) Stock Forecast & Analyst Predictions",
+    "date": "2026-12-28",
+    "impact": "Neutral",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxOOTBQZ2dPYlpKZTdpemwtZGY1OTNwVEpEMXZ5MFRLRHpsVzdVWWVTQnBkZmJhMldDd3RlYnNDb0NvUXd1dEtxbk9vUDZEQ29NOVcxUzJzUDlqMXZ0TzV3bjJoODNqd2xCWXg3Wlh3ZVltX1JzVlhhMnhjaFhuWGNyeA?oc=5"
+   }
+  },
+  "CHENNPETRO": {
+   "news": {
+    "headline": "Two-Fold Jump In Q2 PAT, ₹25 Dividend Lift CPCL Stock 5% In Weak Market",
+    "date": "2026-10-23",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi0AFBVV95cUxNdDFOSTBqVXBOLXFYSTBRd1V6eFdJaW9yOERhMF81MW9BblpCODVVblJnSll4YzNuTzFnSW9rREk3bHpLWTBVZkNhVHlMZHRYQ2l2VzB0Mk42clFWTE0tWmZvN1NNMlZCV055aHVPOFNmb0lPbTNKUll5bDJzMk5rdWF6RlFSS184N01SR1J6RU5LbUpPenJmdXBDeEtLM2laV3VENTBqZGdubVl3Q2d5dHJpUUliaDg4R3N0MEI3aDRwbGZSaENVXzZtMmxUVzdu0gHWAUFVX3lxTFBUZ04zM1F3ZGo1Y2FxQ3pLOXctZEE5OS13enBHUWN1ZjgzZXN2NDU4ejY0ekRKYU1SQTRFbFB1VXcyX3RDN1Fha3hGOUlHemNMYnZtZ3YwaDhzanNvbVdsR2N6ZGNQSm9lRENTU0dSLVFiMnVGdXFwZGZHU3o5Um0xcHdYUVNWSWluTUhBbHRuaVFvNGROVjA2eVpHWnRjbnJJWGxoRk95Yl9qY1VyMEhHbV9TMHBNeHdiYmc3blM1NnFmT0JjSGZ0aHdOU0FMOTRiYy1DcFE?oc=5"
+   }
+  },
+  "MARICO": {
+   "news": {
+    "headline": "Marico Shares Spurt 6% On Robust Q2 Earnings, Positive Revision In Guidance",
+    "date": "2026-11-03",
+    "impact": "Neutral",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxQYmlzVlpvejVtUW9KOU1UdXdaWkU4NGk5b24xdzkzWmI4YXNiMVZSX1dvU2YtZzhsVUhyM0NTcWNXazlXNE1JbGlCdThZeUxBc291Ukd3aEhmZFZUeHlMUUpZdFpxd2dxbmNUWnhRT2paejhubVVCRVpwV09CRkhfNkdqaGFtejVkeDhDTHlZTkc3N0lfNk1QbGtQdndRSU9sNzJnaXdmc2NqR1VOcW9MaFY2WGM0a2pnYUhzNm01RW9mUEVyaXlwVmt4LWUtVUpBdENGaDVva9IB3AFBVV95cUxNVGVRYTM0WTZ3N1B6VjkwVWhwUDhQRFBOS0hab050c19vekVfdlVJbHcxN3RqNUhSRk1fX2NfZm5ibjQ4SV8xdmx3RVZiVExxbXhlUWJ3MFdKdmpHMXFZOW1ZNFZid0JPS3o1aTNoaXJac3RxM3pybGlZNDk2Qkp5bGVGcVAtUVNyRmtTZVFIZFRIUzdMcU9fVGRpMUFnNWM2Y19VNFNiNlo5czVDSUZPX1V3OXhBNndNT1JIZGV1U0FUR1FOLWEtWDFiN0lkZmJLSzBIWGNveUNnd0xa?oc=5"
+   }
+  },
+  "ADANIPORTS": {
+   "news": {
+    "headline": "Adani Ports And Special Economic Zone Ld",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "Google",
+    "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTFBFMWp2OW1ZVXdwYVlrZWhxbmwtMTVFOENOV3hTN0twVXF6dDBMdGJmbVJ1b0VRQlZIUVp2WlVXNVpKc2dMSmdZZWZ6aGdraWhkUm5fQXVKQ0hIME5pUFBhWGs2dmJTNjJPaTBtNg?oc=5"
+   }
+  },
+  "ASTERDM": {
+   "news": {
+    "headline": "Aster DM Quality Care Closes Near Record At ₹875.05",
+    "date": "2026-12-25",
+    "impact": "Positive",
+    "source": "Multibagg AI",
+    "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE5CU0FGWGVLXzJCVnRQNW5KbnFyY0ZKWDFGT0ZmeEtRTU5IVkFpRFNvWVRoS3F5UTc4bTc3SzFfMkVGR1BKejh6ZGVHZGRNYVFGRzJJbXZSOENLcXBwUnpCLWdjOVliSUtwMmJGZE0wamF4d2JPVGtoWnAtZ3FTZw?oc=5"
+   }
+  },
+  "HINDOILEXP": {
+   "news": {
+    "headline": "Hindustan Oil Exploration HINDOILEXP Trading Window Closure",
+    "date": "2026-12-30",
+    "impact": "Positive",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxNSFV4SHoweTdsWFRubGFhUU1GQmtUM084dmhuRzIyVWpVQmMweUFYSmRxdHFGWEVfVlRzTE1vajdldGdaQ3lGVTZpZ2gtRGxtVUxweTZuVG1MSnJsUk5MWFMxdUdpc1phQTBhMndHUVkwbUFEZjBZUEtwRE1jUi1ib01xa0FTTEdsV2xqdzFDNW8xYl9MUzRJVkRUZWVqUmhEWVFwWmwxUmJEOUF5VUk5ZW5iRzdFUHY0ODJKRXlnb3plQQ?oc=5"
+   }
+  },
+  "AXISCADES": {
+   "news": {
+    "headline": "AXISCADES Technologies shares surge 21% in two sessions, hit record high; here is why",
+    "date": "2026-09-30",
+    "impact": "Positive",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxNc2tQWVVVeXZQQkV1UEVuQngyT2lpbFFEYzI4RjRINzFlSGM1NkozbDJMVU9aSnY2OXhON0pWY1Q2NXR3UmN2MnNPTWNlcUxjaE9HcGs1XzBVeEFhN3dpOUY4VkJhbVhsdDg0d1duNXNTQ2dZVXZ6bU5tSFBYMVFMNElaNFdxRm5iN0ZfRjV5dlhka0tIVVlkN1Q1bFZ6aHJYZXlQbmxaWTJMNDFlZUFEcklPWWI3RnlHUExnaDZiUkdxQ3FNTE9PeXp6VFV3TFR6eE9hUmI0NGY?oc=5"
+   }
+  },
+  "ONEPOINT": {
+   "news": {
+    "headline": "One Point One Solutions Ltd. Market Cap – NSE:ONEPOINT",
+    "date": "2026-12-26",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMie0FVX3lxTE1oVmNaM2RKRDZQQ3h4dXg0S1J6RnVFVURkNkVqbGNUNFdKc2RoeERrRFMxSzdWWkgtOEk3b01KRUhGZll5QnYtb1NObW5JaTUzbVBHYW1CMTlnZ0h3V3JZVU5nV280REhSUjY3MU1fTTM1elVBVzFNaGhNQQ?oc=5"
+   }
+  },
+  "BANKINDIA": {
+   "news": {
+    "headline": "NSE Market Capitalisation Crosses Rs 6 Lakh Crore, Shares Surge Over 40% In Two Months",
+    "date": "2026-12-11",
+    "impact": "Positive",
+    "source": "cfo.economictimes.indiatimes.com",
+    "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxPUkpBZ3RFS2xNTHBxaV9RVnVKZDY4Q1ZOUkhGWnNKME1hdmJJTjRwSm5sSHB4WUpvaFBxWDlKb2RqOUFCc29sRWpFYWdabF85RmE0OW42UDhCaTV0amdzeFBJVEVXemRaQVh2TDVVMkZZZ292eG5UZjB1ZExyZXc5MkQxN0NEUGl5bzdQNVRkTkY0VXdsSm5OY0R0Q2NoQWE2UEdHX1JkdERWcjBqYW5rVDVFQnA2dzN1emtrTkpEMm9VbmxSYm9jck1OWHp4WkU0WDZpckJYSjRlRHJobmZZRUhuZzJKTUlfeDYzUTFISdIB9AFBVV95cUxPQlhLWEtWUVd1bFU0cV9Ja0NSaEUyaTBGUXloNmJSanNJenZfZDhhRGhTcXVMRHpCeVl5TjdUbGNiajFGMkxRLWhUQ0JjcHNiV2VJeVRGNEx1czByMGFjUVFUM1V3bnR1Tk5zdUt0SzdxVmxqalozblAtSTg5MVFOZ1EtQUZzUHFlekk2LXhJVWZFTkJ4SUpZTWtGcTlKY08zeVJiWVU1YkZxZHBGQnRGeTFvMVdZcUZYVEI4WHJwak9WV29FdHQtOUFYUWlxanhra2RvdVpUcEJnOUIwcFFiU20zUGR6SElWTjFSMUR5QmNzMkhB?oc=5"
+   }
+  },
+  "GREAVESCOT": {
+   "news": {
+    "headline": "Greaves Cotton hits record high on heavy volume; stock up 82% in four weeks",
+    "date": "2026-11-26",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxOQTNMNHppN1J5aW9DYzkwOC16YXBVLUVkV2ZhemtpeGJxRFN6bE5tUTVhaE56czJ5R3cyQzVIb3ZZS3dPVUgxZ21xWFRkYjBMdE9jam1PVm5EMTB3V0V2dVJsUDVmYmZEV2lvQ20zazRHS2JqcFBvSEhaUi1tX3dIX3M2aEF6OUR5dm83SFhOdUVGTVNwWGJaNDBRZnR6clNKWGZhaXN3WmNHcTMzZzVtX0Fodm82UVJSRGhzZF9YaTk1UXhlMFVEX0ROd0hNSXJTZi1qbUlLONIB3AFBVV95cUxNVTJzejU0LUF2a3lDVEVXZWF5dDNpR2huYXN1MGJ1VVl2THNUMW1TNXEzVFlKbFVSSWwxMXBhaDc2MVpMdGdJeGFQcjJ6YVpDVjk2dERaSU9selFkSjJ2WkdMYXFSOTJCVHZ5MGNPZzlLMF93VDNWV05HU0hIeFBXRmJUS0VOZk1vMnFhNVBIWkFacVpuSEdKUEViNldCNzZNcllBNVVOVUNCd3NIOF9pdDE4ejI4dW0tU0UzcG5CN2pjbE9UT0NveWNRaFhwRW5DOTNCQVpIZW5QMGhG?oc=5"
+   }
+  },
+  "EICHERMOT": {
+   "news": {
+    "headline": "Auto Stocks Outperform; Eicher Motors Hits New High; Tamo PV, M&M Gain 2%",
+    "date": "2026-12-11",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxPZXNRT0VRaGZ0UXFVZjlJc1VNT0p2VWJBNTV4TU15b2ZhQXowcXAxYjI3STc5S0JnMG9ULTdYTVdCQUk5eXVYQ2JPWW5RSUFnV1M4MzhkUlR3aHV5T2FqYWNBWktTQjREdll6Vl9GbmU2X0lzQWloZ0RxN3JuWXZobkltMi1FQXVMaVlPY1dXdEJWUjlacGlTaXdhUXAxLTVsXzVPQ056WnFkWThQMHB2OVVuYy10eXRZX0kxbnZ2azZXdEVUazRFVExJNWoxUUFKLXNvVtIB2gFBVV95cUxNTF9IRE5rZ1J3UFNPanY2VVREd0t6WmFCSllvcm9fNnY1MzNiLXpLQVRCN3RhYUdBV0J2a3JfeklDaWZwMFRqV2pvQzE5OE5SQnFjcFVpcktETS1JOXc1N2tYLXdLVWhXME9qNThQc3czZVlmNkltRktLbjlLeDB2RmpqUFZiemNRcUFLeGZQYndNRFcwc3VFR3E1NnNYWU5Mb3VvSkZqeW53bFhvNHRxQVRrMzh4a3M5MkN1alpya3I0S0FObXVmMUd1clNpQndHZnR1RldfU3VSQQ?oc=5"
+   }
+  },
+  "JAYBARMARU": {
+   "news": {
+    "headline": "Why You Might Be Interested In Jay Bharat Maruti Limited (NSE:JAYBARMARU) For Its Upcoming Dividend",
+    "date": "2026-08-15",
+    "impact": "Positive",
+    "source": "Simply Wall St",
+    "url": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxOTGs0VGVIbjh3eVdfZy1xNVg5X1NqWHZndnlPYnpiR0ZnSm8xUEtuazBoaXROMmtfV1ZFVXQ5Y3JLdkkwS3NIUUcyMmN1U2s5VGsxZTZqc1lyVmNubnBfR0xzR2JpYTJXSVdUVW9uSkppdmd6U2NzYWpFRmcyRm5YYkl5TXdKOTVuQXo1VjlST3NqVDVmMHZIT2tOLWdrcWlvd2k0c0lpMm85eGJNTVhmblpfbHJwV1dsRFRJemlvcVA0SWkyNm1oSjNra2daQVVRTXpKbENXQWFJWkt5UHBpRi1XTQ?oc=5"
+   }
+  },
+  "ABCAPITAL": {
+   "news": {
+    "headline": "Aditya Birla Capital's Life Insurance Arm To Invest Up To ₹250 Crore In DCB Bank On Preferential Basis",
+    "date": "2026-12-10",
+    "impact": "Neutral",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxNNVpuWkU5QnltUi1BQWhHempXM3FQenl2X2J5VjZYLUNMd3p1OWpTT3Ntc3d5RjIwV09YbDA4SWNfckVyWVZfaWFwaTlKMlBCRHNmMVFJTmRkR283UVpQd2F3eVgwNWJoOWI4dkdoMWpfZko5aXIxTlhtZ2pybVNEMV9aOG9NRjRrcXZkczVkREZxOHFTMHNJVGxHZDM5MWFWV05zZ1hfWl9GbkFCRUhpVWNUU3NmNDdWMnhvN1BKOHkzMkRMaGZpSnZRN2xFaFRXNkVOQXZuWWVjWjVFLUZvNWR2bHhDc0EwMzZ4b3AxOU55QQ?oc=5"
+   }
+  },
+  "PNB": {
+   "news": {
+    "headline": "Nifty PSU Bank tanks 2% amid cybersecurity woes; PNB, Canara Bank down 3%",
+    "date": "2026-12-29",
+    "impact": "Neutral",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxNTUpnMTN6YnFBazdOb3VId1c4QmV3RlFrU2RsZ01lMmNfdDBXMHdqQ0VVT2U0ZzNyMmxfdVhwMWxhSS1oYlFQUWFCTnk3VExxczdDTTlnRzUtbHNTLTJFMlhUbk9ZaF9YYk1QNEJjenJVd2ptYXMwRk5DbGxhM1o3Nm12WVptM1JsbnF1cjJ3WFZ5SGlaYS1HMUE1MUM5V09TWmVtZ2ExNTh6aUxrLWRyTHkyYjlnTlFZRlQ0M253VXhBNzctaWo0NzlXa0tUTDF1VkHSAdcBQVVfeXFMTnJxN0EzaHhWZ3l3MlVGYnlzNmJlT0U5cC1wZm5ENWduQ2I5WFpMM1BYdEQ5U3drQm5MOVJIQ19UZGxaX1Z4aXpJNjlzN18tbXFWZ2RSZWktV0R6eGViU0pBQ1h0WEdYMzhoWjN6dVd0UGFTeG52UlcxdDdLT0RKM1lLdE9IN0RjUXNYa0V6c1pWWHFBbmRfRUNnTTQtTXpqM0ZCbDNRd1ZudTR2TTJzZVU1dTRzWUpMd2FwTkxTY1ZQYjg0Z3ZEYmpjTnBHRDRXVG0xYUlSWVE?oc=5"
+   }
+  },
+  "ANTHEM": {
+   "news": {
+    "headline": "Anthem Biosciences Shares Fall Up To 9% As 3.4% Stake Changes Hands In Rs 1,934-Crore Block Deals",
+    "date": "2026-12-08",
+    "impact": "Negative",
+    "source": "Moneycontrol.com",
+    "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxNRF8zTHdLSV9ya1FDcnpRSHU2YU1hZ0lCWmRrSC1rQ3dCTmR6OVp5TmlwQjJ5ZnQ4LUdtNDl4QjdyV3ItdURRazd0aXIzX2RPbDhJOE1yaWx6STFmZkt1cUFoazI3VElVQ2pQbFpKTmc2bmdjYlJIRHVoaVFScjdvMGQ5c1JFZG0tclR6NlBfSXVVckpkRnVLT0lOWmJWZHljQ0wzbmFTdGZ5bHhVYUE2M3NsQUF6Qk8za2NNS2pjYkd6dVA2bG5UclBLWml5UERLc0JQazVDZXlHSTZwbzFteThkbkt3YV90ZjFxVXY5SEdCd9IB9wFBVV95cUxQclEyQkZRTWNZTHFmX3hpZDFZZWNOTEYwTTAyZE5MRHpyTzJVSm1zelVWNnFSRE55WnFObEd2Yzd6aWNpOGFMeWlGaTZzWjFwZ1NnTjBmT3lWbW1JQWZzLUI2bFRsLVVsS0o4VXdsT25PUi1nTXVrM01WZW15TnF1M2VnYnFROUtyUGRlYkJaXzRaMWxuSjNEZG5tM3VPYW1NRnI2dGhHZ2M3bzlyRHQ3dm9HUFg3NGZJT3BmbVZiSWpCdDNsMmxRbHpMSmUwTEdjR0pobVZhdExnNVBjSkJZT01XRmFFdUNxaFFOV3djQi1DTFl0cVE4?oc=5"
+   }
+  },
+  "KROSS": {
+   "news": {
+    "headline": "Kross Ltd plans analyst plant visit with Share India on Jan 13, 2027",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxNVHZDOVNkRjhoNlZMWi0zTzB3MHpBNm1Bd3d3ZEpZMEZIUlNjazhRdGxHTm5QT0RxTmlXMUE4VDE5T1Zoc1I2dEhBaE5KanBPQmFHelNGSnNpUHpfUHNfVTVOclJ0TDdxRkVobDRtckFJZTdRWEJvWE43TjZQVjlUUmZRdUxUOGpacDYzSldCeUNOd2VQMUh4ZGpPWkF1ZklKaEtQdE9lbzN6c0kxenQ5cGdYMHg5cVE?oc=5"
+   }
+  },
+  "GNA": {
+   "news": {
+    "headline": "GNA Axles (NSE:GNA) Trading Window Closure Q3 FY27",
+    "date": "2026-12-30",
+    "impact": "Positive",
+    "source": "Kalkine India",
+    "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxNT01pLXJjQjVhWFZxLURpcFpkT2NFcVpKRGp1V3B0SVlVWkQ1ZlR5UldtWFBIcTdkdjM2anhoZnBSQkZ3Y0huOTNsUXlsbWdhb0tWUHgzdEp0QlVXWVZEdHR3RUxvX2swbFB4VFJjVHU0RlJpNjM5LU1uOV9EZk9VMzB6dUVHSWpLMlYtdW0yT1VUMWZiUy1iZ21WWC1RU2NNSzQycUZoYWphc2ljd0c4ek9vMlItczhtUGpB?oc=5"
+   }
+  },
+  "ZIMLAB": {
+   "news": {
+    "headline": "Zim Laboratories promoter acquires 80,000 shares at ₹107.50",
+    "date": "2026-06-16",
+    "impact": "Positive",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxQdVpCM2g5aFlBLXdsdzdDbVVFVEUyb3cxVlo3SXdWNUlzZXNyRXkyUWdIRVhlaW1oTDVqdzdVNHlqQ2l6ZUxCWXJwUXRzdUl4WldPM280eWJibmRsc3BMTFJXQmg0Nl9DcEV0SVdDSHl1M3VMQ3UwXzZHQ1pPc0dVYzNEUFJwTlZLTjktbTRQb2dwMk9ocU5qMlR3TkhKMDd1aG0wYUpDQWd3OWQwYnEwWWdMajl2XzA?oc=5"
+   }
+  },
+  "KOPRAN": {
+   "news": {
+    "headline": "Kopran Soars 10%, Rallies 154% In FY27 So Far; What's Driving Pharma Stock?",
+    "date": "2026-09-16",
+    "impact": "Neutral",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxQYXVnTmFaOV95Wl9McEJFZTAyYVdMOXNyR25LOGtRN2tLWG5nZXhJcTFoUkQ1S3RDWUhwc1czc2VhM3pNeS1FUXNhM3FQdWZXb1VobjBkU0haeVdwdEw0Uy1DUy03WXhjQy12Mkd3bnJseERob0ZDc21YZi1pS1R1ZzdNN093dldjUjBtNmZRZWNNdUNDVnRaMmhJWmxoZDZxZUF2WjdDeUU1a252SG9aTVlDRTNGWUN3cDJqOExEaWNFd3VPbEp6NUZKTG9ydVRvRVJF0gHYAUFVX3lxTFBIM3A2R0dfTjVXRFF5ZmJwdTZLbHJsejM0bC1hck5RYVJ2ZjNObDdpbjY2S3hDSTQzVE1Ob2NtdENaS3c1Y1VhNEdkUG0wYWNHMGZaV09JejhvckZDODd1QmNjNzdjNkN1cUUtQ3QzM3hKLXV3Y0lKWFptay1EOWNqcXVFeVA1MVZ4SWJhdUE4V1NkT2dSYXBKcFUxTVk3dG96MkZjOG5qWXBOUlZWVm9IcVo1SVNlaUJPcl9Kb0F1TmVwTEZ4cDBOcF9PWmZqMVc3WmtSdktNZw?oc=5"
+   }
+  },
+  "ABDL": {
+   "news": {
+    "headline": "Allied Blenders And Distillers Shares Surge Over 5% After Its Whisky Brand Earns Global Recognition",
+    "date": "2026-06-10",
+    "impact": "Positive",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi7gFBVV95cUxNdzQteDJVU1pWYlhqQXFtOEo1dVQ0dkZSWW5ISFZuZFNlb2ZyRFFfc3lnbHRHby1weGxRLWE4WG5WSHBtemNjNFNkb2hmY1E1UFgwX1FtLWVkeWlwNlQ0ajhIcEdNLXdnQTR6TWVwMDctMzhJSWtiZ1M0Y3hraFFVQWlPcjVNYmY0ZVZ5VFNKYXp1UlRpcEQ5SURBdUE0TGdCU0V3ZDlyNXhTVHU1MTlwNnFpaGxjTVlBbkJIOUlEaTczb3diOVFNbnRRTnlJMncwd01pbDMyYXpmTXdIYWg3cFB3UFE5bWE3UFFOcHR3?oc=5"
+   }
+  },
+  "APOLLO": {
+   "news": {
+    "headline": "Apollo Micro Systems Nine Monthly Results, Nine Monthly Earnings for Apollo Micro Systems",
+    "date": "2026-12-29",
+    "impact": "Neutral",
+    "source": "The Economic Times",
+    "url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxPQTJfTGxwNUthSlYzNDVVczRCMWlfRm11YXFhX2daeHQ4cDV6WGJiQ0d0d0dlZFh0cEJwZGpmV0tfaGY0RXFHQUdodkVFRDI1UldSYXhKUjlsZ2tDclBvY3JYWGUtUWUwTFlZbzhNbHdoV1VhSUQxQ2JRSzF6NF91Rmh2NWpHZWNfQ2JDU3lQNC1Zb2FiU21aR3Y4Zw?oc=5"
+   }
+  },
+  "WOCKPHARMA": {
+   "news": {
+    "headline": "Zee Business. . Stock Of The Day \n\nBuy Wockhardt (Cash):\n\nSL 2340 Tgt 2425, 2450, 2490\nCompany to launch Zaynich drug in India on 12th December\nDrug will be launched in US and UK in March and April 2027\n\n#StockOfTheDay #Wockhardt #PharmaStocks #Zaynich #StockMarket",
+    "date": "2026-12-06",
+    "impact": "Positive",
+    "source": "Facebook",
+    "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxNUlJJZ0RkdjQzZnduN1I0YktHRVhCamZ1LV9UZGVuTGhRb0EzMnNjb1Z2RnBNUDItbW9SUS1FMGIxNzlNRHhmS01vTGl1Q3FKaHN5bjhGSVJtMXZoekcxZ1N4WnJLeDRTU2ZQRkpLWTlrdUFIOXRmUGNJb2NfWnJ6NmVUQTFnT2wya2lWTVpCbmFvZWRSaEM4WDlSVzdOWWlITEotbW8xNjMwU2ZEbUFJQU02cEVHMjNTaXFxcnBKVVpsV0FLc3NQYW4zajFZX2stS0tzY3VTbDV0TjNudVZxdDJR?oc=5"
+   }
+  },
+  "GRAPHITE": {
+   "news": {
+    "headline": "HEG, Graphite India Jump 14% Despite Weak Market; Here’s Why",
+    "date": "2026-08-13",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNMWtMTUl2YU5OdHpveWNyRXVKTlRMMGJPczBBQzZHeVBxaGs3SXR3b3RMQVFRZXJoM3djcnNPd3VXbzJXOG1KZmo0Y3pqeTRDYzZLWEVBbnBOOEdMTEFoOE93Tk14WEw3UEdGM0UtOWNkVHpWZS1WczRNT1ZWdzJiSjFUcjFaRG9OUHp1YXM2cVZHWTNGajVMX0lSVFprbFV2eEdfbnREb0EwYV9FM2M4?oc=5"
+   }
+  },
+  "BAJAJCON": {
+   "news": {
+    "headline": "Bajaj Consumer Care Q2 Results FY27: Consolidated PAT Increases 66% To ₹70.2 Crore As EBITDA Grows 71%",
+    "date": "2026-10-14",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNcnZoOFpFTExrZDI3ZEcyNmZQQ0pXUjZmajVnNkZSc3kxWXh3S0Y5czlWVzVVb3IwcTF2NWtKYklWOGtpdzVjek1TcWsxWGdxSnY4QlN3Ym5FdjYzOG5Bd2VSUHNnMWVkbVNvSVhXS3ZpVnJLN0VBbjdaSzgtUGc4U21qc3djdHlYZmRzanJPNWxSTUNYY1F1ajMtZDdUbV80c1liVGc4MkRZTUJLX0sw?oc=5"
+   }
+  },
+  "AZAD": {
+   "news": {
+    "headline": "Azad Engineering Shares Surged In Early Trade After Securing ₹52.68 Crore BHEL Contract For Gas Turbine Components",
+    "date": "2026-10-13",
+    "impact": "Positive",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxQTDdrWlBMbW5fbWNKQ1RRQXVDenJ5alhMV3hORjA1MmtxVFFlQXpuZjBlbERpQVUxNTkwNVJwakpoZ2o0ellncVItUjRsRHl4SlRMRjNBSjRwWFZHdXVPUmFydFR6cnJmQl9BSkJVWVdIZ21VMmxWWDlUSGJNZWxVQmVEenFZSU1sY2hDUkQtaU1GVV9Sbks3WDUyWTViR3hVU3paUHRXdXgyRVU?oc=5"
+   }
+  },
+  "ADANIENSOL": {
+   "news": {
+    "headline": "Stocks To Watch For January 1: Cupid, HDFC Life Insurance, Axis Bank And More",
+    "date": "2026-12-31",
+    "impact": "Neutral",
+    "source": "CNBC TV18",
+    "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxNMEFwLVVsOEwyWFdoRGE2TmFiR3QwM0plR1VsUmpUVWdpM1EtbnNvWkRKSlhfc2FVTVVOeG1kODEyMHRjRjFZd2dmOVdrQXVmMGcwMFBfZFlfMlp5QUctaWZlSUtRbS1SQUlvakd6WnVSYXdzd0VFdFZhaEc0STJvVUdvQTR5RkNzQ2JIWTd5NHp3Z3pSQkNaV2FUV01nakpKVTFfbHF1S2NWS25nZFl4TU5sYUxkZ2ZnRG9MYVF3N2w3dVMwS281Tlh1VDlLUXJ4YTBNeUZn0gHbAUFVX3lxTE80NnNHd2ZOUzV1dzJwZU01STNXMXBzRTBRMUNScGVBbmw5Y2pUZFFjdHZvRWdFU0RJZ21RcWdmQml2Q2g2YXQzWWlOc09qY1llVFhPQXU5M2tCYXd2RFo4TllUdnRwR3hzUGhGeXNjSXdfWEk4X0JrTnJQXzdTUHRhSWhBREVfVGJjTlYzdFgzVlZFdFZxOUIzVjBzRkxKNTE2R1drS3JqWjZMakhldndZVU9SMmNUSFlnTWNxOXp3aXN6SHp2YnM1cTVlcjlXVzZzY2w4QV9obFZqcw?oc=5"
+   }
+  },
+  "BBOX": {
+   "news": {
+    "headline": "Black Box Secures Largest-Ever Single Project Order Of Over US$500 Million (~₹5,000 crore)from A Leading Global Hyperscaler",
+    "date": "2026-12-14",
+    "impact": "Positive",
+    "source": "Essar",
+    "url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxNb1FXMVg1NUNzcGJ2WWJBTVg4RFFqSFZaNi1lWkNxa1NEaENTTWNoRzltWFJaUWFVU2Y2VDRfSjg4QWZrWWNfTDUzb3k1TlMyeFRRU1F3WEwwaE5QRW1IeTFqdmtjWGJhcGJBalVxbmZUNjRCZlVqNDdEdS0wQXZ6UGtDWkFDQ2NIRWYzRzJ1OW85RlBuSnQ1YjJzMjVQbzJES3lRNVlJQ1k1R0t0a2ROc3Z5Z2xOei1sU2xBZExYdkFHdHUtd081ODU2WEtPSDhWUGc2QzlTYkFkX2s3amd6dURTSDU4Y0hXeDZPQVJBSVo?oc=5"
+   }
+  },
+  "UTLSOLAR": {
+   "news": {
+    "headline": "Fujiyama Power Systems IPO Allotment Status Finalised: Check Online On NSE, BSE, MUFG Intime India; Listing Date, Time Here",
+    "date": "2026-12-28",
+    "impact": "Neutral",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi9wFBVV95cUxOMFNYM1RuOWZiQTNxX0ZKaG9KMllGVkR4b2NPMzBrZjNxNmNiUlc2QlRwVU91VXBpY1l1YVhkaDB6ZGR6Zk9FcFlqLXlFNEwzRUxQa3FKWEVBbEtaQXNTRkpxc1hxQzYxb09sajFqN2R5OEpNNndKeXh6NGVnRTktdkxacFFIX2hDcnc1b29LMFlDTVQ4WlRYZlZUZW1aRHJmZ25IUEFySnZiSm5jekNfVmQxVlIwcUZlOVhuYlNuM1pIUkZGb20yUXc3Uk52MkNyczZzcDRsUzl3Ym5TdXNXeWJPQ1UzWmhvZGV4dzF1a1A4ZW80N0gw?oc=5"
+   }
+  },
+  "DBOL": {
+   "news": {
+    "headline": "Dhampur Bio Organics Buys Back 38,500 Shares At ₹157.06 On Jan 1",
+    "date": "2027-01-01",
+    "impact": "Positive",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMitAFBVV95cUxQSU94cnRpTHN3UW0zbEpyZHo2VU5EMmJNQ3V0YW9JOXI0ZFZMekF2Q21rY2dFUmdaT0RwazA3SjM2d01XUkZFX1FOZHBKeTA1SnFYVElYTGVFNUlHM2I5bXpJU2VoTktNbzJERjdidE1nOXdUeVpmeUZQMTdraDNlUkRCWU9BZ1FNSlI3cmJQaXhYOXdKV2hROUctZTZDWFVsQk91dDhCRVhHMjJpbEF3OGJvNnQ?oc=5"
+   }
+  },
+  "GRANULES": {
+   "news": {
+    "headline": "Granules India Shares Surge Over 3% After Net Profit Surges 59% In June Quarter",
+    "date": "2026-07-21",
+    "impact": "Positive",
+    "source": "Upstox",
+    "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxPWEZvZ21Pc1oyTm40Z3BlSkE2MkdtN05oam5NSThZZEdYVG9MQ3Ytd0ZiUDNkS2FKWHR2U1NQZEZzbTVqWlVKZ2VqMm5Jc0llTDlhcWtzYVI1QmNabTZkZFNHSjZxdmdpZFJWWjhRWkxNbDNUMnJ3aksxR2xfY0V4MnpPZ2JFZVZsZ0xiWFdMQlhVVWVrYVVSXzIxRGRoUTBxLVFYZG44bFZ4YUx2MktTRXJHYnZFMWlnVXg3RmR4d3FXWlRsU1FtUmkxOHpZdm9IN0E?oc=5"
+   }
+  },
+  "KARURVYSYA": {
+   "news": {
+    "headline": "Karur Vysya Bank Hits New Lifetime High, Up 8% In Two Days Post Q2 Results",
+    "date": "2026-10-19",
+    "impact": "Positive",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxOSlBqSU8wcmthaWc5UUlQR3NibzhFeHYzSTM1d0QtZ2Q5ajNzbE1UNmdIVzBhTXhRY1JXc0hGYmRqWXVnUDljTkIzdmR1LU1VNklEMEhDbll5UXhDVzVtLURvZkowaVJkeUxxLU9FQWZNNk5zRzdBVWdwSm5WTXVKcC1JTkVQbnh3T2t4Y19neWo5SmlGUm5jcHdyMlpTY1Nkci1xUmRRZVR2WEVJUXczTTZfNG5XM3VjZkREdlBnODNaaVR2el96Ujh2eFdKei1POWppM0RB0gHbAUFVX3lxTFBkN2szSDJETl9hQmVEbUNpM2J0OGMxMkNGTVVucVJ6ekh5dTItVmQ3WE9taGplMHB0TExmVHIyQlA0T0x0NFVpVU43YUhfVy1BeGVjN3I0ZThtdVdXT1FIOVQ4UzF3RFVQVzJ6eEV3YVJTc0NCeVNHSUY5MmxSSWNhN0owN08yRDBnOUJTaXd6M2tNM2ctSUhod3VlQWJDMm1VVlJTaDFOTHZzOVZOWTI5Q2gtdDNETXB2X28zR3dTeUY0dkt0eHZsdmZ2Q05TNHk2SFBNeGFMSU90MA?oc=5"
+   }
+  },
+  "EBGNG": {
+   "news": {
+    "headline": "GNG Electronics director Ajay Pancholi buys 14,000 shares for ₹60.69 lakh",
+    "date": "2026-12-28",
+    "impact": "Positive",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNbi1ZYkpBa3FFaEpBWkJ0WV8zWW5ZUExOSHlXcDV5M1JIc3ZwZEIydVV1QW9BWnRkT2FIX0ZTYjdZSHI5ZG4wSi1yUUJtQWIxZmdkeHJiU0hHWGNOLUZlLUxuYzh1Q0trdmdfYVg4R0prZ3VGandyM04xbTBVdmYtMkxMQkxnSVRnemE4T1drX2laVXRYZ2kzRDJaUHVYOVlvdWp6OUVwNG8zVkszT0ZPU01iYzlJdmpTckVSMlZTZ1pOTGs?oc=5"
+   }
+  },
+  "GESHIP": {
+   "news": {
+    "headline": "Great Eastern Shipping to Acquire Two 4,400-DWT Platform Supply Vessels for Delivery in India by FY30",
+    "date": "2026-12-29",
+    "impact": "Neutral",
+    "source": "Kotak Neo",
+    "url": "https://news.google.com/rss/articles/CBMi1AFBVV95cUxQUTFNYWdLeVVDYVBnNXdJRzh4WEJCQkhaQkNxSk9ZdWlROHM5Yk5hV2ZHV21Ia2c4ZVVlUnNVdi1EUnZvVXQwU1FheTNkWllueVZlekJkeURNS1R6U3Nod2Q2ZHUteGhObTg4M1J1NXF0LUpvd1lqaS1FRGUzXy1tbTFiTWJ4VnJoR0VTQzZwRHhocXZlaC1xMGpDRkNzd0JoVVNpcDhuajhqM3FVWVBPMDU3LUdkTWlkNUtzZnlJVG9VdmgtWk4zRHBkczl6WndLY29pag?oc=5"
+   }
+  },
+  "SATIN": {
+   "news": {
+    "headline": "Satin Creditcare Network Ltd Market Cap – NSE:SATIN",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMid0FVX3lxTE5LaGNSZHExeVgweXVwVVpMam5JTVVESkFSZHZpWnFVcHFQNjAwbkhCVUQxWms5WHhhQkRzS1dRYXBqSVpOd2ZKamJabWdmVDlZeThBU2xIYmRoVEtWUTYydmw4bjk0aWRSRkFWMGZwWF9RQU5DeFZj?oc=5"
+   }
+  },
+  "PRECWIRE": {
+   "news": {
+    "headline": "Precision Wires India Zooms 20%; Stock Skyrockets 196% In 1 Year",
+    "date": "2026-08-28",
+    "impact": "Neutral",
+    "source": "Business Standard",
+    "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxPbFFPdUN3aU84anpLRF9mRTQwLTMxNW84d0poWkdWRnJ0QTBlek4wY0s5MjhaeUROVXB1cTZEUHVRM3lJM194dWczQlVoWUNmRFJOaW9Ga2U1OVNZQ29WQnZqMDI1SHAwMTRBbE9Qa3l1MGdPSi1hNUlMRGdJaW92cS1qdTZVWmxNWUs0QXVIZmFFdmU1eTBoaFpIVUhYOUhYN01TZmZqYTA3dEZUUEFMLTVqZHNFSDB3WWpyUUxISTJaa0loS1pj0gHMAUFVX3lxTE91Mm9XbjVOOGl6YXFvaXd6RXRLeHdmTlE5bkR2dmFfdTc0MGxzVUZkQmpkekRJV0w2QjlOaGp0Tmltc3hkclVVNmg2a3FlLS1iNW5uRlozcW9CWGtEd042N1lPdVZ4RUJHamROYmNBQTdzbXFiZ0F3QndlU0Z6eGotV3YwMmhMd2dHMmlocGF0ZTU3WXh0aDl3eEFSZ2RaU0hUWExCRHlaeHQtZ0YwQ3Q1TDh0Sl8yYjh2ZHdvdHFGUlRJRDJfRGJSNUxwdg?oc=5"
+   }
+  },
+  "MANINDS": {
+   "news": {
+    "headline": "Man Industries (India) Limited Market Cap – NSE:MANINDS",
+    "date": "2026-12-23",
+    "impact": "Neutral",
+    "source": "TradingView",
+    "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9JUExybV9GRmdXa3RVNzBxSnhXQ1NXVmZqTnItM0ZvWGpDYlM0VVZPY2dSQWp5WmxVM3o2SmxwNVlDbVJOd3J4aF9ZeEpQVHlyaEJOMWRYaWJYRTNXeF9GWk1JVUNvSGo0Rms5eG14U3QyMXF0eExEUDlB?oc=5"
+   }
+  },
+  "HEGAM": {
+   "news": {
+    "headline": "HEG Advanced Materials Pays ₹5,000 Fine To Exchanges For Filing Delay",
+    "date": "2027-01-01",
+    "impact": "Negative",
+    "source": "scanx.trade",
+    "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQd2tqemRtX2FpRkNnbGlaN1NMOXk1LWZQV0dFNlEyV2NnYVM3UUpGV2drSGNob3pxamNYUkVPd0ttUzB6N2RSd2w1a1VYR3o3SXNJSk1SWmJEc3pLanp3X2pQdEdWREN4UVJEVjdkaXRoZlRRVXV2WWljazljc2pwU3dHUlhVejQ2Wm45c0dTZ3kzQzJ4dTYwdUtuZTUyOEg1clR4VnFkam9kSEdMeE5nTGtRWXpkbjVKOHc?oc=5"
+   },
+   "broker": {
+    "house": "Trendlyne Consensus",
+    "rating": "BUY",
+    "target": 425.0,
+    "upside": 0.3836887514,
+    "reportDate": "2026-12-02"
+   }
+  }
+ }
+}
