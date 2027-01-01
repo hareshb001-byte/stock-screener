@@ -3,7 +3,7 @@ const CACHE = "bullopedia-v207";
 const revalidated = new Set();
 const SHELL = ["./", "./index.html", "./styles.css?v=207", "./app.js?v=207",
   "./nse-stocks.js?v=207", "./minervini.js?v=207", "./bullopedia-intelligence.js?v=207",
-  "./additional-info.js?v=207", "./news.html", "./news.js?v=207", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./opening-logo.webp", "./brand-logo.jpg"];
+  "./additional-info.js?v=207", "./news.html", "./news.js?v=207", "./manifest.webmanifest", "./icon.svg", "./icon-192.svg", "./icon-512.svg", "./opening-logo.svg", "./brand-logo.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
 });
