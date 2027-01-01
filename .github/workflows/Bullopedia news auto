@@ -1,0 +1,38 @@
+name: Bullopedia News Auto
+
+on:
+  schedule:
+    # Har ghante, market time me har 30 minute (UTC; IST = UTC+5:30)
+    - cron: "7 * * * *"
+    - cron: "37 4-10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bullopedia-news-auto
+  cancel-in-progress: false
+
+jobs:
+  fetch-news:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch latest market news
+        run: python3 scripts/fetch-news.py
+      - name: Commit news data if changed
+        run: |
+          if git diff --quiet -- data/news.json; then
+            echo "News unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news.json
+          git commit -m "data: latest market news auto update"
+          git pull --rebase origin main
+          git push
