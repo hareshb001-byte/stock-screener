@@ -1,9 +1,9 @@
 // Bullopedia app-shell cache v186 — app jaisa turant khule, atka kabhi nahi.
-const CACHE = "bullopedia-v40";
+const CACHE = "bullopedia-v41";
 const revalidated = new Set();
-const SHELL = ["./", "./index.html", "./styles.css?v=201", "./app.js?v=201",
+const SHELL = ["./", "./index.html", "./styles.css?v=202", "./app.js?v=202",
   "./nse-stocks.js?v=184", "./minervini.js?v=184", "./bullopedia-intelligence.js?v=197",
-  "./additional-info.js?v=201", "./news.js?v=201", "./manifest.webmanifest", "./icon.svg"];
+  "./additional-info.js?v=202", "./news.html", "./news.js?v=202", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
 });
@@ -32,9 +32,10 @@ self.addEventListener("fetch", (e) => {
   if (e.request.mode === "navigate") {
     // Page: fresh pehle, par slow net par 1.2s mein cache wala khul jaye — atka nahi.
     e.respondWith(caches.open(CACHE).then(async (cache) => {
-      const hit = await cache.match("./index.html");
-      const network = fetch(e.request).then((res) => { if (res.ok) cache.put("./index.html", res.clone()); return res; });
-      if (!hit) return network.catch(() => cache.match("./"));
+      const isHome = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+      const hit = await cache.match(isHome ? "./index.html" : e.request);
+      const network = fetch(e.request).then((res) => { if (res.ok) cache.put(isHome ? "./index.html" : e.request, res.clone()); return res; });
+      if (!hit) return network.catch(() => cache.match(isHome ? "./" : e.request));
       const timeout = new Promise((r) => setTimeout(() => r(hit), 6000));
       e.waitUntil(network.catch(() => {}));
       return Promise.race([network.catch(() => hit), timeout]);
