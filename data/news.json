@@ -1,7 +1,19 @@
 {
- "updatedAt": "2027-01-02T02:47:56.405347Z",
+ "updatedAt": "2027-01-02T03:46:04.457764Z",
  "source": "Google News RSS",
  "items": [
+  {
+   "title": "Cupid Limited Falls 48% in Two Sessions After F&O Debut",
+   "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE02OVQzSktDUE1KQ1NuMjdZc1YyU0xhRmdfTGNoeDFZUHFSVlpwU0JMc3dGbmYwZVkxdFZrYWp2ZFIyc0hZM3NNOFhYRnVjdjJRWDk0Vm1xX2FDY21RWGh4MjVuZlUyLUxtc0xXeTVMMmV4MjA4SkFfVklJOTAyUQ?oc=5",
+   "source": "Multibagg AI",
+   "time": 1798858840000
+  },
+  {
+   "title": "MONOMARK ENGINEERING (INDIA) LTD. Fact Sheet",
+   "link": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxQMUh4ZUlzeVNIclJMUmE5TVdzeFlDcHpLYzdMM2pTSGk2cnFFSnJGMmpvbkN1YkVtb3d2b3hUZlg5bkl6c1ZHRWlVaEpqdV9YTy1VZU16MzBOeVlhUEgyUXJxa0hEd2FkbVk3VEpZd3UtZThnVk5sTWFLN1lRUzRlQ2VMdUtiVDVGWFBIc2VDQ21MVlpvMXJBRDd2NG1laDlsWkNyZVN2aHdKd2lGaWhSQTZyLXVZUThYWm5z?oc=5",
+   "source": "Equitymaster",
+   "time": 1798853223000
+  },
   {
    "title": "ECO FUEL SYSTEMS (INDIA) LTD. Fact Sheet",
    "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxPems0ZmZORnhjVUtBNHBWbDNvZ3BIOHV0ckVGWURfVFV5aWl6Q3Bxa1U5dnNrZVhfckdNQnVIcWpfWVJKaTgtZnJ1VFFkRF9FVUhVRUVtSlBNaFI0MjZ3MmozYVlBNU5tOXVMNlFCcGlwU2I4WTViN1dpQW8zMGFEMlZQNHhTbFFNeGp6MWRZTEtFRy1KaWNzZDRSb2laVDhIVTAtdVRMSlF0X3ZHQTgyZERqWU0?oc=5",
@@ -67,12 +79,6 @@
    "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE0wUGJHUTdGMmpRZFZQSU5xaGE0Y0NKZUlicU9tQXFJMm5ENWVPYmpIQkFUSTVWMTJ0enoyTWdCU0lOMXlSMmxFOEFTUk5ycEd3Y1plOFA0WXg5c2xIdXRtbk9ucjBNNk9Oc1Q1WVBR?oc=5",
    "source": "Multibagg AI",
    "time": 1798828889000
-  },
-  {
-   "title": "Share Market Live, Share Market Today: Latest Share Market News, Share Market Live Updates on The Economic Times",
-   "link": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFBvU1A3YXdwdkdEeEhvQ1lLLVhhUk9sWUdXUFdDb1F4NjUxRDlnVDFkOUNjdFVjbTBBc09kNmNkRl9UbzkyOFVvbjIxYjFoMVQ3MUNJNGFmOA?oc=5",
-   "source": "The Economic Times",
-   "time": 1798828021000
   },
   {
    "title": "Is Market Open Today? NSE and BSE Trade as Usual on 1 January 2027 While US Markets Stay Shut for New Year",
@@ -141,6 +147,24 @@
    "time": 1798812927000
   },
   {
+   "title": "India (Sensex) - How Nifty, Sensex and 12 other major global indices performed in 2026",
+   "link": "https://news.google.com/rss/articles/CBMi1wFBVV95cUxOXzZab0t4ZVRzU2IxZmFhMFM5ZUZkQ3dQQkc2bEhIbUVSc1BSS2stRGdMQ1BTWEVKbE1YUU84U2JDNV9iWnNvb0doeWdMdGVCQkhXRVNqVXJkaDNqMTN5dHk0czliTWU1SE5jeHdZczBid1lXSGJXQWFHakRUdUUzQzRBejI3NTRlU2pOZEExSW5iRlRVM19sT09hNjFUcTNaZW1ieXI4TzYxeVBRMU9QTTJWaHVKN19LUnFlMkZubDVxNkxmM0VSbmowVEx0ejVtVnNMS1hPaw?oc=5",
+   "source": "The Economic Times",
+   "time": 1798812265000
+  },
+  {
+   "title": "BSE's options market share rises as NSE sees sharper decline | Industry options premium turnover fell 13% | Inshorts",
+   "link": "https://news.google.com/rss/articles/CBMipgFBVV95cUxPMHZKN1FJTmhHNzJGRGRhV2I2RHJZRVpBRlJDT0hSbmU5Q0RGb3hWdVdKbWF3ZzBIVThSbDNKc3I2ZHdmUWhyZFoxZHc2eTI4TGJ6eVdHaUFsQ21KeVJYUzMtd0liZ0FEajBCUnIyNjFWR0wyUzRWLWxTQUoxX0ktcTY1bnhyQkJyQ1M0UTFLclVaV2w2d0RjLXpWX1IxVnh5d0tSSThB0gGrAUFVX3lxTE0wTXNNRDRmNmt4cHQwQTR6OUFIUHlvUng3UURiRDg4LUlNb2pMbGhJczg5cXlsWXIxTFBxXy1KNE54bnRsOWRxSHFRVDdPczNqZ1NrdnB4MzFzOEs0R0dENjBsOWdSUGN0Njl0UF9rNXFLVW00eko0UGROeGZSVlVtTi1BNmdoV2diaHRpYUNSUVZPRmV1c1dhX01VUHNfOGJUeFlweEluLWthbw?oc=5",
+   "source": "Inshorts",
+   "time": 1798810696000
+  },
+  {
+   "title": "Stock Market News: LIVE Update of Share Market Today (NSE/BSE)",
+   "link": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE1tb1JFd1BXbkFWSDRMZTZhR1BiNDQ1VWFfOGowNFIxVUd2dC1kRzc4TXFJUFY1Vk9QbTFaaDRKblJLRjZWWGN1N0xYMGJJZw?oc=5",
+   "source": "scanx.trade",
+   "time": 1798810490000
+  },
+  {
    "title": "Sensex, Nifty Begin 2027 on Cautious Note as Crude Oil Surge, Weak Rupee Weigh on Markets",
    "link": "https://news.google.com/rss/articles/CBMitgFBVV95cUxQczJMVUw1b3RWOXJDVUdOUV9kVjBQT0tkMjRwTW96NXJwQVhzbmNtS1V2ZUN0d3FLLVRwbC1mMVJBY0J2ak9FbzFPRzc4OW5CWFVNZWVibEhtZ2lfOFVZWXo5emxRb014bEUzem9aZnh4THM5LWU4VmRhdUhWZHhWY2VfZC1CZTVfdEdKZko2QlNfTXZncE1ZalA0RTRyQkJ0bEl1d1IwZGJQaUVPYVIwYmg2Z21BZw?oc=5",
    "source": "The Indian Awaaz",
@@ -199,6 +223,12 @@
    "link": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxPS044T3ExbG14YkdOSnlNRWZkNTRKc211Znk1Vm8yZmtXUjVBR3JpRnBRVFRkSzNES1FlUTR4NUYxWmJUc1E4aHREVGs5SHhvcm1mX3VrVDExd3UxVndyRHdhbUdBT1k1Q0lRTUE5TmNsclNFS1U4bDFMczQ2Zk93aWxlRlJzSjZy?oc=5",
    "source": "Multibagg AI",
    "time": 1798803411000
+  },
+  {
+   "title": "UTI BSE India Sector Leaders ETF (SECLEDBETA) Share Price",
+   "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNR2I4TXRhQk1FaFI0cXZuNXZURVF0bXRRZmw4MmVDNTQycHdYU09POF8wb1dCd3UtbUdZd3ZtSmFzOTNxaXdMdEk0OTUzek1aUS0yY2FEZHFNZVBGaDZtQW9IbUxtNTdWZC1yVFJ3OE9Uak12UHJRd0RKUUhTdTF6ZmluUkdldVFwX0d0TXlPVEg5WVRDY3VSUzBWT2NzZW8?oc=5",
+   "source": "Business Today",
+   "time": 1798802442000
   },
   {
    "title": "Eicher Motors, Nestle India, SBI Life, Adani Ports SEZ top gainers and losers on Nifty and Sensex on Frida",
@@ -331,36 +361,6 @@
    "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxPNnRPaDZOaEhSbGhvNEpSdjlYQXVIek9yQW8tZnd2UXIxWjYtcWQyY19lWkJTNWtEV09iWFNhZk5rTUNuNUlWMVN0UGlibG4zUU9YMGZJa3d6bmloaTFKYi0tb2kyYy1ONTN5NEpSU0UtWVJsTG4yYXBDTVQ0V1I1VFE2OUl2STFocFlnVmdnUU1VVDdWMkdHNDlHa0tjMmlGWU9PQ2VKZmdwb3FHTmE0dVZiQXQ0Vy05Q2hLRjJWT1TSAcYBQVVfeXFMTnQtc2dBdXdlb1FScmxkbVBGTTNabW44MjBRX3BoX0V6UzhXV0cwcEYzYWlxTkJadTlRMFczaE0yQktJMFVOelVlZHVyUWNURlR5VTByOFItUzZTcHVETExJOEVLLW9FeXpjRFRpWnpMZFZXdkVhZGl4S0c3dTdCMFF4a2NRVm9yczM4eE5zX0hSbDJ2aFBvLVlzM0Jua29TT2JzLU8telVwWTJNeEt6Wk4ydkxEUkY0b1ZReGxCTHNaT0hiZGdB?oc=5",
    "source": "CNBC TV18",
    "time": 1798799047000
-  },
-  {
-   "title": "Sensex, Nifty End Lower On First Trading Day Of 2027; Smallcaps Outperform",
-   "link": "https://news.google.com/rss/articles/CBMixAFBVV95cUxQNEZwTTV0Yks2eGFTQnQwSnZOajkwdklHOUpuTGpWOTgyczkwVzBSUXBGVlVLNUhQdFcwM3V6ZVNoZFNQYUxTdi14QjJJN2k1WkZEYVFvSFk3LXdXc2c4bGpmVHY2NmtxMkxoZnpJX3NTSlpRa3B0OWhsdXZ6NXpvX25YMXNBTTlrbWFJZjZzZC1CU3JrTDU2TmFnZnJJeFE0V20xOTRmNkliTDJoS093eXdfRklfTkNQRFhuaEx6R2ZSeFRm0gHKAUFVX3lxTFBrVU5NN0JndzllYnFfZ1Zaa1MxV0kxdUtkN2hYLThCUWpvbWlac0I5X21hMjRhMWppaWdvdGM0d3ZvajBWVFhBN1hjd0V2TzNEQ3A1QzY0V09sdWZENFI0VkhzODR0VElvYXZGSkZTMHJ1NGlSNGJEOUNPdHB3ZDZPMDRncnNZLUxrS1ZObHNPMEJzQ29MQ0gtMk1SWVpyOW1FV3hLcVBQdEpYa21RNEx4QXNVUENRbWRmdnd6V2d2WVpZZTA0enF2M0E?oc=5",
-   "source": "News18",
-   "time": 1798798931000
-  },
-  {
-   "title": "Sensex, Nifty erase opening losses, end flat on first trading of 2027 amid geopolitical concerns, elevated crude",
-   "link": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxPUFBaRm5ac2ZwQlF5dDFiNHRwOXBmekY4MmJVVFJISVJnMm9CV3M0bHQzLVFYVy1hQmx1d2dTSXJIOUVDMkZkU05DeExLeGJFZVpPajZJMUh0RUdoYlpNenlFTU9BUU15MDFVbmlWdnh0d3ZYbTZGaVVmZHBMYUppT0QwVlY3Y2MwRjAyd2RZRU1NNlc2enlsRGFUZWU5Y1RIODdTREFyUWZmdjNsNS03N2FzZ29VcGxqTjhMUmQ4TjczRmMtTG9BRlFPZnYwa2tsNXJXUkotcFdqZVFaQzRvZUNIYjRBLXVNN0szQ05va05paVU?oc=5",
-   "source": "ANI News",
-   "time": 1798798680000
-  },
-  {
-   "title": "Sensex, Nifty end flat on first trading day of 2027; IT, metals lose; auto, FMCG rise",
-   "link": "https://news.google.com/rss/articles/CBMi2wFBVV95cUxPNmJMd1RDSkNxcjZ2TktmZE9wNUJDUGVwenE4UzlmZGhEN2F3NE9aOHNrZ20xS1Zybmdzd09DdER5QkxKREpodHBxLUlXYlBzVHc0aFRYd2o1RkRyWk4yTF9lZkV1dWZ6d1RXMEo0YkFtcUgzWmlnRjRBQk1nTTlUa3R3SmEzMy1qZDBmb1VMVFE0VVFYQndGU3FXRUtHNko4VEg0NVd0OHRIQkotalFDRWlpVXkzLUo4czZfZW9wZEJTZkNUSE5tTjlaNWJweHpXQUFMLW5ISWpOd2vSAeABQVVfeXFMUHJIdFZQV1Qyc0pCMkJ4ajBxVmczcjNNV190NkQ0Y1d1OTA0RVlRak9FTTBtdG1MdlhvSmFOMlBtOXFWQXJaVXV2dEZuNUV4dVg1V0tfeVVSNmpzQnNadjJuUVM2Yi1JTW13TTNGNi1Dckc2TUVEc1A2U0hWZ0NCX3ZBSlBmaHVsZVR5SDAzbHJiV0theDM0UVF0TUxzbkZFZGROVWR5VnduWmJheWF1QkRlYXBQRmdLZ09lanVMc21sZmJ0TVloUnNIQW91ZnNhendHNjhiWWo1cmdtM0RGMFo?oc=5",
-   "source": "ET Now",
-   "time": 1798798596000
-  },
-  {
-   "title": "Closing Bell: Sensex, Nifty fail to cheer New Year; IT, PSU bank and realty stocks drag",
-   "link": "https://news.google.com/rss/articles/CBMiygFBVV95cUxOQzJzalFJYUJqdURoSWI1QUtXalJ3V19rNm1lanUtU2ZHc1F3a3BMYmdWbTVDNXJ0X1pKcjNhbjJmWWMtTGRxTjJNdzdUcENDdFo3MVh2TF9LRkcyUnp2NDZXeFNmQTJzQks1SnA1V1ZlMFBlZHpraE5XQjl6eG9EYjdVSVRzQUx3cXpidTdqUjVZZFdBOC1KMlBRMkZDRmxNb3o5QXJCUk5WbW03SXFlc0JuZElzTzU3YUowcVNNeUcwQ21BczVsZkdn?oc=5",
-   "source": "Zee Business",
-   "time": 1798798571000
-  },
-  {
-   "title": "Leapfrog Engineering Nine Monthly Results, Nine Monthly Earnings for Leapfrog Engineering",
-   "link": "https://news.google.com/rss/articles/CBMimwFBVV95cUxPSmtsZ3k3a01yZzF0c0d6M1ZiS1F5Q3gxSlJpU0l6WkJ4bUxHd0wzak9BR1RxR1NETUloRW51WDNoZy1vdmhOLXNKZWR4UkF4S0FMeTUxTjV2SFFucDl3MFJZSy1jZDFCTWx3N3I4MF9jYnVCNEt1ZnlFQlNfNmRUcEVzMnF6OFN4YTVyU3RUWk9FWnpKOHFIZkl5WQ?oc=5",
-   "source": "The Economic Times",
-   "time": 1798798437000
   }
  ]
 }
